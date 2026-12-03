@@ -2590,6 +2590,10 @@ CREATE TABLE IF NOT EXISTS loto_settlements (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+-- Created by migration v52 on every database old enough to have run it. A
+-- fresh shop marks v52 applied, so without this line old desktop files carry
+-- an index a fresh shop lacks and the web restore refuses them (LIRA-410).
+CREATE INDEX IF NOT EXISTS idx_loto_settlements_date ON loto_settlements(settlement_date);
 
 -- =============================================================================
 -- 10. Audit Log
@@ -3396,4 +3400,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v234 (LIRA-403) adds maintenance.partner_mode / partner_id, declared above.
     (234, 'maintenance_partner_mode'),
     -- v235 (LIRA-404): no EUR exchange_rates row (removed from the seed above).
-    (235, 'eur_rate_from_feed');
+    (235, 'eur_rate_from_feed'),
+    -- v236 (LIRA-410): idx_loto_settlements_date, declared above with loto_settlements.
+    (236, 'loto_settlements_date_index_everywhere');

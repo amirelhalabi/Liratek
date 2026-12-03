@@ -356,6 +356,20 @@ export {
   type ShopFileTenantRow,
   type SchemaObject,
 } from "./repositories/ShopRestoreFileRepository.js";
+// LIRA-410 desktop shop → web shop import (feeds the LIRA-377 restore) — server-only (rule 29).
+export {
+  DesktopImportRepository,
+  type DesktopImportRepositoryOptions,
+} from "./repositories/DesktopImportRepository.js";
+export {
+  DesktopImportService,
+  DESKTOP_IMPORT_REFUSAL_MESSAGES,
+  type DesktopImportRefusalCode,
+  type DesktopImportInput,
+  type DesktopImportReport,
+  type DesktopImportOutcome,
+  type DesktopImportDeps,
+} from "./services/DesktopImportService.js";
 export {
   ShopRestoreService,
   getShopRestoreService,

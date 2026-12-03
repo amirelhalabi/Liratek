@@ -15519,6 +15519,26 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       );
     },
   },
+  {
+    version: 236,
+    name: "loto_settlements_date_index_everywhere",
+    description:
+      "LIRA-410: v52 created idx_loto_settlements_date, but create_db.sql marked " +
+      "v52 applied without it, so databases built from create_db.sql never had " +
+      "it while older ones do. The web restore refuses a file with an object a " +
+      "fresh shop lacks, which blocked importing old desktop shops. Creates it " +
+      "where missing so every database converges (create_db.sql now declares it).",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      if (!tableExists(db, "loto_settlements")) return;
+      db.exec(
+        `CREATE INDEX IF NOT EXISTS idx_loto_settlements_date ON loto_settlements(settlement_date)`,
+      );
+    },
+    down(db: Database.Database) {
+      db.exec(`DROP INDEX IF EXISTS idx_loto_settlements_date`);
+    },
+  },
 ];
 
 /** v210 — offline_review_items.kind's original 14 values (frozen). */

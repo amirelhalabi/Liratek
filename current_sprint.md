@@ -8998,3 +8998,35 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 **Known gap:** selections that are neither a registered cart nor a form field (e.g. custom toggle buttons that hold page state) do not block; leaving the page drops them anyway, and the quiet-spell reload needs 30 s with no input.
 
 **What users will notice:** after an update, open web pages reload by themselves once nothing is being entered.
+
+## LIRA-409: Shared offline work on a Main PC — PCs see each other while the internet is down — HIGH — SPEC DONE 2026-12-04 (not built)
+
+**Why (owner 2026-12-04):** with LIRA-306 each PC works offline on its own copy, so an OMT recorded on PC 1 during an outage does not show on PC 2 until the internet returns. The owner wants the shop's PCs to share one offline database on the shop network.
+
+**Owner decisions (binding):** M1 one fixed Main PC per shop, chosen by an admin in Settings › This PC; cashier PCs do every offline action and read through it over the shop network. M2 Main PC off or network down → each PC falls back to its own copy (LIRA-306), never blocked. M3 any PC with internet sends the shared work; the server books each event once. M4 never a database file opened over a Windows share. Partly revokes LIRA-306 N3.
+
+**Agent defaults for review:** A1 a PC that fell back stays alone for that outage; A2 a cashier PC going offline starts the Main PC's shared session; A3 shared work is recorded under the Main PC's number with the real PC and cashier kept; A4 no address typing.
+
+**Order (owner 2026-12-04):** ship the pending desktop release with LIRA-306 first, drill it on real Windows PCs, then build this. The first shop it is for is desktop-only today and moves to the web first (data import = separate step, not planned yet).
+
+**Spec:** `specs/409-shared-offline-main-pc/spec.md`. Depends on LIRA-306 (never run on real Windows PCs yet).
+
+**What users will notice:** desktop app — an admin can mark one PC as the shop's Main PC (Settings › This PC). When the internet is down but the shop network and the Main PC are on, every PC sees the others' sales, transfers, stock and drawer; otherwise each PC works alone as before. The work reaches the web by itself once any PC has internet.
+
+## LIRA-410: Move a desktop-only shop to the web (import its desktop data) — HIGH — BUILT 2026-12-04 (not committed; Test shop rehearsal pending)
+
+**Why (owner 2026-12-04):** the 3-PC shop that LIRA-306/409 are for runs desktop-only (database at v161). Offline mode needs a web shop, so its desktop data must move into a new web shop first.
+
+**Plan:** `docs/plans/todo_plans/DESKTOP_TO_WEB_IMPORT_PLAN.md`. The web's Restore from a backup file (LIRA-377) does almost everything; a dry run on the client's real file showed only two refusals: the file is shop 1 (`OTHER_SHOP`) and it carries old index `idx_loto_settlements_date` (`UNEXPECTED_SCHEMA_OBJECT`). Build: add the index to `create_db.sql`; a core import service + `yarn shop:import-desktop <file> --shop <id>` CLI that migrates, re-keys shop 1 → the new shop id and applies the users decision; then upload through the existing restore page. Re-key dry run: 97 tables, foreign-key check 0, integrity ok.
+
+**Owner decisions (2026-12-04):** keep desktop users `admin`/`Hiba`, `admin` gets the owner's sign-up email; rehearse on the Test shop first (restore replaces its data — undo after); real move one evening after closing, pairing next morning.
+
+**Built (2026-12-04):** `DesktopImportService` + `DesktopImportRepository` (core, server-only): pre-checks as the restore (header, integrity, one shop, own rows only, not newer), `VACUUM INTO` copy (source never written, output never overwritten, removed on any refusal), `runMigrations`, re-key every `*tenant_id` column + `tenants.id`, `narrowToTenant` (the Phase D / offline-snapshot shaper: drops `tenant_subscriptions` and platform-only rows), desktop admin gets the owner's email confirmed, final checks (integrity, foreign keys, own rows, no object a fresh shop lacks). CLI `yarn shop:import-desktop <file> --shop <id> --email <owner> [--admin] [--out]` (`backend/src/scripts/importDesktopShop.ts`). Migration **v236** + `create_db.sql`: `idx_loto_settlements_date` everywhere (old DBs had it from v52, create_db-built ones never did; schema-equivalence check now zero diffs).
+
+**Tests:** `DesktopImportService.test.ts` (9), written first against a stub: 8 failed on the stub (the "source unchanged" case passed on the stub — not proven failing-first); the end-to-end case failed with `UNEXPECTED_SCHEMA_OBJECT` until the index fix, the subscription-row assertion failed until `narrowToTenant` was added. The end-to-end case runs the REAL `ShopRestoreService.prepareFile` on the import. Affected suites green (9 suites, 80 tests); core + backend typecheck clean; backend lint clean.
+
+**Real client file (copy, 2026-12-04):** v161 → v236-ready in ~2.5 s; then the real `prepareFile` accepted it (preview: last sale 2026-12-03 10:09 UTC, nothing lost). Row-count changes all come from migrations: EUR rate row removed, Whish App catalog +402, opening stock batches +2,708, iPick supplier +1.
+
+**Not done:** Test shop rehearsal and the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
+
+**What users will notice:** nothing new on screen; the shop's full desktop history (sales, debts, stock, drawers) appears in its new web shop after the move.

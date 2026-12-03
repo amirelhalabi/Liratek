@@ -47,6 +47,7 @@
     "graphify:graph": "node scripts/graphify.cjs graph",
     "graphify:search": "node scripts/graphify.cjs search",
     "api": "node scripts/fly.mjs",
+    "shop:import-desktop": "yarn workspace @liratek/backend import-desktop",
     "api:deploy": "node scripts/deploy-api.mjs",
     "api:verify": "node scripts/deploy-api.mjs --verify-only",
     "api:logs": "node scripts/fly.mjs logs",
