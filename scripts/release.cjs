@@ -295,7 +295,10 @@ function main() {
 
   // 4. Tag
   console.log(`\n[4/5] Tagging ${tag}...`);
-  run(`git tag ${tag}`);
+  // Annotated, with a message: with `tag.gpgSign=true` git signs every tag,
+  // and a signed tag without -m opens no editor here and fails with
+  // "fatal: no tag message?" (v1.35.0, 2026-12-04).
+  run(`git tag -a -m "${tag}" ${tag}`);
 
   // 5. Push
   console.log(`\n[5/5] Pushing...`);
