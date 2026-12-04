@@ -76,7 +76,7 @@ reopen the desktop as before until the web is confirmed.
 
 ## Owner decisions (2026-12-04)
 
-- **U1** chosen: keep the desktop users; desktop `admin` gets the owner's sign-up email (confirmed).
+- **U1** chosen: keep the desktop users; desktop `admin` gets the owner's sign-up email (confirmed). **Revised 2026-12-04:** the email is optional (`--email`); the web sign-in takes the username, so FROUFROU's import gives no email and changes no user.
 - **R** chosen: rehearse on the Test shop first with the copy we have. Note: a restore REPLACES the Test shop's data
   (undo available from its "before restore" copy) — take that undo or a backup after the rehearsal.
 - **C** chosen: one evening after closing; install, sign-in and pairing the next morning.

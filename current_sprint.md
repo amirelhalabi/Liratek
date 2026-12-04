@@ -9031,6 +9031,8 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 
 **Rehearsal follow-ups (2026-12-04):** (1) fixed — the preview's "Restoring to" for a backup file now shows the file's last sale/payment/transaction (`RestorePreview.shownAt`, display only; `restoredTo` stays what is stored, audited and emailed). Measured on the import output: the migrations stamp the 2,708 stock batches, 402 service items and the iPick supplier with the import time, which `lastWriteAt` picks up. (2) deferred — "What will be lost" counts by id floor, so a file from another shop or a desktop import undercounts; no effect on the cut-over (the target is a new, empty shop, so 0 is correct). A fix needs a "row still in the copy" identity test (id + created_at) that must not over-count backdated rows in a same-shop backup. (3) fixed — the shop name in the side menu and sign-in page clears on sign-out (c512f02d).
 
+**Email optional (owner decision 2026-12-04):** FROUFROU needs no email — the web shop sign-in takes the username. `--email` is now optional; omitted, no user changes (desktop `admin`/`Hiba` keep their names, passwords and emails; passwords are set after the restore in Settings › Users). FROUFROU's web shop is **shop 6** (slug `froufrou-toys-gifts`). Cut-over command: `yarn shop:import-desktop <liratek.db> --shop 6` (dry run on the client copy: v161 → v236, users unchanged).
+
 **Not done:** the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
 
 **What users will notice:** nothing new on screen; the shop's full desktop history (sales, debts, stock, drawers) appears in its new web shop after the move.

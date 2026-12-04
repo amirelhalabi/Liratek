@@ -12,8 +12,10 @@
  *   3. re-key the one shop to the target shop id (every shop-id column) and
  *      shape it like every per-shop web file (`narrowToTenant`: no
  *      subscription row, no platform-only rows);
- *   4. give the desktop admin the owner's sign-up email, confirmed (owner
- *      decision U1, 2026-12-04), so the owner signs in with it on the web;
+ *   4. when an email is given, give the desktop admin that email, confirmed
+ *      (owner decision U1, 2026-12-04). Optional: the web shop sign-in takes
+ *      the username, so with no email every user is left as on the desktop
+ *      (owner decision, 2026-12-04, for FROUFROU);
  *   5. check the result: integrity ok, no foreign-key violation, no schema
  *      object a fresh shop lacks (the restore's UNEXPECTED_SCHEMA_OBJECT).
  *
@@ -46,7 +48,7 @@ export type DesktopImportRefusalCode =
   | "CHECK_FAILED";
 
 export const DESKTOP_IMPORT_REFUSAL_MESSAGES: Readonly<Record<DesktopImportRefusalCode, string>> = {
-  INVALID_INPUT: "The shop id, admin username or email is missing or invalid",
+  INVALID_INPUT: "The shop id is missing or invalid, or the email is invalid",
   OUTPUT_EXISTS: "The output file already exists; it is never overwritten",
   NOT_A_SHOP_FILE: "This is not a LiraTek shop file",
   FILE_DAMAGED: "This file is damaged",
@@ -64,9 +66,9 @@ export interface DesktopImportInput {
   outputPath: string;
   /** The new web shop's id. */
   targetTenantId: number;
-  /** The owner's sign-up email, given to the desktop admin, confirmed. */
-  adminEmail: string;
-  /** The desktop admin's username (default `admin`). */
+  /** Optional: an email given to the desktop admin, confirmed. Omitted: no user changes. */
+  adminEmail?: string;
+  /** The desktop admin's username (default `admin`); used only with `adminEmail`. */
   adminUsername?: string;
   /** The caller's "now" (ISO), stamped as the email's confirmation time. */
   now: string;
@@ -80,7 +82,8 @@ export interface DesktopImportReport {
   toVersion: number;
   /** Rows per table: the source as read, and the output after migration + re-key. */
   tables: { table: string; before: number; after: number }[];
-  admin: { username: string; email: string };
+  /** The user given the email; null when no email was given. */
+  admin: { username: string; email: string } | null;
 }
 
 export type DesktopImportOutcome =
@@ -112,7 +115,12 @@ export class DesktopImportService {
     const adminUsername = input.adminUsername ?? "admin";
     let wroteOutput = false;
     try {
-      if (!Number.isInteger(input.targetTenantId) || input.targetTenantId < 1 || !EMAIL_RE.test(input.adminEmail) || !adminUsername.trim()) {
+      const email = input.adminEmail;
+      if (
+        !Number.isInteger(input.targetTenantId) ||
+        input.targetTenantId < 1 ||
+        (email !== undefined && (!EMAIL_RE.test(email) || !adminUsername.trim()))
+      ) {
         throw new Refusal("INVALID_INPUT");
       }
       if (fs.existsSync(input.outputPath)) throw new Refusal("OUTPUT_EXISTS");
@@ -124,14 +132,14 @@ export class DesktopImportService {
       wroteOutput = true;
       const out = input.outputPath;
 
-      if (!this.deps.imports.hasUser(out, adminUsername)) throw new Refusal("ADMIN_NOT_FOUND");
+      if (email !== undefined && !this.deps.imports.hasUser(out, adminUsername)) throw new Refusal("ADMIN_NOT_FOUND");
       this.deps.imports.migrate(out);
 
       this.deps.imports.rekeyShop(out, from.id, input.targetTenantId);
       this.deps.imports.narrowToShop(out, input.targetTenantId);
       const violations = this.deps.imports.foreignKeyViolations(out);
       if (violations.length > 0) throw new Refusal("CHECK_FAILED", `${violations.length} foreign-key violation(s) after re-keying`);
-      this.deps.imports.setUserEmail(out, adminUsername, input.adminEmail, input.now);
+      if (email !== undefined) this.deps.imports.setUserEmail(out, adminUsername, email, input.now);
 
       const integrity = this.deps.imports.integrity(out);
       if (integrity !== "ok") throw new Refusal("CHECK_FAILED", `integrity: ${integrity}`);
@@ -155,7 +163,7 @@ export class DesktopImportService {
           fromVersion: from.version,
           toVersion,
           tables: after.map((r) => ({ table: r.table, before: before.get(r.table) ?? 0, after: r.rows })),
-          admin: { username: adminUsername, email: input.adminEmail },
+          admin: email !== undefined ? { username: adminUsername, email } : null,
         },
       };
     } catch (error) {

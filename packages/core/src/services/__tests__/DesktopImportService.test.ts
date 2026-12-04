@@ -207,6 +207,23 @@ describe("importFile — a desktop file becomes a file the web restore accepts",
     expect(rows[1]).toEqual({ username: "Hiba", email: null, email_verified_at: null });
   });
 
+  it("with no email, every user is left exactly as on the desktop (owner decision 2026-12-04)", () => {
+    // The web shop sign-in takes the username; an email is optional. With
+    // none given, nothing about any user changes and no admin is required.
+    const src = desktopFile((db) => {
+      db.prepare(`UPDATE users SET email = 'kept@desk.top' WHERE username = 'Hiba'`).run();
+    });
+    const result = run(src, { adminEmail: undefined, adminUsername: "nobody" });
+    expect(result).toMatchObject({ ok: true, data: { admin: null } });
+    const db = new Database(out(src), { readonly: true });
+    const rows = db.prepare(`SELECT username, password_hash, email, email_verified_at FROM users ORDER BY id`).all();
+    db.close();
+    expect(rows).toEqual([
+      { username: "admin", password_hash: "hash-admin", email: null, email_verified_at: null },
+      { username: "Hiba", password_hash: "hash-hiba", email: "kept@desk.top", email_verified_at: null },
+    ]);
+  });
+
   it("never changes the source file", () => {
     const src = desktopFile();
     const before = fs.readFileSync(src);

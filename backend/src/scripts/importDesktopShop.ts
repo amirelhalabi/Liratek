@@ -7,7 +7,11 @@
  *
  * Usage (from the repo root):
  *
- *   yarn shop:import-desktop <desktopDbPath> --shop <webShopId> --email <ownerEmail> [--admin <username>] [--out <path>]
+ *   yarn shop:import-desktop <desktopDbPath> --shop <webShopId> [--email <ownerEmail> [--admin <username>]] [--out <path>]
+ *
+ * `--email` is optional: the web shop sign-in takes the username. Given, the
+ * desktop admin (`--admin`, default `admin`) gets it, confirmed; omitted, no
+ * user changes.
  *
  * Writes `<desktopDbPath without .db>.web-<shopId>.db` (or `--out`); never
  * writes to the input and never overwrites an existing output. Then upload
@@ -25,7 +29,7 @@ import { DesktopImportRepository, DesktopImportService, ShopRestoreFileRepositor
 
 function usage(): never {
   console.error(
-    "Usage: yarn shop:import-desktop <desktopDbPath> --shop <webShopId> --email <ownerEmail> [--admin <username>] [--out <path>]",
+    "Usage: yarn shop:import-desktop <desktopDbPath> --shop <webShopId> [--email <ownerEmail> [--admin <username>]] [--out <path>]",
   );
   process.exit(2);
 }
@@ -40,7 +44,8 @@ function main(): void {
   const source = args[0];
   const shop = Number(flag(args, "--shop"));
   const email = flag(args, "--email");
-  if (!source || source.startsWith("--") || !Number.isInteger(shop) || !email) usage();
+  if (!source || source.startsWith("--") || !Number.isInteger(shop)) usage();
+  if (args.includes("--email") && (!email || email.startsWith("--"))) usage();
 
   const base = process.env.INIT_CWD ?? process.cwd();
   const sourcePath = path.resolve(base, source);
@@ -75,7 +80,8 @@ function main(): void {
   process.stdout.write(JSON.stringify({ ...r, tables: undefined, changedTables: changed }, null, 2) + "\n");
   console.error(
     `\nimport-desktop: OK — "${r.shopName}" shop ${r.fromTenantId} → web shop ${r.toTenantId}, ` +
-      `v${r.fromVersion} → v${r.toVersion}; ${r.admin.username} signs in as ${r.admin.email}.\n` +
+      `v${r.fromVersion} → v${r.toVersion}; ` +
+      (r.admin ? `${r.admin.username} gets the email ${r.admin.email}.\n` : `users unchanged (no email given).\n`) +
       `  Wrote ${outputPath}\n` +
       `  ${changed.length} table(s) changed row count (migrations add rows; check they are expected).\n` +
       `  Next: web shop › Settings › Backup › Restore › from a file › upload it.`,
