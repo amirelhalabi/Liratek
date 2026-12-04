@@ -6,6 +6,23 @@
  */
 
 import type Database from "better-sqlite3";
+import { dbLogger } from "../../utils/logger.js";
+
+/**
+ * Migration progress goes through the database logger (rule 4), never
+ * `console.log`: at info level it shows in the desktop app's and the
+ * server's logs as before, and the test level (warn) keeps it out of every
+ * jest run — where it once filled ~35,000 lines of one CI log.
+ */
+function joinParts(parts: unknown[]): string {
+  return parts.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" ");
+}
+function migrationLog(...parts: unknown[]): void {
+  dbLogger.info(joinParts(parts));
+}
+function migrationWarn(...parts: unknown[]): void {
+  dbLogger.warn(joinParts(parts));
+}
 import { seedSystemSuppliers } from "../systemSuppliers.js";
 import { addSenderReceiverFieldsMigration } from "./add_sender_receiver_fields.js";
 import {
@@ -1846,7 +1863,7 @@ export const MIGRATIONS: Migration[] = [
         `DELETE FROM currency_modules WHERE module_key IN ('reports', 'transactions')`,
       );
 
-      console.log("Removed Reports and Transactions modules");
+      migrationLog("Removed Reports and Transactions modules");
     },
     down(db) {
       // Re-add modules (if needed for rollback)
@@ -1865,7 +1882,7 @@ export const MIGRATIONS: Migration[] = [
           ('LBP', 'reports'), ('LBP', 'transactions')
       `);
 
-      console.log("Restored Reports and Transactions modules");
+      migrationLog("Restored Reports and Transactions modules");
     },
   },
   addSenderReceiverFieldsMigration,
@@ -1960,7 +1977,7 @@ export const MIGRATIONS: Migration[] = [
         VALUES ('USD', 'Loto'), ('LBP', 'Loto')
       `);
 
-      console.log("Migration v47: Loto module added");
+      migrationLog("Migration v47: Loto module added");
     },
     down(db) {
       // Drop tables
@@ -1976,7 +1993,7 @@ export const MIGRATIONS: Migration[] = [
       // Remove module
       db.exec(`DELETE FROM modules WHERE key = 'loto'`);
 
-      console.log("Migration v47 rolled back: Loto module removed");
+      migrationLog("Migration v47 rolled back: Loto module removed");
     },
   },
   // Migration v48: Update currency_drawers from IPEC/Katch to iPick/Katsh
@@ -1994,7 +2011,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE currency_drawers SET drawer_name = 'Katsh' WHERE drawer_name = 'Katch'
       `);
 
-      console.log(
+      migrationLog(
         "Migration v48: currency_drawers updated (IPEC→iPick, Katch→Katsh)",
       );
     },
@@ -2007,7 +2024,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE currency_drawers SET drawer_name = 'Katch' WHERE drawer_name = 'Katsh'
       `);
 
-      console.log("Migration v48 rolled back: currency_drawers reverted");
+      migrationLog("Migration v48 rolled back: currency_drawers reverted");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2043,7 +2060,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE modules SET sort_order = 15 WHERE key = 'profits';
       `);
 
-      console.log(
+      migrationLog(
         "Migration v49: Drawer names updated + modules reordered (Loto, Services, Profits)",
       );
     },
@@ -2067,7 +2084,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE currency_drawers SET drawer_name = 'Katch' WHERE drawer_name = 'Katsh';
       `);
 
-      console.log(
+      migrationLog(
         "Migration v49 rolled back: Modules reverted + drawer names reverted",
       );
     },
@@ -2109,13 +2126,13 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_loto_checkpoints_period ON loto_checkpoints(period_start, period_end);
       `);
 
-      console.log("Migration v50: loto_checkpoints table added");
+      migrationLog("Migration v50: loto_checkpoints table added");
     },
     down(db) {
       // Drop loto_checkpoints table
       db.exec(`DROP TABLE IF EXISTS loto_checkpoints`);
 
-      console.log("Migration v50 rolled back: loto_checkpoints table removed");
+      migrationLog("Migration v50 rolled back: loto_checkpoints table removed");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2151,13 +2168,13 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_loto_cash_prizes_reimbursed ON loto_cash_prizes(is_reimbursed);
       `);
 
-      console.log("Migration v51: loto_cash_prizes table added");
+      migrationLog("Migration v51: loto_cash_prizes table added");
     },
     down(db) {
       // Drop loto_cash_prizes table
       db.exec(`DROP TABLE IF EXISTS loto_cash_prizes`);
 
-      console.log("Migration v51 rolled back: loto_cash_prizes table removed");
+      migrationLog("Migration v51 rolled back: loto_cash_prizes table removed");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2191,13 +2208,13 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_loto_settlements_date ON loto_settlements(settlement_date);
       `);
 
-      console.log("Migration v52: loto_settlements table added");
+      migrationLog("Migration v52: loto_settlements table added");
     },
     down(db) {
       // Drop loto_settlements table
       db.exec(`DROP TABLE IF EXISTS loto_settlements`);
 
-      console.log("Migration v52 rolled back: loto_settlements table removed");
+      migrationLog("Migration v52 rolled back: loto_settlements table removed");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2235,11 +2252,11 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_msi_active ON mobile_service_items(is_active);
       `);
 
-      console.log("Migration v53: mobile_service_items table created");
+      migrationLog("Migration v53: mobile_service_items table created");
     },
     down(db) {
       db.exec(`DROP TABLE IF EXISTS mobile_service_items`);
-      console.log(
+      migrationLog(
         "Migration v53 rolled back: mobile_service_items table removed",
       );
     },
@@ -2281,11 +2298,11 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_audit_log_created_at ON audit_log(created_at);
       `);
 
-      console.log("Migration v54: audit_log table created");
+      migrationLog("Migration v54: audit_log table created");
     },
     down(db) {
       db.exec(`DROP TABLE IF EXISTS audit_log`);
-      console.log("Migration v54 rolled back: audit_log table removed");
+      migrationLog("Migration v54 rolled back: audit_log table removed");
     },
   },
 
@@ -2320,13 +2337,13 @@ export const MIGRATIONS: Migration[] = [
       const result = db
         .prepare(`DELETE FROM transactions WHERE type IN ('LOGIN', 'LOGOUT')`)
         .run();
-      console.log(
+      migrationLog(
         `Migration v55: removed ${result.changes} LOGIN/LOGOUT transaction rows`,
       );
     },
     down(_db) {
       // Non-reversible — the records were junk data
-      console.log("Migration v55 rolled back (no-op, data was junk)");
+      migrationLog("Migration v55 rolled back (no-op, data was junk)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -2365,7 +2382,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v56: Added CASH_PRIZE to supplier_ledger entry_type",
       );
     },
@@ -2398,7 +2415,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v56 rolled back: CASH_PRIZE removed from supplier_ledger",
       );
     },
@@ -2438,7 +2455,7 @@ export const MIGRATIONS: Migration[] = [
           total_cash_prizes_count = COALESCE((SELECT COUNT(*) FROM loto_cash_prizes WHERE checkpoint_id = loto_checkpoints.id), 0);
       `);
 
-      console.log("Migration v57: Linked cash prizes to checkpoints");
+      migrationLog("Migration v57: Linked cash prizes to checkpoints");
     },
     down(db) {
       // SQLite doesn't support DROP COLUMN before 3.35.0 — recreate tables
@@ -2447,7 +2464,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE loto_cash_prizes SET checkpoint_id = NULL;
         UPDATE loto_checkpoints SET total_cash_prizes = 0, total_cash_prizes_count = 0;
       `);
-      console.log(
+      migrationLog(
         "Migration v57 rolled back: cleared checkpoint_id and totals",
       );
     },
@@ -2478,13 +2495,13 @@ export const MIGRATIONS: Migration[] = [
         ) WHERE checkpoint_id IS NULL;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v58: Added checkpoint_id to loto_tickets and backfilled",
       );
     },
     down(db) {
       db.exec(`UPDATE loto_tickets SET checkpoint_id = NULL;`);
-      console.log("Migration v58 rolled back: cleared checkpoint_id");
+      migrationLog("Migration v58 rolled back: cleared checkpoint_id");
     },
   },
   {
@@ -2528,7 +2545,7 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE exchange_rates_new RENAME TO exchange_rates;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v59: Replaced delta with buy_rate/sell_rate in exchange_rates",
       );
     },
@@ -2552,7 +2569,7 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE exchange_rates_old RENAME TO exchange_rates;
       `);
 
-      console.log("Migration v59 rolled back: restored delta column");
+      migrationLog("Migration v59 rolled back: restored delta column");
     },
   },
   {
@@ -2582,7 +2599,7 @@ export const MIGRATIONS: Migration[] = [
         WHERE client_id IS NOT NULL;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v60: Added client_name and client_phone to transactions",
       );
     },
@@ -2593,7 +2610,7 @@ export const MIGRATIONS: Migration[] = [
         UPDATE transactions SET client_name = NULL, client_phone = NULL;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v60 rolled back: cleared client_name and client_phone",
       );
     },
@@ -2624,14 +2641,14 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log("Migration v61: Added checkout columns to customer_sessions");
+      migrationLog("Migration v61: Added checkout columns to customer_sessions");
     },
     down(db) {
       db.exec(`
         UPDATE customer_sessions
         SET checkout_at = NULL, checkout_total = NULL, checkout_currency = 'USD';
       `);
-      console.log("Migration v61 rolled back: cleared checkout columns");
+      migrationLog("Migration v61 rolled back: cleared checkout columns");
     },
   },
   {
@@ -2658,11 +2675,11 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_session_cart_items_session ON session_cart_items(session_id);
       `);
 
-      console.log("Migration v62: Added session_cart_items table");
+      migrationLog("Migration v62: Added session_cart_items table");
     },
     down(db) {
       db.exec(`DROP TABLE IF EXISTS session_cart_items;`);
-      console.log("Migration v62 rolled back: dropped session_cart_items");
+      migrationLog("Migration v62 rolled back: dropped session_cart_items");
     },
   },
   {
@@ -2697,7 +2714,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_customer_sessions_user ON customer_sessions(user_id);
         CREATE INDEX IF NOT EXISTS idx_session_cart_items_user ON session_cart_items(user_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v63: Added user_id to customer_sessions and session_cart_items",
       );
     },
@@ -2708,7 +2725,7 @@ export const MIGRATIONS: Migration[] = [
         DROP INDEX IF EXISTS idx_customer_sessions_user;
         DROP INDEX IF EXISTS idx_session_cart_items_user;
       `);
-      console.log("Migration v63 rolled back: dropped user_id indexes");
+      migrationLog("Migration v63 rolled back: dropped user_id indexes");
     },
   },
   {
@@ -2723,11 +2740,11 @@ export const MIGRATIONS: Migration[] = [
         VALUES ('customer_sessions', 'Sessions', 'UserCheck', '/customer-sessions', 14, 1, 0, 0)
       `,
       ).run();
-      console.log("Migration v64: Added customer_sessions module");
+      migrationLog("Migration v64: Added customer_sessions module");
     },
     down(db: Database.Database) {
       db.prepare(`DELETE FROM modules WHERE key = 'customer_sessions'`).run();
-      console.log(
+      migrationLog(
         "Migration v64 rolled back: removed customer_sessions module",
       );
     },
@@ -2762,13 +2779,13 @@ export const MIGRATIONS: Migration[] = [
             checkout_total_lbp = CASE WHEN checkout_currency  = 'LBP' THEN COALESCE(checkout_total, 0) ELSE 0 END
         WHERE checkout_total IS NOT NULL;
       `);
-      console.log(
+      migrationLog(
         "Migration v65: Added split checkout totals and profit columns",
       );
     },
     down(db: Database.Database) {
       // SQLite < 3.35 can't DROP COLUMN; just leave the columns
-      console.log("Migration v65 rolled back (columns remain)");
+      migrationLog("Migration v65 rolled back (columns remain)");
     },
   },
   {
@@ -2789,11 +2806,11 @@ export const MIGRATIONS: Migration[] = [
           updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
       `);
-      console.log("Migration v66: Created drawer_topups table");
+      migrationLog("Migration v66: Created drawer_topups table");
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS drawer_topups`);
-      console.log("Migration v66 rolled back: dropped drawer_topups table");
+      migrationLog("Migration v66 rolled back: dropped drawer_topups table");
     },
   },
   {
@@ -2806,7 +2823,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`
         ALTER TABLE drawer_topups ADD COLUMN source_drawer TEXT DEFAULT NULL
       `);
-      console.log("Migration v67: Added source_drawer column to drawer_topups");
+      migrationLog("Migration v67: Added source_drawer column to drawer_topups");
     },
     down(db: Database.Database) {
       // SQLite doesn't support DROP COLUMN before 3.35.0, rebuild table
@@ -2825,7 +2842,7 @@ export const MIGRATIONS: Migration[] = [
         INSERT INTO drawer_topups SELECT * FROM drawer_topups_backup;
         DROP TABLE drawer_topups_backup;
       `);
-      console.log(
+      migrationLog(
         "Migration v67 rolled back: removed source_drawer from drawer_topups",
       );
     },
@@ -2855,13 +2872,13 @@ export const MIGRATIONS: Migration[] = [
           ALTER TABLE ${table} ADD COLUMN refunded_at TEXT DEFAULT NULL;
         `);
       }
-      console.log(
+      migrationLog(
         "Migration v68: Added is_refunded + refunded_at to all source tables",
       );
     },
     down(db: Database.Database) {
       // SQLite < 3.35 can't DROP COLUMN; leave columns in place
-      console.log("Migration v68 rolled back (columns remain)");
+      migrationLog("Migration v68 rolled back (columns remain)");
     },
   },
   {
@@ -2890,13 +2907,13 @@ export const MIGRATIONS: Migration[] = [
           ALTER TABLE ${table} ADD COLUMN edited_at TEXT DEFAULT NULL;
         `);
       }
-      console.log(
+      migrationLog(
         "Migration v69: Added edited_by + edited_at to all source tables",
       );
     },
     down(_db: Database.Database) {
       // SQLite < 3.35 can't DROP COLUMN; leave columns in place
-      console.log("Migration v69 rolled back (columns remain)");
+      migrationLog("Migration v69 rolled back (columns remain)");
     },
   },
   {
@@ -2907,10 +2924,10 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       db.exec(`ALTER TABLE expenses ADD COLUMN note TEXT DEFAULT NULL;`);
-      console.log("Migration v70: Added note column to expenses table");
+      migrationLog("Migration v70: Added note column to expenses table");
     },
     down(_db: Database.Database) {
-      console.log("Migration v70 rolled back (column remains)");
+      migrationLog("Migration v70 rolled back (column remains)");
     },
   },
   {
@@ -2994,13 +3011,13 @@ export const MIGRATIONS: Migration[] = [
         WHERE source_table = 'recharges';
       `);
 
-      console.log(
+      migrationLog(
         "Migration v71: Added profit_usd/profit_lbp to transactions and customer_session_transactions with backfill",
       );
     },
     down(db: Database.Database) {
       // SQLite doesn't support DROP COLUMN before 3.35, so just leave columns
-      console.log("Migration v71 rolled back (columns remain)");
+      migrationLog("Migration v71 rolled back (columns remain)");
     },
   },
   {
@@ -3018,10 +3035,10 @@ export const MIGRATIONS: Migration[] = [
           "ALTER TABLE recharges ADD COLUMN default_price_to_client REAL DEFAULT NULL;",
         );
       }
-      console.log("Migration v72: Added default_price_to_client to recharges");
+      migrationLog("Migration v72: Added default_price_to_client to recharges");
     },
     down(_db: Database.Database) {
-      console.log("Migration v72 rolled back (column remains)");
+      migrationLog("Migration v72 rolled back (column remains)");
     },
   },
   {
@@ -3039,10 +3056,10 @@ export const MIGRATIONS: Migration[] = [
           "ALTER TABLE custom_services ADD COLUMN category TEXT DEFAULT NULL;",
         );
       }
-      console.log("Migration v73: Added category column to custom_services");
+      migrationLog("Migration v73: Added category column to custom_services");
     },
     down(_db: Database.Database) {
-      console.log("Migration v73 rolled back (column remains)");
+      migrationLog("Migration v73 rolled back (column remains)");
     },
   },
   {
@@ -3070,11 +3087,11 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_service_presets_category ON service_presets(category);
         CREATE INDEX IF NOT EXISTS idx_service_presets_active ON service_presets(is_active, sort_order);
       `);
-      console.log("Migration v74: Created service_presets table");
+      migrationLog("Migration v74: Created service_presets table");
     },
     down(db: Database.Database) {
       db.exec("DROP TABLE IF EXISTS service_presets;");
-      console.log("Migration v74 rolled back: Dropped service_presets table");
+      migrationLog("Migration v74 rolled back: Dropped service_presets table");
     },
   },
   {
@@ -3088,11 +3105,11 @@ export const MIGRATIONS: Migration[] = [
         INSERT OR IGNORE INTO payment_methods (code, label, drawer_name, affects_drawer, sort_order, is_system, is_active)
         VALUES ('CUSTOMER_ACCOUNT', 'Customer Account', 'General', 0, 5, 1, 1);
       `);
-      console.log("Migration v75: Seeded CUSTOMER_ACCOUNT payment method");
+      migrationLog("Migration v75: Seeded CUSTOMER_ACCOUNT payment method");
     },
     down(db: Database.Database) {
       db.exec(`DELETE FROM payment_methods WHERE code = 'CUSTOMER_ACCOUNT';`);
-      console.log("Migration v75 rolled back: Removed CUSTOMER_ACCOUNT");
+      migrationLog("Migration v75 rolled back: Removed CUSTOMER_ACCOUNT");
     },
   },
   {
@@ -3110,7 +3127,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `UPDATE payment_methods SET is_active = 0 WHERE code = 'CUSTOMER_ACCOUNT';`,
       );
-      console.log(
+      migrationLog(
         "Migration v76: Renamed DEBT to 'Customer Account', deactivated CUSTOMER_ACCOUNT",
       );
     },
@@ -3119,7 +3136,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `UPDATE payment_methods SET is_active = 1 WHERE code = 'CUSTOMER_ACCOUNT';`,
       );
-      console.log("Migration v76 rolled back");
+      migrationLog("Migration v76 rolled back");
     },
   },
   {
@@ -3169,7 +3186,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log("Migration v77: Created partners system tables");
+      migrationLog("Migration v77: Created partners system tables");
     },
     down(db: Database.Database) {
       db.exec(`
@@ -3177,7 +3194,7 @@ export const MIGRATIONS: Migration[] = [
         DROP TABLE IF EXISTS partner_ledger;
         DROP TABLE IF EXISTS partners;
       `);
-      console.log("Migration v77 rolled back");
+      migrationLog("Migration v77 rolled back");
     },
   },
   {
@@ -3191,13 +3208,13 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(
         `UPDATE suppliers SET is_active = 0 WHERE provider = 'WHISH'`,
       ).run();
-      console.log("Migration v78: Deactivated WHISH supplier");
+      migrationLog("Migration v78: Deactivated WHISH supplier");
     },
     down(db: Database.Database) {
       db.prepare(
         `UPDATE suppliers SET is_active = 1 WHERE provider = 'WHISH'`,
       ).run();
-      console.log("Migration v78 rolled back");
+      migrationLog("Migration v78 rolled back");
     },
   },
   {
@@ -3215,11 +3232,11 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE partners ADD COLUMN system_association TEXT DEFAULT NULL`,
         );
       }
-      console.log("Migration v79: Added system_association column to partners");
+      migrationLog("Migration v79: Added system_association column to partners");
     },
     down(db: Database.Database) {
       db.exec(`ALTER TABLE partners DROP COLUMN system_association`);
-      console.log("Migration v79 rolled back");
+      migrationLog("Migration v79 rolled back");
     },
   },
   {
@@ -3233,7 +3250,7 @@ export const MIGRATIONS: Migration[] = [
         INSERT OR IGNORE INTO system_settings (key_name, value)
         VALUES ('shop_base_system', 'OMT');
       `);
-      console.log(
+      migrationLog(
         "Migration v80: Added shop_base_system setting (default OMT)",
       );
     },
@@ -3241,7 +3258,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `DELETE FROM system_settings WHERE key_name = 'shop_base_system';`,
       );
-      console.log("Migration v80 rolled back");
+      migrationLog("Migration v80 rolled back");
     },
   },
   {
@@ -3269,11 +3286,11 @@ export const MIGRATIONS: Migration[] = [
           `UPDATE expenses SET updated_at = COALESCE(created_at, CURRENT_TIMESTAMP);`,
         );
       }
-      console.log("Migration v81: Added created_at/updated_at to expenses");
+      migrationLog("Migration v81: Added created_at/updated_at to expenses");
     },
     down(db: Database.Database) {
       // SQLite doesn't support DROP COLUMN before 3.35 — no-op
-      console.log("Migration v81 rolled back (no-op for SQLite)");
+      migrationLog("Migration v81 rolled back (no-op for SQLite)");
     },
   },
   {
@@ -3295,13 +3312,13 @@ export const MIGRATIONS: Migration[] = [
          VALUES ('audit', 'Audit & Transactions', 'Shield', '/audit', 97, 1, 1, 1)`,
       ).run();
 
-      console.log("Migration v82: Added partners and audit modules");
+      migrationLog("Migration v82: Added partners and audit modules");
     },
     down(db: Database.Database) {
       db.prepare(
         `DELETE FROM modules WHERE key IN ('partners', 'audit')`,
       ).run();
-      console.log("Migration v82 rolled back");
+      migrationLog("Migration v82 rolled back");
     },
   },
   {
@@ -3360,7 +3377,7 @@ export const MIGRATIONS: Migration[] = [
       );
     },
     down(db: Database.Database) {
-      console.log("Migration v83 rolled back (no-op for SQLite)");
+      migrationLog("Migration v83 rolled back (no-op for SQLite)");
     },
   },
   {
@@ -3378,7 +3395,7 @@ export const MIGRATIONS: Migration[] = [
           admin_only = 0,
           is_enabled = 1
       `);
-      console.log("Migration v84: Suppliers module registered");
+      migrationLog("Migration v84: Suppliers module registered");
     },
     down(db: Database.Database) {
       db.exec(`DELETE FROM modules WHERE key = 'suppliers'`);
@@ -3397,13 +3414,13 @@ export const MIGRATIONS: Migration[] = [
       const colNames = cols.map((c) => c.name);
       if (!colNames.includes("note")) {
         db.exec(`ALTER TABLE expenses ADD COLUMN note TEXT DEFAULT NULL;`);
-        console.log("Migration v85: Added note column to expenses table");
+        migrationLog("Migration v85: Added note column to expenses table");
       } else {
-        console.log("Migration v85: note column already exists, skipping");
+        migrationLog("Migration v85: note column already exists, skipping");
       }
     },
     down(_db: Database.Database) {
-      console.log("Migration v85 rolled back (no-op for SQLite)");
+      migrationLog("Migration v85 rolled back (no-op for SQLite)");
     },
   },
   {
@@ -3440,7 +3457,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `UPDATE expenses SET paid_by_method = 'CUSTOMER_ACCOUNT' WHERE paid_by_method = 'DEBT'`,
       );
-      console.log("Migration v86: DEBT renamed to CUSTOMER_ACCOUNT");
+      migrationLog("Migration v86: DEBT renamed to CUSTOMER_ACCOUNT");
     },
     down(db: Database.Database) {
       db.exec(`
@@ -3489,13 +3506,13 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE financial_services ADD COLUMN paid_currency TEXT DEFAULT NULL`,
         );
       }
-      console.log(
+      migrationLog(
         "Migration v87: financial_services now tracks paid_amount + paid_currency",
       );
     },
     down(_db: Database.Database) {
       // SQLite doesn't support DROP COLUMN until 3.35 — leave the columns in place.
-      console.log("Migration v87 rolled back (no-op on legacy SQLite)");
+      migrationLog("Migration v87 rolled back (no-op on legacy SQLite)");
     },
   },
   {
@@ -3529,7 +3546,7 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(
         `INSERT OR IGNORE INTO currency_drawers (currency_code, drawer_name) VALUES ('LBP', 'Katsh')`,
       ).run();
-      console.log(
+      migrationLog(
         "Migration v88: stale 'Katch' drawer rows removed, supplier provider fixed",
       );
     },
@@ -3537,7 +3554,7 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(
         `UPDATE suppliers SET provider = 'KATCH' WHERE provider = 'Katsh'`,
       ).run();
-      console.log("Migration v88 rolled back");
+      migrationLog("Migration v88 rolled back");
     },
   },
   {
@@ -3603,7 +3620,7 @@ export const MIGRATIONS: Migration[] = [
          VALUES ('GIFT_CARD', 'Gift Card / Voucher', 'General', 0, 5, 1, 1)`,
       ).run();
 
-      console.log(
+      migrationLog(
         "Migration v89: vouchers module + GIFT_CARD payment method added",
       );
     },
@@ -3614,7 +3631,7 @@ export const MIGRATIONS: Migration[] = [
         `DELETE FROM currency_modules WHERE module_key = 'vouchers'`,
       ).run();
       db.prepare(`DELETE FROM payment_methods WHERE code = 'GIFT_CARD'`).run();
-      console.log("Migration v89 rolled back");
+      migrationLog("Migration v89 rolled back");
     },
   },
   {
@@ -3671,11 +3688,11 @@ export const MIGRATIONS: Migration[] = [
          WHERE id = ? AND status = 'pending'`,
       ).run(voucher.created_by, voucher.id);
 
-      console.log(`Migration v90: healed gift-card credit for ${code}`);
+      migrationLog(`Migration v90: healed gift-card credit for ${code}`);
     },
     down() {
       // Data heal — not reversible.
-      console.log("Migration v90 rolled back (no-op)");
+      migrationLog("Migration v90 rolled back (no-op)");
     },
   },
   {
@@ -3689,11 +3706,11 @@ export const MIGRATIONS: Migration[] = [
         `CREATE INDEX IF NOT EXISTS idx_daily_closings_drawer_id
          ON daily_closings(drawer_name, id DESC)`,
       );
-      console.log("Migration v91: per-drawer checkpoint index added");
+      migrationLog("Migration v91: per-drawer checkpoint index added");
     },
     down(db: Database.Database) {
       db.exec(`DROP INDEX IF EXISTS idx_daily_closings_drawer_id`);
-      console.log("Migration v91 rolled back");
+      migrationLog("Migration v91 rolled back");
     },
   },
   {
@@ -3728,11 +3745,11 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE maintenance ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';`,
         );
       }
-      console.log("Migration v92: maintenance LBP pricing columns added");
+      migrationLog("Migration v92: maintenance LBP pricing columns added");
     },
     down(db: Database.Database) {
       // SQLite cannot easily drop columns; leave columns in place on rollback.
-      console.log(
+      migrationLog(
         "Migration v92 rolled back (columns retained — SQLite limitation)",
       );
     },
@@ -3787,7 +3804,7 @@ export const MIGRATIONS: Migration[] = [
           WHERE currency_code = 'USD' AND drawer_name = 'Binance'`,
       ).run();
 
-      console.log("Migration v93: Binance drawer switched to USDT");
+      migrationLog("Migration v93: Binance drawer switched to USDT");
     },
     down(db: Database.Database) {
       // Reverse: fold USDT balance back into USD and restore the USD mapping.
@@ -3822,7 +3839,7 @@ export const MIGRATIONS: Migration[] = [
           WHERE currency_code = 'USDT' AND drawer_name = 'Binance'`,
       ).run();
 
-      console.log("Migration v93 rolled back: Binance drawer reverted to USD");
+      migrationLog("Migration v93 rolled back: Binance drawer reverted to USD");
     },
   },
 
@@ -3841,7 +3858,7 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE loto_tickets ADD COLUMN client_name TEXT;
         CREATE INDEX IF NOT EXISTS idx_loto_tickets_client_id ON loto_tickets(client_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v94: added client_id and client_name to loto_tickets",
       );
     },
@@ -3857,7 +3874,7 @@ export const MIGRATIONS: Migration[] = [
         DROP TABLE loto_tickets;
         ALTER TABLE loto_tickets_v93 RENAME TO loto_tickets;
       `);
-      console.log(
+      migrationLog(
         "Migration v94 rolled back: removed client_id and client_name from loto_tickets",
       );
     },
@@ -3872,13 +3889,13 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(
         `UPDATE suppliers SET name = 'Katsh' WHERE name = 'Katch'`,
       ).run();
-      console.log("Migration v96: supplier name Katch → Katsh");
+      migrationLog("Migration v96: supplier name Katch → Katsh");
     },
     down(db: Database.Database) {
       db.prepare(
         `UPDATE suppliers SET name = 'Katch' WHERE name = 'Katsh' AND provider = 'Katsh'`,
       ).run();
-      console.log("Migration v96 rolled back: supplier name Katsh → Katch");
+      migrationLog("Migration v96 rolled back: supplier name Katsh → Katch");
     },
   },
   {
@@ -3891,13 +3908,13 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(
         `UPDATE currencies SET is_active = 1 WHERE code = 'USDT'`,
       ).run();
-      console.log("Migration v95: USDT currency activated");
+      migrationLog("Migration v95: USDT currency activated");
     },
     down(db: Database.Database) {
       db.prepare(
         `UPDATE currencies SET is_active = 0 WHERE code = 'USDT'`,
       ).run();
-      console.log("Migration v95 rolled back: USDT currency deactivated");
+      migrationLog("Migration v95 rolled back: USDT currency deactivated");
     },
   },
   {
@@ -3952,7 +3969,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_carrier_date ON recharges(carrier, created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v97: removed MTC/Alfa-only CHECK on recharges.carrier",
       );
     },
@@ -4003,7 +4020,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_carrier_date ON recharges(carrier, created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
       `);
-      console.log("Migration v97 rolled back: restored MTC/Alfa-only CHECK");
+      migrationLog("Migration v97 rolled back: restored MTC/Alfa-only CHECK");
     },
   },
   {
@@ -4039,12 +4056,12 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_partner_id ON partner_ledger(partner_id);
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_created_at ON partner_ledger(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v98: added 'WHISH_TOPUP' to partner_ledger.transaction_type",
       );
     },
     down(db: Database.Database) {
-      console.log("Migration v98 rolled back (no-op for SQLite)");
+      migrationLog("Migration v98 rolled back (no-op for SQLite)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -4082,7 +4099,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v99: Added SALE_COST to supplier_ledger entry_type",
       );
     },
@@ -4116,7 +4133,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v99 rolled back: SALE_COST removed from supplier_ledger",
       );
     },
@@ -4148,13 +4165,13 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         "CREATE INDEX IF NOT EXISTS idx_payments_session_id ON payments(session_id);",
       );
-      console.log("Migration v100: Added session_id to payments + index");
+      migrationLog("Migration v100: Added session_id to payments + index");
     },
     down(db) {
       // SQLite ADD COLUMN is treated one-way in this codebase (see v71/v72/v73);
       // just drop the index, leave the column.
       db.exec("DROP INDEX IF EXISTS idx_payments_session_id;");
-      console.log("Migration v100 rolled back (session_id column remains)");
+      migrationLog("Migration v100 rolled back (session_id column remains)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -4211,14 +4228,14 @@ export const MIGRATIONS: Migration[] = [
           );
       `);
 
-      console.log(
+      migrationLog(
         "Migration v101: Backfilled custom_services + maintenance profit into transactions",
       );
     },
     down(_db) {
       // No-op: zeroing could clobber rows correctly stamped at create-time
       // (matches v71's non-destructive rollback convention).
-      console.log("Migration v101 rolled back (no-op; profit values retained)");
+      migrationLog("Migration v101 rolled back (no-op; profit values retained)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -4251,13 +4268,13 @@ export const MIGRATIONS: Migration[] = [
              AND supplier_id IN (SELECT id FROM suppliers WHERE provider = ?)`,
         )
         .run(secondary);
-      console.log(
+      migrationLog(
         `Migration v102: Removed ${res.changes} secondary-system (${secondary}) auto SALE_COST/TOP_UP supplier_ledger entries`,
       );
     },
     down(_db) {
       // Irreversible cleanup — the removed rows were erroneous auto-entries.
-      console.log(
+      migrationLog(
         "Migration v102 rolled back (no-op; removed rows not restored)",
       );
     },
@@ -4297,7 +4314,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v103: Added SUPPLIER_PAYS_US to supplier_ledger entry_type",
       );
     },
@@ -4331,7 +4348,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v103 rolled back: SUPPLIER_PAYS_US removed from supplier_ledger",
       );
     },
@@ -4362,12 +4379,12 @@ export const MIGRATIONS: Migration[] = [
           "UPDATE sales SET updated_at = COALESCE(edited_at, created_at);",
         );
       }
-      console.log("Migration v104: Added updated_at to sales");
+      migrationLog("Migration v104: Added updated_at to sales");
     },
     down(_db) {
       // SQLite ADD COLUMN is treated one-way in this codebase (see v71/v100);
       // leave the column in place on rollback.
-      console.log("Migration v104 rolled back (updated_at column remains)");
+      migrationLog("Migration v104 rolled back (updated_at column remains)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -4435,7 +4452,7 @@ export const MIGRATIONS: Migration[] = [
         "UPDATE transactions SET metadata_json = REPLACE(metadata_json, 'WISH_APP', 'WHISH_APP') WHERE metadata_json LIKE '%WISH_APP%';",
       );
 
-      console.log("Migration v105: Renamed WISH_APP provider to WHISH_APP");
+      migrationLog("Migration v105: Renamed WISH_APP provider to WHISH_APP");
     },
     down(db) {
       // Reverse the data relabel. The widened CHECK still permits 'WISH_APP', so no
@@ -4449,7 +4466,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         "UPDATE transactions SET metadata_json = REPLACE(metadata_json, 'WHISH_APP', 'WISH_APP') WHERE metadata_json LIKE '%WHISH_APP%';",
       );
-      console.log(
+      migrationLog(
         "Migration v105 rolled back: WHISH_APP relabeled to WISH_APP",
       );
     },
@@ -4535,13 +4552,13 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_financial_services_client_id ON financial_services(client_id);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v106: Added BILL to financial_services.service_type CHECK",
       );
     },
     down(db) {
       db.exec(`DELETE FROM financial_services WHERE service_type = 'BILL';`);
-      console.log(
+      migrationLog(
         "Migration v106 rolled back (BILL rows removed; CHECK not downgraded — SQLite limitation)",
       );
     },
@@ -4595,7 +4612,7 @@ export const MIGRATIONS: Migration[] = [
         linkRow.run(supplierId, row.id);
       }
 
-      console.log(
+      migrationLog(
         `Migration v108: linked ${rows.length} product_suppliers to suppliers`,
       );
     },
@@ -4636,7 +4653,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX idx_supplier_purchases_supplier_id ON supplier_purchases(supplier_id);
         CREATE INDEX idx_supplier_purchases_created_at  ON supplier_purchases(created_at);
       `);
-      console.log("Migration v109: supplier_purchases table created");
+      migrationLog("Migration v109: supplier_purchases table created");
     },
     down(db) {
       db.exec(`DROP TABLE IF EXISTS supplier_purchases;`);
@@ -4655,7 +4672,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `UPDATE supplier_ledger SET is_auto = 1 WHERE note LIKE 'Auto:%'`,
       );
-      console.log("Migration v110: added is_auto to supplier_ledger");
+      migrationLog("Migration v110: added is_auto to supplier_ledger");
     },
     down(db) {
       // SQLite doesn't support DROP COLUMN natively before 3.35 — data loss acceptable on rollback
@@ -4664,7 +4681,7 @@ export const MIGRATIONS: Migration[] = [
       );
       db.exec(`DROP TABLE supplier_ledger`);
       db.exec(`ALTER TABLE supplier_ledger_backup RENAME TO supplier_ledger`);
-      console.log(
+      migrationLog(
         "Migration v110 rolled back: removed is_auto from supplier_ledger",
       );
     },
@@ -4695,7 +4712,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX idx_hold_money_created_at ON hold_money(created_at)`,
       );
-      console.log("Migration v111: hold_money table created");
+      migrationLog("Migration v111: hold_money table created");
     },
     down(db) {
       db.exec(`DROP TABLE IF EXISTS hold_money`);
@@ -4709,7 +4726,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript",
     up(db) {
       db.exec(`ALTER TABLE hold_money ADD COLUMN phone_number TEXT`);
-      console.log("Migration v112: added phone_number to hold_money");
+      migrationLog("Migration v112: added phone_number to hold_money");
     },
     down(db) {
       // SQLite < 3.35 has no DROP COLUMN — rebuild without phone_number.
@@ -4749,7 +4766,7 @@ export const MIGRATIONS: Migration[] = [
           `UPDATE users SET role = 'staff' WHERE role NOT IN ('admin', 'staff')`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v113: normalized ${res.changes} user role(s) to 'staff'`,
       );
     },
@@ -4808,7 +4825,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_carrier_date ON recharges(carrier, created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v114: added 'ALFA_GIFT' to recharges.recharge_type CHECK",
       );
     },
@@ -4859,7 +4876,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_carrier_date ON recharges(carrier, created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v114 rolled back: removed 'ALFA_GIFT' from recharges.recharge_type CHECK",
       );
     },
@@ -4880,7 +4897,7 @@ export const MIGRATIONS: Migration[] = [
          WHERE service_type = 'SEND'
            AND cost > 0;
       `);
-      console.log(
+      migrationLog(
         "Migration v115: prepaid-units — supplier_debt_booked added; legacy cost-flow SENDs backfilled",
       );
     },
@@ -4888,7 +4905,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `ALTER TABLE financial_services DROP COLUMN supplier_debt_booked;`,
       );
-      console.log("Migration v115 rolled back: supplier_debt_booked dropped");
+      migrationLog("Migration v115 rolled back: supplier_debt_booked dropped");
     },
   },
   {
@@ -4909,7 +4926,7 @@ export const MIGRATIONS: Migration[] = [
       const t = norm("transactions", "created_at");
       const l = norm("supplier_ledger", "created_at");
       const f = norm("financial_services", "settled_at");
-      console.log(
+      migrationLog(
         `Migration v116: normalized ISO timestamps — transactions:${t}, supplier_ledger:${l}, financial_services.settled_at:${f}`,
       );
     },
@@ -4947,7 +4964,7 @@ export const MIGRATIONS: Migration[] = [
       for (const [oldLabel, newLabel] of RENAMES) {
         changed += stmt.run(newLabel, oldLabel).changes;
       }
-      console.log(
+      migrationLog(
         `Migration v117: renamed ${changed} MTC prepaid card items to face values`,
       );
     },
@@ -4973,7 +4990,7 @@ export const MIGRATIONS: Migration[] = [
       for (const [oldLabel, newLabel] of RENAMES) {
         stmt.run(newLabel, oldLabel);
       }
-      console.log("Migration v117 rolled back: MTC card labels restored");
+      migrationLog("Migration v117 rolled back: MTC card labels restored");
     },
   },
   {
@@ -5003,7 +5020,7 @@ export const MIGRATIONS: Migration[] = [
       for (const [oldLabel, newLabel] of RENAMES) {
         changed += stmt.run(newLabel, oldLabel).changes;
       }
-      console.log(
+      migrationLog(
         `Migration v118: renamed ${changed} ALFA prepaid card items to face values`,
       );
     },
@@ -5027,7 +5044,7 @@ export const MIGRATIONS: Migration[] = [
       for (const [oldLabel, newLabel] of RENAMES) {
         stmt.run(newLabel, oldLabel);
       }
-      console.log("Migration v118 rolled back: ALFA card labels restored");
+      migrationLog("Migration v118 rolled back: ALFA card labels restored");
     },
   },
   {
@@ -5063,7 +5080,7 @@ export const MIGRATIONS: Migration[] = [
               AND note LIKE 'Cash prize payout: LOTO owes us%'`,
         )
         .run().changes;
-      console.log(
+      migrationLog(
         `Migration v119: flipped ${tickets} loto ticket rows (PAYMENT->TOP_UP) and ${prizes} cash-prize rows to the standard supplier-ledger sign convention`,
       );
     },
@@ -5084,7 +5101,7 @@ export const MIGRATIONS: Migration[] = [
             AND amount_lbp < 0
             AND note LIKE 'Cash prize payout: LOTO owes us%'`,
       ).run();
-      console.log(
+      migrationLog(
         "Migration v119 rolled back: loto supplier_ledger rows restored to the legacy inverted sign",
       );
     },
@@ -5100,14 +5117,14 @@ export const MIGRATIONS: Migration[] = [
         `ALTER TABLE supplier_ledger ADD COLUMN is_refunded INTEGER NOT NULL DEFAULT 0`,
       );
       db.exec(`ALTER TABLE supplier_ledger ADD COLUMN refunded_at DATETIME`);
-      console.log(
+      migrationLog(
         "Migration v120: supplier_ledger soft-void columns added (is_refunded, refunded_at)",
       );
     },
     down(db: Database.Database) {
       db.exec(`ALTER TABLE supplier_ledger DROP COLUMN refunded_at`);
       db.exec(`ALTER TABLE supplier_ledger DROP COLUMN is_refunded`);
-      console.log(
+      migrationLog(
         "Migration v120 rolled back: supplier_ledger soft-void columns removed",
       );
     },
@@ -5125,14 +5142,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_debt_ledger_session_id ON debt_ledger(session_id)`,
       );
-      console.log(
+      migrationLog(
         "Migration v121: debt_ledger.session_id added (links 'Session Debt' rows back to their basket)",
       );
     },
     down(db: Database.Database) {
       db.exec(`DROP INDEX IF EXISTS idx_debt_ledger_session_id`);
       db.exec(`ALTER TABLE debt_ledger DROP COLUMN session_id`);
-      console.log("Migration v121 rolled back: debt_ledger.session_id removed");
+      migrationLog("Migration v121 rolled back: debt_ledger.session_id removed");
     },
   },
   {
@@ -5143,11 +5160,11 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       db.exec(`UPDATE modules SET label = 'Accounts' WHERE key = 'debts'`);
-      console.log("Migration v122: 'debts' module label renamed to 'Accounts'");
+      migrationLog("Migration v122: 'debts' module label renamed to 'Accounts'");
     },
     down(db: Database.Database) {
       db.exec(`UPDATE modules SET label = 'Debts' WHERE key = 'debts'`);
-      console.log(
+      migrationLog(
         "Migration v122 rolled back: 'debts' module label restored to 'Debts'",
       );
     },
@@ -5724,7 +5741,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v123: multi-tenancy foundation added (tenants table; tenant_id backfilled to 1 on 49 tables; 19 tables rebuilt with tenant-scoped constraints)",
       );
     },
@@ -6222,7 +6239,7 @@ export const MIGRATIONS: Migration[] = [
       // -----------------------------------------------------------------
       db.exec(`DROP TABLE IF EXISTS tenants`);
 
-      console.log(
+      migrationLog(
         "Migration v123 rolled back: multi-tenancy foundation removed (tenants table dropped, tenant_id removed from all 49 tables, rebuilt tables restored to their original constraints)",
       );
     },
@@ -6248,7 +6265,7 @@ export const MIGRATIONS: Migration[] = [
               AND value IS NOT NULL AND TRIM(value) <> ''
           )
       `);
-      console.log(
+      migrationLog(
         "Migration v124: home tenant (id 1) named from shop_name where it was still 'Default'",
       );
     },
@@ -6256,7 +6273,7 @@ export const MIGRATIONS: Migration[] = [
       // Cosmetic rename only — no schema to revert. Best-effort restore of the
       // generic 'Default' label on the home tenant.
       db.exec(`UPDATE tenants SET name = 'Default' WHERE id = 1`);
-      console.log(
+      migrationLog(
         "Migration v124 rolled back: home tenant name reset to 'Default'",
       );
     },
@@ -6274,7 +6291,7 @@ export const MIGRATIONS: Migration[] = [
            SELECT id, 'allow_out_of_stock_sales', '1' FROM tenants`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v125: allow_out_of_stock_sales='1' set for ${res.changes} existing tenant(s)`,
       );
     },
@@ -6282,7 +6299,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `DELETE FROM system_settings WHERE key_name = 'allow_out_of_stock_sales'`,
       );
-      console.log(
+      migrationLog(
         "Migration v125 rolled back: allow_out_of_stock_sales removed",
       );
     },
@@ -6304,14 +6321,14 @@ export const MIGRATIONS: Migration[] = [
              AND amount_usd != 0`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v126: cleared duplicated LBP tender on ${res.changes} sales transaction row(s)`,
       );
     },
     down(_db: Database.Database) {
       // Data repair of redundant (double-counted) figures — nothing to restore;
       // the tender is still recorded in the payments legs.
-      console.log("Migration v126 rolled back: no-op (data repair)");
+      migrationLog("Migration v126 rolled back: no-op (data repair)");
     },
   },
   // ─────────────────────────────────────────────────────────────────────────────
@@ -6351,7 +6368,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_partner_id ON partner_ledger(partner_id);
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_created_at ON partner_ledger(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v127: dropped transaction_type CHECK on partner_ledger",
       );
     },
@@ -6383,7 +6400,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_partner_id ON partner_ledger(partner_id);
         CREATE INDEX IF NOT EXISTS idx_partner_ledger_created_at ON partner_ledger(created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v127 rolled back: restored transaction_type CHECK on partner_ledger",
       );
     },
@@ -6406,7 +6423,7 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE partner_ledger ADD COLUMN covered_amount REAL NOT NULL DEFAULT 0`,
         );
       }
-      console.log("Migration v128: partner_ledger.covered_amount added");
+      migrationLog("Migration v128: partner_ledger.covered_amount added");
     },
     down(db: Database.Database) {
       const cols = db
@@ -6415,7 +6432,7 @@ export const MIGRATIONS: Migration[] = [
       if (cols.some((c) => c.name === "covered_amount")) {
         db.exec(`ALTER TABLE partner_ledger DROP COLUMN covered_amount`);
       }
-      console.log(
+      migrationLog(
         "Migration v128 rolled back: partner_ledger.covered_amount dropped",
       );
     },
@@ -6443,7 +6460,7 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE debt_ledger ADD COLUMN covered_lbp REAL NOT NULL DEFAULT 0`,
         );
       }
-      console.log("Migration v129: debt_ledger.covered_usd/covered_lbp added");
+      migrationLog("Migration v129: debt_ledger.covered_usd/covered_lbp added");
     },
     down(db: Database.Database) {
       const cols = db.prepare(`PRAGMA table_info(debt_ledger)`).all() as Array<{
@@ -6455,7 +6472,7 @@ export const MIGRATIONS: Migration[] = [
       if (cols.some((c) => c.name === "covered_lbp")) {
         db.exec(`ALTER TABLE debt_ledger DROP COLUMN covered_lbp`);
       }
-      console.log(
+      migrationLog(
         "Migration v129 rolled back: debt_ledger covered columns dropped",
       );
     },
@@ -6491,7 +6508,7 @@ export const MIGRATIONS: Migration[] = [
              )`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v130: backfilled is_auto metadata on ${result.changes} historical SUPPLIER_PAYMENT transaction(s)`,
       );
     },
@@ -6501,7 +6518,7 @@ export const MIGRATIONS: Migration[] = [
       // re-running up()) but serves no purpose — nothing depends on the key
       // being ABSENT, only on it being present-and-true for auto rows.
       void db;
-      console.log(
+      migrationLog(
         "Migration v130: no-op rollback (data-only backfill, re-derivable from supplier_ledger.is_auto)",
       );
     },
@@ -6545,7 +6562,7 @@ export const MIGRATIONS: Migration[] = [
 
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v131: added 'DISCOUNT' to supplier_ledger.entry_type",
       );
     },
@@ -6584,7 +6601,7 @@ export const MIGRATIONS: Migration[] = [
 
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_id_created_at ON supplier_ledger(supplier_id, created_at);
       `);
-      console.log(
+      migrationLog(
         "Migration v131 rolled back: removed 'DISCOUNT' from supplier_ledger.entry_type (relabeled existing rows to ADJUSTMENT)",
       );
     },
@@ -6622,13 +6639,13 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_stock_adjustments_tenant_id ON stock_adjustments(tenant_id)`,
       );
-      console.log(
+      migrationLog(
         "Migration v132: stock_adjustments table created (LIRA-077 audit trail)",
       );
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS stock_adjustments`);
-      console.log(
+      migrationLog(
         "Migration v132 rolled back: stock_adjustments table dropped",
       );
     },
@@ -6654,7 +6671,7 @@ export const MIGRATIONS: Migration[] = [
               )`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v133: deleted ${res.changes} phantom wallet-provider supplier ledger entries`,
       );
     },
@@ -6691,7 +6708,7 @@ export const MIGRATIONS: Migration[] = [
              AND NOT (fs.service_type = 'SEND' AND fs.cost > 0)`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v133 rolled back: re-booked ${res.changes} wallet-provider auto ledger entries`,
       );
     },
@@ -6764,7 +6781,7 @@ export const MIGRATIONS: Migration[] = [
         consumed.push(match.id);
         repaired++;
       }
-      console.log(
+      migrationLog(
         `Migration v134: trued-up ${repaired}/${rows.length} unsettled OMT/WHISH SEND ledger entries (+fee)`,
       );
     },
@@ -6828,7 +6845,7 @@ export const MIGRATIONS: Migration[] = [
         consumed.push(match.id);
         reverted++;
       }
-      console.log(
+      migrationLog(
         `Migration v134 rolled back: removed the fee from ${reverted} entries`,
       );
     },
@@ -6951,7 +6968,7 @@ export const MIGRATIONS: Migration[] = [
         stamped += stampStmt.run(validityDays, credits, label).changes;
       }
 
-      console.log(
+      migrationLog(
         `Migration v135: carrier_lines table created; renamed ${renamed} iPick mtc Prepaid item(s); stamped validity/credits on ${stamped} mtc Prepaid row(s) (iPick/Katsh/WHISH_APP)`,
       );
     },
@@ -6983,7 +7000,7 @@ export const MIGRATIONS: Migration[] = [
       for (const [newLabel, oldLabel] of IPICK_PREPAID_REVERSE) {
         revertStmt.run(oldLabel, newLabel);
       }
-      console.log(
+      migrationLog(
         "Migration v135 rolled back: carrier_lines dropped, iPick mtc Prepaid labels reverted (validity_days/credits columns left in place)",
       );
     },
@@ -7011,7 +7028,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_supplier_ledger_source_ref ON supplier_ledger(source_ref_table, source_ref_id)`,
       );
-      console.log(
+      migrationLog(
         "Migration v136: added supplier_ledger.source_ref_table/source_ref_id + index",
       );
     },
@@ -7019,7 +7036,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`DROP INDEX IF EXISTS idx_supplier_ledger_source_ref`);
       db.exec(`ALTER TABLE supplier_ledger DROP COLUMN source_ref_id`);
       db.exec(`ALTER TABLE supplier_ledger DROP COLUMN source_ref_table`);
-      console.log(
+      migrationLog(
         "Migration v136 rolled back: supplier_ledger source_ref_table/source_ref_id + index removed",
       );
     },
@@ -7049,11 +7066,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_drawer_cashouts_created_at ON drawer_cashouts(created_at)`,
       );
-      console.log("Migration v137: Created drawer_cashouts table");
+      migrationLog("Migration v137: Created drawer_cashouts table");
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS drawer_cashouts`);
-      console.log("Migration v137 rolled back: dropped drawer_cashouts table");
+      migrationLog("Migration v137 rolled back: dropped drawer_cashouts table");
     },
   },
   {
@@ -7087,11 +7104,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_wallet_exchanges_created_at ON wallet_exchanges(created_at)`,
       );
-      console.log("Migration v138: Created wallet_exchanges table");
+      migrationLog("Migration v138: Created wallet_exchanges table");
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS wallet_exchanges`);
-      console.log("Migration v138 rolled back: dropped wallet_exchanges table");
+      migrationLog("Migration v138 rolled back: dropped wallet_exchanges table");
     },
   },
   {
@@ -7123,11 +7140,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_system_float_topups_created_at ON system_float_topups(created_at)`,
       );
-      console.log("Migration v139: Created system_float_topups table");
+      migrationLog("Migration v139: Created system_float_topups table");
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS system_float_topups`);
-      console.log(
+      migrationLog(
         "Migration v139 rolled back: dropped system_float_topups table",
       );
     },
@@ -7176,7 +7193,7 @@ export const MIGRATIONS: Migration[] = [
 
       db.exec(`DROP TABLE system_float_topups`);
 
-      console.log(
+      migrationLog(
         "Migration v140: rebuilt system_float_topups as drawer_transfers (from_drawer/to_drawer, no CHECK)",
       );
     },
@@ -7223,7 +7240,7 @@ export const MIGRATIONS: Migration[] = [
 
       db.exec(`DROP TABLE drawer_transfers`);
 
-      console.log(
+      migrationLog(
         "Migration v140 rolled back: rebuilt system_float_topups (target_drawer/funding_drawer, CHECK restored)",
       );
     },
@@ -7320,7 +7337,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v140: mobile_service_items split columns added; carrier_lines.is_primary + partial unique index added; carrier_line_movements table created; telecom_credit_sell_price_lbp seeded for ${settingsRes.changes} tenant(s)`,
       );
     },
@@ -7362,7 +7379,7 @@ export const MIGRATIONS: Migration[] = [
         `DELETE FROM system_settings WHERE key_name = 'telecom_credit_sell_price_lbp'`,
       );
 
-      console.log(
+      migrationLog(
         "Migration v141 rolled back: carrier_line_movements dropped, carrier_lines.is_primary + partial index dropped, mobile_service_items split columns dropped, telecom_credit_sell_price_lbp setting removed",
       );
     },
@@ -7382,7 +7399,7 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE carrier_line_movements ADD COLUMN previous_validity_expires_at TEXT`,
         );
       }
-      console.log(
+      migrationLog(
         "Migration v142: carrier_line_movements.previous_validity_expires_at added",
       );
     },
@@ -7395,7 +7412,7 @@ export const MIGRATIONS: Migration[] = [
           `ALTER TABLE carrier_line_movements DROP COLUMN previous_validity_expires_at`,
         );
       }
-      console.log(
+      migrationLog(
         "Migration v142 rolled back: carrier_line_movements.previous_validity_expires_at dropped",
       );
     },
@@ -7420,7 +7437,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v143: backfilled credits (= numeric label, card face value) for ${result.changes} alfa/mtc Prepaid row(s) across iPick/Katsh/WHISH_APP`,
       );
     },
@@ -7451,7 +7468,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v143 rolled back: credits nulled for ${result.changes} alfa/mtc Prepaid row(s) (excludes '1'/'1.67', which predate this migration)`,
       );
     },
@@ -7523,7 +7540,7 @@ export const MIGRATIONS: Migration[] = [
         }
       }
 
-      console.log(
+      migrationLog(
         `Migration v144: telecom_credit_cost_rate_lbp seeded for ${settingsRes.changes} tenant(s); days_cost_lbp backfilled for ${updated} item(s), ${skipped} skipped (guard rejected: cost_lbp/credits combination would not satisfy 0 < days_cost_lbp < cost_lbp)`,
       );
     },
@@ -7547,7 +7564,7 @@ export const MIGRATIONS: Migration[] = [
         `DELETE FROM system_settings WHERE key_name = 'telecom_credit_cost_rate_lbp'`,
       ).run();
 
-      console.log(
+      migrationLog(
         `Migration v144 rolled back: days_cost_lbp nulled for ${result.changes} row(s); telecom_credit_cost_rate_lbp setting removed`,
       );
     },
@@ -7587,7 +7604,7 @@ export const MIGRATIONS: Migration[] = [
         updated += stmt.run(days, label).changes;
       }
 
-      console.log(
+      migrationLog(
         `Migration v145: alfa Prepaid validity_days backfilled on ${updated} row(s) ` +
           `(1.22 and 3.03 deliberately left NULL — credit-only, out of Only-Days)`,
       );
@@ -7609,7 +7626,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v145 rolled back: validity_days nulled for ${result.changes} alfa Prepaid row(s)`,
       );
     },
@@ -7702,7 +7719,7 @@ export const MIGRATIONS: Migration[] = [
         }
       }
 
-      console.log(
+      migrationLog(
         `Migration v146: rate setting rows moved to ${TELECOM_CREDIT_COST_RATE_LBP} = ${settingRes.changes}; ` +
           `days_cost_lbp re-derived on ${updated} row(s), ${preserved} left as operator overrides, ${skipped} skipped by the guard`,
       );
@@ -7768,7 +7785,7 @@ export const MIGRATIONS: Migration[] = [
             AND CAST(value AS REAL) = ?`,
       ).run(String(OLD_RATE), TELECOM_CREDIT_COST_RATE_LBP);
 
-      console.log(
+      migrationLog(
         `Migration v146 rolled back: days_cost_lbp restored to the ${OLD_RATE} rate on ${reverted} row(s)`,
       );
     },
@@ -7811,7 +7828,7 @@ export const MIGRATIONS: Migration[] = [
         updated++;
       }
 
-      console.log(
+      migrationLog(
         `Migration v147: sell_days_lbp seeded on ${updated} row(s)` +
           (skippedDurations.size > 0
             ? `; skipped day counts not in the price table: ${[...skippedDurations].sort((a, b) => a - b).join(", ")}`
@@ -7833,7 +7850,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(...prices);
 
-      console.log(
+      migrationLog(
         `Migration v147 rolled back: sell_days_lbp nulled on ${result.changes} row(s)`,
       );
     },
@@ -7867,13 +7884,13 @@ export const MIGRATIONS: Migration[] = [
         `CREATE INDEX IF NOT EXISTS idx_dccl_closing_id ON daily_closing_carrier_lines(closing_id)`,
       );
 
-      console.log(
+      migrationLog(
         "Migration v148: daily_closing_carrier_lines created (per-line credits + validity count snapshot)",
       );
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS daily_closing_carrier_lines`);
-      console.log(
+      migrationLog(
         "Migration v148 rolled back: daily_closing_carrier_lines dropped",
       );
     },
@@ -7895,7 +7912,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasRecharges) {
-        console.log("Migration v149 skipped: no 'recharges' table present");
+        migrationLog("Migration v149 skipped: no 'recharges' table present");
         return;
       }
 
@@ -7943,7 +7960,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_tenant_id ON recharges(tenant_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v149: added 'CREDIT_BUYBACK' to recharges.recharge_type CHECK",
       );
     },
@@ -7963,7 +7980,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasRecharges) {
-        console.log(
+        migrationLog(
           "Migration v149 rollback skipped: no 'recharges' table present",
         );
         return;
@@ -8015,7 +8032,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_tenant_id ON recharges(tenant_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v149 rolled back: removed 'CREDIT_BUYBACK' from recharges.recharge_type CHECK",
       );
     },
@@ -8046,7 +8063,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasSuppliers || !hasFinancialServices) {
-        console.log(
+        migrationLog(
           "Migration v150 skipped: 'suppliers' or 'financial_services' table not present",
         );
         return;
@@ -8105,7 +8122,7 @@ export const MIGRATIONS: Migration[] = [
           ADD COLUMN commission_rate REAL;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v150: supplier_settlements + settlement_commission_allocations created; " +
           "financial_services.commission_model (default 0, existing rows unaffected) + " +
           "suppliers.commission_entry_mode/commission_rate added",
@@ -8148,7 +8165,7 @@ export const MIGRATIONS: Migration[] = [
         DROP TABLE IF EXISTS supplier_settlements;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v150 rolled back: supplier_settlements + settlement_commission_allocations dropped; " +
           "commission_model/commission_entry_mode/commission_rate columns dropped" +
           (hasSuppliers && hasFinancialServices
@@ -8173,7 +8190,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasSuppliers) {
-        console.log("Migration v151 skipped: 'suppliers' table not present");
+        migrationLog("Migration v151 skipped: 'suppliers' table not present");
         return;
       }
 
@@ -8198,7 +8215,7 @@ export const MIGRATIONS: Migration[] = [
           WHERE provider = 'Katsh';
       `);
 
-      console.log(
+      migrationLog(
         "Migration v151: suppliers.commission_eligible/commission_rate_currency added " +
           "(default eligible/USD, every OTHER existing supplier unaffected); " +
           "iPick backfilled commission_eligible = 0 (no commission), " +
@@ -8212,7 +8229,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasSuppliers) {
-        console.log(
+        migrationLog(
           "Migration v151 rollback skipped: 'suppliers' table not present",
         );
         return;
@@ -8230,7 +8247,7 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE suppliers DROP COLUMN commission_eligible;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v151 rolled back: commission_eligible/commission_rate_currency dropped; " +
           "Katsh's commission_entry_mode/commission_rate reverted to the v150 default",
       );
@@ -8263,7 +8280,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasCustomServices) {
-        console.log(
+        migrationLog(
           "Migration v152 skipped: 'custom_services' table not present",
         );
         return;
@@ -8278,7 +8295,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v152: custom_services.product_id added (nullable, existing rows NULL -> no stock movement)",
       );
     },
@@ -8289,7 +8306,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasCustomServices) {
-        console.log(
+        migrationLog(
           "Migration v152 rollback skipped: 'custom_services' table not present",
         );
         return;
@@ -8302,7 +8319,7 @@ export const MIGRATIONS: Migration[] = [
         db.exec(`ALTER TABLE custom_services DROP COLUMN product_id;`);
       }
 
-      console.log(
+      migrationLog(
         "Migration v152 rolled back: custom_services.product_id dropped",
       );
     },
@@ -8444,13 +8461,13 @@ export const MIGRATIONS: Migration[] = [
         totalSeeded += res.changes;
       }
 
-      console.log(
+      migrationLog(
         `Migration v153: service_providers table created; ${totalSeeded} row(s) seeded across all tenants (9 provider codes each)`,
       );
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS service_providers;`);
-      console.log(
+      migrationLog(
         "Migration v153 rolled back: service_providers table dropped",
       );
     },
@@ -8524,7 +8541,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasFinancialServices || !hasServiceProviders) {
-        console.log(
+        migrationLog(
           "Migration v154 skipped: 'financial_services' or 'service_providers' table not present",
         );
         return;
@@ -8539,7 +8556,7 @@ export const MIGRATIONS: Migration[] = [
       const FK_MARKER =
         "FOREIGN KEY (tenant_id, provider) REFERENCES service_providers";
       if (tbl.sql.includes(FK_MARKER)) {
-        console.log(
+        migrationLog(
           "Migration v154 skipped: financial_services.provider FK already present",
         );
         return;
@@ -8604,7 +8621,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v154: financial_services.provider CHECK relaxed to a composite FK " +
           "(tenant_id, provider) -> service_providers(tenant_id, code); all rows copied, " +
           "all 7 indexes recreated, foreign_key_check clean",
@@ -8617,7 +8634,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasFinancialServices) {
-        console.log(
+        migrationLog(
           "Migration v154 rollback skipped: 'financial_services' table not present",
         );
         return;
@@ -8632,7 +8649,7 @@ export const MIGRATIONS: Migration[] = [
       const FK_SUFFIX =
         ",\n    FOREIGN KEY (tenant_id, provider) REFERENCES service_providers(tenant_id, code)\n)";
       if (!tbl.sql.includes(FK_SUFFIX)) {
-        console.log(
+        migrationLog(
           "Migration v154 rollback skipped: financial_services.provider FK not present " +
             "(migration was never applied, or already rolled back)",
         );
@@ -8664,7 +8681,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(...KNOWN_PROVIDERS);
       if (deleted.changes > 0) {
-        console.warn(
+        migrationWarn(
           `Migration v154 rollback: removed ${deleted.changes} financial_services row(s) whose ` +
             "provider is outside the original 9-value CHECK set (cannot be represented once the " +
             "CHECK is restored)",
@@ -8704,7 +8721,7 @@ export const MIGRATIONS: Migration[] = [
       for (const r of idx) db.exec(r.sql);
       for (const r of triggers) db.exec(r.sql);
 
-      console.log(
+      migrationLog(
         "Migration v154 rolled back: financial_services.provider FK replaced with the original " +
           "9-value CHECK constraint",
       );
@@ -8772,7 +8789,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasPartners || !hasServiceProviders) {
-        console.log(
+        migrationLog(
           "Migration v155 skipped: 'partners' or 'service_providers' table not present",
         );
         return;
@@ -8787,7 +8804,7 @@ export const MIGRATIONS: Migration[] = [
       const FK_MARKER =
         "FOREIGN KEY (tenant_id, system_association) REFERENCES service_providers";
       if (tbl.sql.includes(FK_MARKER)) {
-        console.log(
+        migrationLog(
           "Migration v155 skipped: partners.system_association FK already present",
         );
         return;
@@ -8848,7 +8865,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v155: partners.system_association relaxed to a composite FK (tenant_id, " +
           "system_association) -> service_providers(tenant_id, code); all rows copied, " +
           "foreign_key_check clean",
@@ -8861,7 +8878,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasPartners) {
-        console.log(
+        migrationLog(
           "Migration v155 rollback skipped: 'partners' table not present",
         );
         return;
@@ -8876,7 +8893,7 @@ export const MIGRATIONS: Migration[] = [
       const FK_SUFFIX =
         ",\n    FOREIGN KEY (tenant_id, system_association) REFERENCES service_providers(tenant_id, code)\n)";
       if (!tbl.sql.includes(FK_SUFFIX)) {
-        console.log(
+        migrationLog(
           "Migration v155 rollback skipped: partners.system_association FK not present " +
             "(migration was never applied, or already rolled back)",
         );
@@ -8911,7 +8928,7 @@ export const MIGRATIONS: Migration[] = [
       for (const r of idx) db.exec(r.sql);
       for (const r of triggers) db.exec(r.sql);
 
-      console.log(
+      migrationLog(
         "Migration v155 rolled back: partners.system_association FK removed, column reverted to " +
           "unconstrained TEXT",
       );
@@ -9025,7 +9042,7 @@ export const MIGRATIONS: Migration[] = [
         `CREATE INDEX IF NOT EXISTS idx_exchange_position_adjustments_currency ON exchange_position_adjustments(tenant_id, currency_code);`,
       );
 
-      console.log(
+      migrationLog(
         "Migration v156: exchange_lots, exchange_lot_settlements, exchange_position_adjustments " +
           "tables created (schema only — no reads/writes wired up yet)",
       );
@@ -9034,7 +9051,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`DROP TABLE IF EXISTS exchange_lot_settlements;`);
       db.exec(`DROP TABLE IF EXISTS exchange_position_adjustments;`);
       db.exec(`DROP TABLE IF EXISTS exchange_lots;`);
-      console.log(
+      migrationLog(
         "Migration v156 rolled back: exchange_lots, exchange_lot_settlements, " +
           "exchange_position_adjustments tables dropped",
       );
@@ -9141,7 +9158,7 @@ export const MIGRATIONS: Migration[] = [
           db.exec(`ALTER TABLE products ADD COLUMN warranty_months INTEGER;`);
         }
       } else {
-        console.log(
+        migrationLog(
           "Migration v157: 'products' table not present — warranty_months skipped",
         );
       }
@@ -9163,7 +9180,7 @@ export const MIGRATIONS: Migration[] = [
           );
         }
       } else {
-        console.log(
+        migrationLog(
           "Migration v157: 'product_categories' table not present — tracks_imei_units skipped",
         );
       }
@@ -9176,12 +9193,12 @@ export const MIGRATIONS: Migration[] = [
           db.exec(`ALTER TABLE sale_items ADD COLUMN warranty_until TEXT;`);
         }
       } else {
-        console.log(
+        migrationLog(
           "Migration v157: 'sale_items' table not present — warranty_until skipped",
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v157: product_units table created; products.warranty_months, " +
           "product_categories.tracks_imei_units (backfilled for 'Phones'), and " +
           "sale_items.warranty_until columns added (where their base tables exist)",
@@ -9234,7 +9251,7 @@ export const MIGRATIONS: Migration[] = [
         }
       }
 
-      console.log(
+      migrationLog(
         "Migration v157 rolled back: product_units table dropped; " +
           "products.warranty_months, product_categories.tracks_imei_units, " +
           "sale_items.warranty_until columns dropped (where their base tables exist)",
@@ -9287,7 +9304,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasCustomServices) {
-        console.log(
+        migrationLog(
           "Migration v158 skipped: 'custom_services' table not present",
         );
         return;
@@ -9313,7 +9330,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v158: custom_services.partner_mode, fulfillment_status, fulfilled_at " +
           "added (all nullable, existing rows NULL -> unchanged behaviour)",
       );
@@ -9325,7 +9342,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasCustomServices) {
-        console.log(
+        migrationLog(
           "Migration v158 rollback skipped: 'custom_services' table not present",
         );
         return;
@@ -9345,7 +9362,7 @@ export const MIGRATIONS: Migration[] = [
         db.exec(`ALTER TABLE custom_services DROP COLUMN partner_mode;`);
       }
 
-      console.log(
+      migrationLog(
         "Migration v158 rolled back: custom_services.partner_mode, fulfillment_status, " +
           "fulfilled_at columns dropped",
       );
@@ -9390,7 +9407,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasItems) {
-        console.log(
+        migrationLog(
           "Migration v159: mobile_service_items not present - repricing skipped",
         );
         return;
@@ -9409,7 +9426,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(NEW_ANNUAL_LBP, OLD_ANNUAL_LBP);
 
-      console.log(
+      migrationLog(
         `Migration v159: annual sell_days_lbp repriced ${OLD_ANNUAL_LBP} -> ` +
           `${NEW_ANNUAL_LBP} on ${result.changes} row(s)`,
       );
@@ -9430,7 +9447,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasItems) {
-        console.log(
+        migrationLog(
           "Migration v159 rollback: mobile_service_items not present - skipped",
         );
         return;
@@ -9449,7 +9466,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(OLD_ANNUAL_LBP, NEW_ANNUAL_LBP);
 
-      console.log(
+      migrationLog(
         `Migration v159 rolled back: annual sell_days_lbp restored to ` +
           `${OLD_ANNUAL_LBP} on ${result.changes} row(s)`,
       );
@@ -9497,7 +9514,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v160 skipped: 'mobile_service_items' table not present",
         );
         return;
@@ -9530,7 +9547,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(BACKFILL_RETURNED_USD, CARD_FACE_CREDITS, CARD_VALIDITY_DAYS);
 
-      console.log(
+      migrationLog(
         `Migration v160: max_returned_credits_usd added; backfilled ` +
           `${BACKFILL_RETURNED_USD} on ${result.changes} row(s)`,
       );
@@ -9546,7 +9563,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v160 rollback skipped: 'mobile_service_items' table not present",
         );
         return;
@@ -9562,7 +9579,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v160 rolled back: mobile_service_items.max_returned_credits_usd dropped",
       );
     },
@@ -9632,7 +9649,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTransactions || !hasFinancialServices) {
-        console.log(
+        migrationLog(
           "Migration v161 skipped: 'transactions' or 'financial_services' table not present",
         );
         return;
@@ -9644,7 +9661,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`PRAGMA table_info(financial_services)`)
         .all() as { name: string }[];
       if (!cols.some((c) => c.name === "commission_model")) {
-        console.log(
+        migrationLog(
           "Migration v161 skipped: 'financial_services.commission_model' column not present",
         );
         return;
@@ -9736,7 +9753,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v161: zeroed the commission-term contribution to profit_usd/profit_lbp on ` +
           `${originalResult.changes} FINANCIAL_SERVICE row(s) and restored it on ` +
           `${refundResult.changes} paired REFUND row(s)`,
@@ -9754,7 +9771,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTransactions || !hasFinancialServices) {
-        console.log(
+        migrationLog(
           "Migration v161 rollback skipped: 'transactions' or 'financial_services' table not present",
         );
         return;
@@ -9764,7 +9781,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`PRAGMA table_info(financial_services)`)
         .all() as { name: string }[];
       if (!cols.some((c) => c.name === "commission_model")) {
-        console.log(
+        migrationLog(
           "Migration v161 rollback skipped: 'financial_services.commission_model' column not present",
         );
         return;
@@ -9845,7 +9862,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v161 rolled back: restored the commission-term contribution to profit_usd/` +
           `profit_lbp on ${originalResult.changes} FINANCIAL_SERVICE row(s) and removed it again ` +
           `from ${refundResult.changes} paired REFUND row(s)`,
@@ -9876,7 +9893,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasModules) {
-        console.log("Migration v162 skipped: 'modules' table not present");
+        migrationLog("Migration v162 skipped: 'modules' table not present");
         return;
       }
 
@@ -9898,7 +9915,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET route = ? WHERE key = ?`)
         .run("/omt-whish", "omt_whish");
 
-      console.log(
+      migrationLog(
         `Migration v162: 'omt_whish' module route updated to '/omt-whish' on ${result.changes} row(s)`,
       );
     },
@@ -9909,7 +9926,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasModules) {
-        console.log(
+        migrationLog(
           "Migration v162 rollback skipped: 'modules' table not present",
         );
         return;
@@ -9921,7 +9938,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET route = ? WHERE key = ?`)
         .run("/services", "omt_whish");
 
-      console.log(
+      migrationLog(
         `Migration v162 rolled back: 'omt_whish' module route restored to '/services' on ${result.changes} row(s)`,
       );
     },
@@ -9954,7 +9971,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasModules) {
-        console.log("Migration v163 skipped: 'modules' table not present");
+        migrationLog("Migration v163 skipped: 'modules' table not present");
         return;
       }
 
@@ -9967,7 +9984,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 0 WHERE key = ?`)
         .run("profits");
 
-      console.log(
+      migrationLog(
         `Migration v163: 'profits' module admin_only cleared (now visible to staff) on ${result.changes} row(s)`,
       );
     },
@@ -9978,7 +9995,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasModules) {
-        console.log(
+        migrationLog(
           "Migration v163 rollback skipped: 'modules' table not present",
         );
         return;
@@ -9990,7 +10007,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 1 WHERE key = ?`)
         .run("profits");
 
-      console.log(
+      migrationLog(
         `Migration v163 rolled back: 'profits' module admin_only restored to 1 (admin-only again) on ${result.changes} row(s)`,
       );
     },
@@ -10096,7 +10113,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasSupplierLedger) {
-        console.log(
+        migrationLog(
           "Migration v164: supplier_ledger CHECK-widen skipped ('supplier_ledger' table not present)",
         );
       } else {
@@ -10144,7 +10161,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasProducts) {
-        console.log(
+        migrationLog(
           "Migration v164: opening-batch backfill skipped ('products' table not present)",
         );
       } else {
@@ -10159,12 +10176,12 @@ export const MIGRATIONS: Migration[] = [
               WHERE is_active = 1 AND is_deleted = 0 AND stock_quantity > 0`,
           )
           .run();
-        console.log(
+        migrationLog(
           `Migration v164: backfilled ${result.changes} opening stock batch row(s) (is_opening=1, books_debt=0)`,
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v164: product_stock_batches + stock_batch_consumptions created; " +
           "supplier_ledger.entry_type widened with 'STOCK_INTAKE'",
       );
@@ -10181,7 +10198,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasSupplierLedger) {
-        console.log(
+        migrationLog(
           "Migration v164 down(): supplier_ledger rebuild skipped ('supplier_ledger' table not present)",
         );
       } else {
@@ -10237,7 +10254,7 @@ export const MIGRATIONS: Migration[] = [
         DROP TABLE IF EXISTS product_stock_batches;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v164 rolled back: product_stock_batches + stock_batch_consumptions dropped; " +
           "'STOCK_INTAKE' removed from supplier_ledger.entry_type (STOCK_INTAKE rows deleted)",
       );
@@ -10267,7 +10284,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v165 skipped: 'stock_adjustments' table not present",
         );
         return;
@@ -10277,7 +10294,7 @@ export const MIGRATIONS: Migration[] = [
         `ALTER TABLE stock_adjustments ADD COLUMN unit_cost_usd DECIMAL(10,2) DEFAULT NULL`,
       );
 
-      console.log(
+      migrationLog(
         "Migration v165: stock_adjustments.unit_cost_usd added (nullable, no backfill)",
       );
     },
@@ -10288,7 +10305,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v165 rollback skipped: 'stock_adjustments' table not present",
         );
         return;
@@ -10306,7 +10323,7 @@ export const MIGRATIONS: Migration[] = [
         db.exec(`ALTER TABLE stock_adjustments DROP COLUMN unit_cost_usd`);
       }
 
-      console.log(
+      migrationLog(
         "Migration v165 rolled back: stock_adjustments.unit_cost_usd dropped",
       );
     },
@@ -10340,7 +10357,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasExpenses) {
-        console.log("Migration v166 skipped: 'expenses' table not present");
+        migrationLog("Migration v166 skipped: 'expenses' table not present");
         return;
       }
       const cols = db.prepare("PRAGMA table_info(expenses)").all() as {
@@ -10359,7 +10376,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(
         `CREATE INDEX IF NOT EXISTS idx_expenses_source_ref ON expenses(source_ref_table, source_ref_id)`,
       );
-      console.log(
+      migrationLog(
         "Migration v166: added expenses.source_ref_table/source_ref_id + index",
       );
     },
@@ -10370,7 +10387,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasExpenses) {
-        console.log(
+        migrationLog(
           "Migration v166 rollback skipped: 'expenses' table not present",
         );
         return;
@@ -10378,7 +10395,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`DROP INDEX IF EXISTS idx_expenses_source_ref`);
       db.exec(`ALTER TABLE expenses DROP COLUMN source_ref_id`);
       db.exec(`ALTER TABLE expenses DROP COLUMN source_ref_table`);
-      console.log(
+      migrationLog(
         "Migration v166 rolled back: expenses source_ref_table/source_ref_id + index removed",
       );
     },
@@ -10417,7 +10434,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v169 skipped: 'mobile_service_items' table not present",
         );
         return;
@@ -10429,7 +10446,7 @@ export const MIGRATIONS: Migration[] = [
       if (!cols.some((c) => c.name === "max_returned_credits_usd")) {
         // v160 adds it; if it is absent this database has not reached v160,
         // which the runner makes impossible — guard anyway rather than throw.
-        console.log(
+        migrationLog(
           "Migration v169 skipped: max_returned_credits_usd column not present",
         );
         return;
@@ -10445,7 +10462,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(BACKFILL_RETURNED_USD, CARD_FACE_CREDITS, CARD_VALIDITY_DAYS);
 
-      console.log(
+      migrationLog(
         `Migration v169: max_returned_credits_usd re-backfilled ` +
           `${BACKFILL_RETURNED_USD} on ${result.changes} row(s)`,
       );
@@ -10464,7 +10481,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasTable) {
-        console.log(
+        migrationLog(
           "Migration v169 rollback skipped: 'mobile_service_items' table not present",
         );
         return;
@@ -10485,7 +10502,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run(CARD_FACE_CREDITS, CARD_VALIDITY_DAYS, BACKFILL_RETURNED_USD);
 
-      console.log(
+      migrationLog(
         `Migration v169 rolled back: max_returned_credits_usd cleared on ` +
           `${result.changes} row(s)`,
       );
@@ -10524,7 +10541,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasMaintenance) {
-        console.log("Migration v170 skipped: 'maintenance' table not present");
+        migrationLog("Migration v170 skipped: 'maintenance' table not present");
         return;
       }
 
@@ -10590,7 +10607,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v170: maintenance_parts created; maintenance.parts_cost_usd/parts_price_usd " +
           "and stock_batch_consumptions.maintenance_part_id added",
       );
@@ -10634,7 +10651,7 @@ export const MIGRATIONS: Migration[] = [
         }
       }
 
-      console.log(
+      migrationLog(
         "Migration v170 rolled back: maintenance_parts, parts_cost_usd/parts_price_usd, and " +
           "maintenance_part_id dropped",
       );
@@ -10662,7 +10679,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasMaintenance) {
-        console.log("Migration v171 skipped: 'maintenance' table not present");
+        migrationLog("Migration v171 skipped: 'maintenance' table not present");
         return;
       }
 
@@ -10712,14 +10729,14 @@ export const MIGRATIONS: Migration[] = [
           .get() as { count: number }
       ).count;
 
-      console.log(
+      migrationLog(
         `Migration v171: maintenance_status_history created; ${backfilledCount} row(s) present ` +
           `after backfill`,
       );
     },
     down(db: Database.Database) {
       db.exec(`DROP TABLE IF EXISTS maintenance_status_history;`);
-      console.log(
+      migrationLog(
         "Migration v171 rolled back: maintenance_status_history dropped",
       );
     },
@@ -10754,7 +10771,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasUsers) {
-        console.log("Migration v172 skipped: 'users' table not present");
+        migrationLog("Migration v172 skipped: 'users' table not present");
         return;
       }
 
@@ -10774,7 +10791,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!stillGloballyUnique) {
-        console.log(
+        migrationLog(
           "Migration v172: users.username already rebuilt without the global UNIQUE",
         );
       } else {
@@ -10873,7 +10890,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v172: users.username is now unique per tenant (+ platform realm)",
       );
     },
@@ -10888,7 +10905,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get();
       if (!hasUsers) {
-        console.log(
+        migrationLog(
           "Migration v172 rollback skipped: 'users' table not present",
         );
         return;
@@ -10928,7 +10945,7 @@ export const MIGRATIONS: Migration[] = [
       `);
       db.exec(`DROP TABLE users;`);
       db.exec(`ALTER TABLE users_old RENAME TO users;`);
-      console.log(
+      migrationLog(
         "Migration v172 rolled back: users.username is globally unique again",
       );
     },
@@ -11034,7 +11051,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v173: tenant_subscriptions created; ${backfilled.changes} ` +
           `existing tenant(s) grandfathered as active with no expiry`,
       );
@@ -11043,7 +11060,7 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`DROP INDEX IF EXISTS idx_tenant_subscriptions_key;`);
       db.exec(`DROP INDEX IF EXISTS idx_tenant_subscriptions_tenant;`);
       db.exec(`DROP TABLE IF EXISTS tenant_subscriptions;`);
-      console.log("Migration v173 rolled back: tenant_subscriptions dropped");
+      migrationLog("Migration v173 rolled back: tenant_subscriptions dropped");
     },
   },
   {
@@ -11105,7 +11122,7 @@ export const MIGRATIONS: Migration[] = [
       // nothing to do with users. Caught exactly that way. A real database
       // always has it (create_db.sql), so skipping is only ever a test path.
       if (!tableExists(db, "users")) {
-        console.log("Migration v174: no users table here — nothing to do");
+        migrationLog("Migration v174: no users table here — nothing to do");
         return;
       }
 
@@ -11221,7 +11238,7 @@ export const MIGRATIONS: Migration[] = [
           }
         }
       } catch (error) {
-        console.log(
+        migrationLog(
           `Migration v174: could not write audit rows for the renames ` +
             `(${error instanceof Error ? error.message : String(error)}). ` +
             `The renames themselves succeeded.`,
@@ -11242,7 +11259,7 @@ export const MIGRATIONS: Migration[] = [
           ON users(username COLLATE NOCASE) WHERE tenant_id IS NULL;
       `);
 
-      console.log(
+      migrationLog(
         `Migration v174: usernames are now case-insensitive; ` +
           `${renamed.changes} duplicate account(s) renamed (NOT disabled — ` +
           `they still work under the new name)`,
@@ -11251,7 +11268,7 @@ export const MIGRATIONS: Migration[] = [
     down: (db) => {
       // Same reason as up(): a minimal test schema may have no users table.
       if (!tableExists(db, "users")) {
-        console.log(
+        migrationLog(
           "Migration v174 rollback: no users table here — nothing to do",
         );
         return;
@@ -11292,7 +11309,7 @@ export const MIGRATIONS: Migration[] = [
           WHERE username LIKE '%.dupe-' || id`,
       ).run();
 
-      console.log(
+      migrationLog(
         "Migration v174 rolled back: usernames are case-sensitive again, " +
           "renamed duplicates restored",
       );
@@ -11340,7 +11357,7 @@ export const MIGRATIONS: Migration[] = [
         !tableExists(db, "expenses") ||
         !columnExists(db, "expenses", "source_ref_table")
       ) {
-        console.log(
+        migrationLog(
           "Migration v175: skipped (transactions/expenses/source_ref_table not present — minimal test schema)",
         );
         return;
@@ -11366,7 +11383,7 @@ export const MIGRATIONS: Migration[] = [
              )`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v175: backfilled is_auto metadata on ${result.changes} historical EXPENSE transaction(s)`,
       );
     },
@@ -11375,7 +11392,7 @@ export const MIGRATIONS: Migration[] = [
         !tableExists(db, "transactions") ||
         !columnExists(db, "transactions", "metadata_json")
       ) {
-        console.log(
+        migrationLog(
           "Migration v175 rollback: skipped (transactions/metadata_json not present — minimal test schema)",
         );
         return;
@@ -11393,7 +11410,7 @@ export const MIGRATIONS: Migration[] = [
              AND json_extract(metadata_json, '$.is_auto') = 1`,
         )
         .run();
-      console.log(
+      migrationLog(
         `Migration v175 rolled back: removed is_auto metadata from ${result.changes} EXPENSE transaction(s)`,
       );
     },
@@ -11450,7 +11467,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "suppliers")) {
-        console.log("Migration v176 skipped: 'suppliers' table not present");
+        migrationLog("Migration v176 skipped: 'suppliers' table not present");
       } else {
         if (!columnExists(db, "suppliers", "account_supplier_id")) {
           db.exec(
@@ -11485,7 +11502,7 @@ export const MIGRATIONS: Migration[] = [
       }
 
       if (!tableExists(db, "supplier_ledger")) {
-        console.log(
+        migrationLog(
           "Migration v176 skipped: 'supplier_ledger' table not present",
         );
       } else {
@@ -11499,7 +11516,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v176: added suppliers.account_supplier_id + supplier_ledger.settlement_id, seeded per-tenant OMT account links",
       );
     },
@@ -11518,7 +11535,7 @@ export const MIGRATIONS: Migration[] = [
         db.exec(`DROP INDEX IF EXISTS idx_supplier_ledger_settlement_id`);
         db.exec(`ALTER TABLE supplier_ledger DROP COLUMN settlement_id`);
       }
-      console.log(
+      migrationLog(
         "Migration v176 rolled back: removed suppliers.account_supplier_id + supplier_ledger.settlement_id",
       );
     },
@@ -11604,7 +11621,7 @@ export const MIGRATIONS: Migration[] = [
       // Same reason v174 documents: a minimal test schema may have nothing
       // to do with users at all.
       if (!tableExists(db, "users")) {
-        console.log("Migration v177: no users table here — nothing to do");
+        migrationLog("Migration v177: no users table here — nothing to do");
         return;
       }
 
@@ -11612,7 +11629,7 @@ export const MIGRATIONS: Migration[] = [
       // strictly safer than a coin flip — this is the whole point of the
       // migration, not a shortcut around it.
       if (!tableExists(db, "audit_log")) {
-        console.log(
+        migrationLog(
           "Migration v177: no audit_log table here — no evidence to " +
             "re-decide v174's renames, leaving them as-is",
         );
@@ -11623,7 +11640,7 @@ export const MIGRATIONS: Migration[] = [
         !columnExists(db, "audit_log", "user_id") ||
         !columnExists(db, "audit_log", "created_at")
       ) {
-        console.log(
+        migrationLog(
           "Migration v177: audit_log is missing action/user_id/created_at " +
             "— no usable login evidence, leaving v174's renames as-is",
         );
@@ -11652,7 +11669,7 @@ export const MIGRATIONS: Migration[] = [
         .all() as UserRow[];
 
       if (claimants.length === 0) {
-        console.log(
+        migrationLog(
           "Migration v177: no v174-renamed duplicates found — nothing to " +
             "re-decide",
         );
@@ -11895,7 +11912,7 @@ export const MIGRATIONS: Migration[] = [
                 summary,
               );
             } catch (auditError) {
-              console.log(
+              migrationLog(
                 `Migration v177: could not write an audit row for ` +
                   `restoring '${claimant.originalName}' ` +
                   `(${errMsg(auditError)}). The rename itself succeeded.`,
@@ -11913,7 +11930,7 @@ export const MIGRATIONS: Migration[] = [
             try {
               renameTo.run(claimantOldUsername, claimant.id);
             } catch (revertError) {
-              console.log(
+              migrationLog(
                 `Migration v177: could not revert claimant ` +
                   `'${claimant.originalName}' (id ${claimant.id}) back to ` +
                   `'${claimantOldUsername}' after a failed swap ` +
@@ -11925,7 +11942,7 @@ export const MIGRATIONS: Migration[] = [
             try {
               renameTo.run(holder.username, holder.id);
             } catch (revertError) {
-              console.log(
+              migrationLog(
                 `Migration v177: could not un-park holder ` +
                   `'${holder.username}' (id ${holder.id}) after a failed ` +
                   `swap (${errMsg(revertError)}). Holder may be stuck ` +
@@ -11933,7 +11950,7 @@ export const MIGRATIONS: Migration[] = [
               );
             }
           }
-          console.log(
+          migrationLog(
             `Migration v177: could not restore '${claimantOldUsername}' ` +
               `(id ${claimant.id}) to '${claimant.originalName}'` +
               `${holder ? ` over holder '${holder.username}' (id ${holder.id})` : ""} ` +
@@ -11943,7 +11960,7 @@ export const MIGRATIONS: Migration[] = [
         }
       }
 
-      console.log(
+      migrationLog(
         `Migration v177: re-decided v174's duplicate renames using ` +
           `audit_log login evidence; ${restored} account(s) restored to ` +
           `their original name`,
@@ -11958,7 +11975,7 @@ export const MIGRATIONS: Migration[] = [
       // an inverse "swap it back" here would just re-break the exact login
       // v177 exists to fix, for no reason — a logged no-op is the correct,
       // symmetric rollback.
-      console.log(
+      migrationLog(
         "Migration v177 rollback: no-op — rolling back v174 (which strips " +
           "the '.dup-<id>' suffix this migration leaves behind) already " +
           "restores the pre-v174 state",
@@ -12014,7 +12031,7 @@ export const MIGRATIONS: Migration[] = [
       // this file is the documented form for NEW migrations (and rule 14: one
       // definition of the predicate, not a sixth copy).
       if (!tableExists(db, "modules")) {
-        console.log("Migration v178 skipped: 'modules' table not present");
+        migrationLog("Migration v178 skipped: 'modules' table not present");
         return;
       }
 
@@ -12022,13 +12039,13 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 0 WHERE key = ?`)
         .run("audit");
 
-      console.log(
+      migrationLog(
         `Migration v178: 'audit' module admin_only cleared (Audit & Transactions now visible to staff) on ${result.changes} row(s)`,
       );
     },
     down(db: Database.Database) {
       if (!tableExists(db, "modules")) {
-        console.log(
+        migrationLog(
           "Migration v178 rollback skipped: 'modules' table not present",
         );
         return;
@@ -12040,7 +12057,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 1 WHERE key = ?`)
         .run("audit");
 
-      console.log(
+      migrationLog(
         `Migration v178 rolled back: 'audit' module admin_only restored to 1 (admin-only again) on ${result.changes} row(s)`,
       );
     },
@@ -12077,7 +12094,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "modules")) {
-        console.log("Migration v179 skipped: 'modules' table not present");
+        migrationLog("Migration v179 skipped: 'modules' table not present");
         return;
       }
 
@@ -12085,13 +12102,13 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 0 WHERE key = ?`)
         .run("profits");
 
-      console.log(
+      migrationLog(
         `Migration v179: 'profits' module admin_only cleared (Profits now visible to staff, gated by ProfitsAccessService instead) on ${result.changes} row(s)`,
       );
     },
     down(db: Database.Database) {
       if (!tableExists(db, "modules")) {
-        console.log(
+        migrationLog(
           "Migration v179 rollback skipped: 'modules' table not present",
         );
         return;
@@ -12103,7 +12120,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET admin_only = 1 WHERE key = ?`)
         .run("profits");
 
-      console.log(
+      migrationLog(
         `Migration v179 rolled back: 'profits' module admin_only restored to 1 (admin-only again) on ${result.changes} row(s)`,
       );
     },
@@ -12135,13 +12152,13 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "financial_services")) {
-        console.log(
+        migrationLog(
           "Migration v180 skipped: 'financial_services' table not present",
         );
         return;
       }
       if (columnExists(db, "financial_services", "receive_fee_model")) {
-        console.log(
+        migrationLog(
           "Migration v180 skipped: 'financial_services.receive_fee_model' already present",
         );
         return;
@@ -12152,7 +12169,7 @@ export const MIGRATIONS: Migration[] = [
           ADD COLUMN receive_fee_model INTEGER NOT NULL DEFAULT 0;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v180: financial_services.receive_fee_model added (default 0, " +
           "every existing row keeps reading LEGACY/net — cutover applies only to " +
           "new OMT/WHISH RECEIVE rows going forward)",
@@ -12160,7 +12177,7 @@ export const MIGRATIONS: Migration[] = [
     },
     down(db: Database.Database) {
       if (!columnExists(db, "financial_services", "receive_fee_model")) {
-        console.log(
+        migrationLog(
           "Migration v180 rollback skipped: 'financial_services.receive_fee_model' not present",
         );
         return;
@@ -12168,7 +12185,7 @@ export const MIGRATIONS: Migration[] = [
 
       db.exec(`ALTER TABLE financial_services DROP COLUMN receive_fee_model;`);
 
-      console.log(
+      migrationLog(
         "Migration v180 rolled back: 'financial_services.receive_fee_model' dropped",
       );
     },
@@ -12190,7 +12207,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "loto_cash_prizes")) {
-        console.log(
+        migrationLog(
           "Migration v181 skipped: 'loto_cash_prizes' table not present",
         );
         return;
@@ -12203,13 +12220,13 @@ export const MIGRATIONS: Migration[] = [
       if (!columnExists(db, "loto_cash_prizes", "voided_at")) {
         db.exec(`ALTER TABLE loto_cash_prizes ADD COLUMN voided_at TEXT;`);
       }
-      console.log(
+      migrationLog(
         "Migration v181: loto_cash_prizes.voided/voided_at added (default 0/NULL — every existing prize stays counted)",
       );
     },
     down(db: Database.Database) {
       if (!tableExists(db, "loto_cash_prizes")) {
-        console.log(
+        migrationLog(
           "Migration v181 rollback skipped: 'loto_cash_prizes' table not present",
         );
         return;
@@ -12220,7 +12237,7 @@ export const MIGRATIONS: Migration[] = [
       if (columnExists(db, "loto_cash_prizes", "voided")) {
         db.exec(`ALTER TABLE loto_cash_prizes DROP COLUMN voided;`);
       }
-      console.log(
+      migrationLog(
         "Migration v181 rolled back: 'loto_cash_prizes.voided'/'voided_at' dropped",
       );
     },
@@ -12247,7 +12264,7 @@ export const MIGRATIONS: Migration[] = [
       // add a CHECK to (never a real upgrading install, which has had
       // `recharges` since v1).
       if (!tableExists(db, "recharges")) {
-        console.log("Migration v182 skipped: no 'recharges' table present");
+        migrationLog("Migration v182 skipped: no 'recharges' table present");
         return;
       }
 
@@ -12295,14 +12312,14 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_tenant_id ON recharges(tenant_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v182: added 'SHOP_LINE_USE' to recharges.recharge_type CHECK",
       );
     },
     down(db: Database.Database) {
       // Same defensive guard as v149's down().
       if (!tableExists(db, "recharges")) {
-        console.log(
+        migrationLog(
           "Migration v182 rollback skipped: no 'recharges' table present",
         );
         return;
@@ -12355,7 +12372,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_recharges_date ON recharges(created_at);
         CREATE INDEX IF NOT EXISTS idx_recharges_tenant_id ON recharges(tenant_id);
       `);
-      console.log(
+      migrationLog(
         "Migration v182 rolled back: removed 'SHOP_LINE_USE' from recharges.recharge_type CHECK",
       );
     },
@@ -12398,7 +12415,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "hold_money")) {
-        console.log("Migration v183 skipped: 'hold_money' table not present");
+        migrationLog("Migration v183 skipped: 'hold_money' table not present");
         return;
       }
 
@@ -12434,7 +12451,7 @@ export const MIGRATIONS: Migration[] = [
         `);
       }
 
-      console.log(
+      migrationLog(
         "Migration v183: hold_money.client_id + hold_money_pickups added " +
           "(partial pickup's remaining balance derives live from this table; " +
           "every existing hold reads as fully remaining, unchanged)",
@@ -12447,7 +12464,7 @@ export const MIGRATIONS: Migration[] = [
       if (columnExists(db, "hold_money", "client_id")) {
         db.exec(`ALTER TABLE hold_money DROP COLUMN client_id;`);
       }
-      console.log(
+      migrationLog(
         "Migration v183 rolled back: 'hold_money_pickups' dropped, " +
           "'hold_money.client_id' removed",
       );
@@ -12481,7 +12498,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "carrier_lines")) {
-        console.log(
+        migrationLog(
           "Migration v184 skipped: 'carrier_lines' table not present",
         );
         return;
@@ -12532,7 +12549,7 @@ export const MIGRATIONS: Migration[] = [
         `);
       }
 
-      console.log(
+      migrationLog(
         "Migration v184: carrier_lines.days_owed, carrier_line_movements." +
           "days_owed_delta/previous_days_owed and carrier_line_owed_deliveries added " +
           "(every existing row defaults to 0/no sold-ahead balance, unchanged reading)",
@@ -12554,7 +12571,7 @@ export const MIGRATIONS: Migration[] = [
       if (columnExists(db, "carrier_lines", "days_owed")) {
         db.exec(`ALTER TABLE carrier_lines DROP COLUMN days_owed;`);
       }
-      console.log(
+      migrationLog(
         "Migration v184 rolled back: 'carrier_line_owed_deliveries' dropped, " +
           "'carrier_line_movements.days_owed_delta'/'previous_days_owed' and " +
           "'carrier_lines.days_owed' removed",
@@ -12578,13 +12595,13 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "custom_services")) {
-        console.log(
+        migrationLog(
           "Migration v185 skipped: 'custom_services' table not present",
         );
         return;
       }
       if (columnExists(db, "custom_services", "direction")) {
-        console.log(
+        migrationLog(
           "Migration v185 skipped: 'custom_services.direction' already present",
         );
         return;
@@ -12603,14 +12620,14 @@ export const MIGRATIONS: Migration[] = [
           ADD COLUMN direction TEXT NOT NULL DEFAULT 'IN';
       `);
 
-      console.log(
+      migrationLog(
         "Migration v185: custom_services.direction added (default 'IN', every " +
           "existing row keeps reading as the ordinary Via-Partner IN flow)",
       );
     },
     down(db: Database.Database) {
       if (!columnExists(db, "custom_services", "direction")) {
-        console.log(
+        migrationLog(
           "Migration v185 rollback skipped: 'custom_services.direction' not present",
         );
         return;
@@ -12618,7 +12635,7 @@ export const MIGRATIONS: Migration[] = [
 
       db.exec(`ALTER TABLE custom_services DROP COLUMN direction;`);
 
-      console.log(
+      migrationLog(
         "Migration v185 rolled back: 'custom_services.direction' dropped",
       );
     },
@@ -12646,7 +12663,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "customer_session_transactions")) {
-        console.log(
+        migrationLog(
           "Migration v186 skipped: 'customer_session_transactions' table not present",
         );
         return;
@@ -12654,7 +12671,7 @@ export const MIGRATIONS: Migration[] = [
       if (
         columnExists(db, "customer_session_transactions", "paid_exchange_rate")
       ) {
-        console.log(
+        migrationLog(
           "Migration v186 skipped: 'customer_session_transactions.paid_exchange_rate' already present",
         );
         return;
@@ -12665,7 +12682,7 @@ export const MIGRATIONS: Migration[] = [
           ADD COLUMN paid_exchange_rate REAL;
       `);
 
-      console.log(
+      migrationLog(
         "Migration v186: customer_session_transactions.paid_exchange_rate added " +
           "(nullable, unbackfilled — every existing row falls back to today's " +
           "transactions.exchange_rate default)",
@@ -12675,7 +12692,7 @@ export const MIGRATIONS: Migration[] = [
       if (
         !columnExists(db, "customer_session_transactions", "paid_exchange_rate")
       ) {
-        console.log(
+        migrationLog(
           "Migration v186 rollback skipped: 'customer_session_transactions.paid_exchange_rate' not present",
         );
         return;
@@ -12685,7 +12702,7 @@ export const MIGRATIONS: Migration[] = [
         `ALTER TABLE customer_session_transactions DROP COLUMN paid_exchange_rate;`,
       );
 
-      console.log(
+      migrationLog(
         "Migration v186 rolled back: 'customer_session_transactions.paid_exchange_rate' dropped",
       );
     },
@@ -12745,7 +12762,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "tenants")) {
-        console.log("Migration v187 skipped: 'tenants' table not present");
+        migrationLog("Migration v187 skipped: 'tenants' table not present");
         return;
       }
 
@@ -12755,7 +12772,7 @@ export const MIGRATIONS: Migration[] = [
         )
         .get() as { sql: string } | undefined;
       if (!tbl?.sql) {
-        console.log("Migration v187 skipped: 'tenants' table not present");
+        migrationLog("Migration v187 skipped: 'tenants' table not present");
         return;
       }
 
@@ -12773,7 +12790,7 @@ export const MIGRATIONS: Migration[] = [
       // tenantsStatusProvisioning.fkIntegrity.test.ts's rollbackTo/
       // runMigrations round-trip against the real create_db.sql schema.
       if (tbl.sql.includes(WIDE_CHECK)) {
-        console.log(
+        migrationLog(
           "Migration v187 skipped: tenants.status already allows 'provisioning'",
         );
         return;
@@ -12786,7 +12803,7 @@ export const MIGRATIONS: Migration[] = [
         // migration and then replay the whole chain against it — see the
         // description above). Nothing established to widen; skip rather than
         // fabricate a shape.
-        console.log(
+        migrationLog(
           "Migration v187 skipped: tenants.status's CHECK is not the " +
             "expected ('active','suspended','archived') shape — nothing to widen",
         );
@@ -12832,13 +12849,13 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v187: tenants.status CHECK widened to include 'provisioning'",
       );
     },
     down(db: Database.Database) {
       if (!tableExists(db, "tenants")) {
-        console.log(
+        migrationLog(
           "Migration v187 rollback skipped: 'tenants' table not present",
         );
         return;
@@ -12853,7 +12870,7 @@ export const MIGRATIONS: Migration[] = [
       const WIDE_CHECK =
         "CHECK (status IN ('provisioning', 'active', 'suspended', 'archived'))";
       if (!tbl?.sql?.includes(WIDE_CHECK)) {
-        console.log(
+        migrationLog(
           "Migration v187 rollback skipped: tenants.status does not currently allow 'provisioning'",
         );
         return;
@@ -12895,7 +12912,7 @@ export const MIGRATIONS: Migration[] = [
         );
       }
 
-      console.log(
+      migrationLog(
         "Migration v187 rolled back: tenants.status CHECK narrowed back to " +
           "('active','suspended','archived')",
       );
@@ -12931,7 +12948,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "modules")) {
-        console.log("Migration v188 skipped: 'modules' table not present");
+        migrationLog("Migration v188 skipped: 'modules' table not present");
         return;
       }
 
@@ -12945,7 +12962,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE modules SET sort_order = 16 WHERE key = ?`)
         .run("loto");
 
-      console.log(
+      migrationLog(
         `Migration v188: module sort_order re-asserted to fresh-seed values ` +
           `(custom_services=12 on ${custom.changes} row(s), profits=13 on ` +
           `${profits.changes} row(s), loto=16 on ${loto.changes} row(s))`,
@@ -12953,7 +12970,7 @@ export const MIGRATIONS: Migration[] = [
     },
     down(db: Database.Database) {
       if (!tableExists(db, "modules")) {
-        console.log(
+        migrationLog(
           "Migration v188 rollback skipped: 'modules' table not present",
         );
         return;
@@ -12971,7 +12988,7 @@ export const MIGRATIONS: Migration[] = [
         "loto",
       );
 
-      console.log(
+      migrationLog(
         "Migration v188 rolled back: module sort_order restored to v49's " +
           "values (custom_services=14, profits=15, loto=13)",
       );
@@ -13011,7 +13028,7 @@ export const MIGRATIONS: Migration[] = [
     up(db: Database.Database) {
       const hasSupplierLedger = tableExists(db, "supplier_ledger");
       if (!hasSupplierLedger) {
-        console.log(
+        migrationLog(
           "Migration v189: supplier_ledger CHECK-widen skipped ('supplier_ledger' table not present)",
         );
         return;
@@ -13053,14 +13070,14 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_settlement_id ON supplier_ledger(settlement_id);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v189: supplier_ledger.entry_type widened with 'RECORDED_DEBT'; attached_at column added",
       );
     },
     down(db: Database.Database) {
       const hasSupplierLedger = tableExists(db, "supplier_ledger");
       if (!hasSupplierLedger) {
-        console.log(
+        migrationLog(
           "Migration v189 down(): supplier_ledger rebuild skipped ('supplier_ledger' table not present)",
         );
         return;
@@ -13105,7 +13122,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_supplier_ledger_settlement_id ON supplier_ledger(settlement_id);
       `);
 
-      console.log(
+      migrationLog(
         "Migration v189 rolled back: supplier_ledger.entry_type narrowed back (RECORDED_DEBT removed), attached_at column dropped",
       );
     },
@@ -13147,13 +13164,13 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "custom_services")) {
-        console.log(
+        migrationLog(
           "Migration v190 skipped: 'custom_services' table not present",
         );
         return;
       }
       if (columnExists(db, "custom_services", "work_status")) {
-        console.log(
+        migrationLog(
           "Migration v190 skipped: 'custom_services.work_status' already present",
         );
         return;
@@ -13173,7 +13190,7 @@ export const MIGRATIONS: Migration[] = [
         .prepare(`UPDATE custom_services SET work_status = 'Delivered'`)
         .run();
 
-      console.log(
+      migrationLog(
         `Migration v190: custom_services.work_status added (default ` +
           `'Received'); ${backfilled.changes} pre-existing row(s) backfilled ` +
           `to 'Delivered'`,
@@ -13181,7 +13198,7 @@ export const MIGRATIONS: Migration[] = [
     },
     down(db: Database.Database) {
       if (!columnExists(db, "custom_services", "work_status")) {
-        console.log(
+        migrationLog(
           "Migration v190 rollback skipped: 'custom_services.work_status' not present",
         );
         return;
@@ -13189,7 +13206,7 @@ export const MIGRATIONS: Migration[] = [
 
       db.exec(`ALTER TABLE custom_services DROP COLUMN work_status;`);
 
-      console.log(
+      migrationLog(
         "Migration v190 rolled back: 'custom_services.work_status' dropped",
       );
     },
@@ -13214,7 +13231,7 @@ export const MIGRATIONS: Migration[] = [
     type: "typescript" as const,
     up(db: Database.Database) {
       if (!tableExists(db, "suppliers") || !tableExists(db, "tenants")) {
-        console.log(
+        migrationLog(
           "Migration v191 skipped: 'suppliers' or 'tenants' table not present",
         );
         return;
@@ -13230,14 +13247,14 @@ export const MIGRATIONS: Migration[] = [
         const result = seedSystemSuppliers(db, tenantId);
         inserted += result.inserted;
         if (result.skippedByName.length > 0) {
-          console.warn(
+          migrationWarn(
             `Migration v191: tenant ${tenantId} NOT seeded for provider(s) ` +
               `${result.skippedByName.join(", ")} — a supplier with that name ` +
               `already exists without the provider; fix by hand`,
           );
         }
       }
-      console.log(
+      migrationLog(
         `Migration v191: ${inserted} system supplier row(s) added across ` +
           `${tenantIds.length} tenant(s)`,
       );
@@ -13245,7 +13262,7 @@ export const MIGRATIONS: Migration[] = [
     down() {
       // Not reversed: by rollback time a backfilled supplier may already
       // carry ledger rows, and deleting it would orphan them.
-      console.log(
+      migrationLog(
         "Migration v191 rollback: no-op (backfilled suppliers are kept)",
       );
     },
@@ -16268,7 +16285,7 @@ export function runMigrations(db: Database.Database): void {
   );
 
   if (pending.length === 0) {
-    console.log(
+    migrationLog(
       "[MIGRATIONS] Database is up to date (version " +
         getCurrentVersion(db) +
         ")",
@@ -16276,7 +16293,7 @@ export function runMigrations(db: Database.Database): void {
     return;
   }
 
-  console.log(`[MIGRATIONS] Running ${pending.length} migration(s)...`);
+  migrationLog(`[MIGRATIONS] Running ${pending.length} migration(s)...`);
 
   // Disable FK constraints during migrations — required for table rebuilds
   // (e.g. DROP TABLE + RENAME) that would otherwise trigger FK violations.
@@ -16286,7 +16303,7 @@ export function runMigrations(db: Database.Database): void {
 
   try {
     for (const migration of pending) {
-      console.log(
+      migrationLog(
         `[MIGRATIONS] → Applying ${migration.version}: ${migration.name}`,
       );
 
@@ -16300,12 +16317,9 @@ export function runMigrations(db: Database.Database): void {
             "INSERT INTO schema_migrations (version, name) VALUES (?, ?)",
           ).run(migration.version, migration.name);
 
-          console.log(`[MIGRATIONS] ✅ ${migration.name} applied successfully`);
+          migrationLog(`[MIGRATIONS] ✅ ${migration.name} applied successfully`);
         } catch (error) {
-          console.error(
-            `[MIGRATIONS] ❌ Failed to apply ${migration.name}:`,
-            error,
-          );
+          dbLogger.error({ error }, `[MIGRATIONS] ❌ Failed to apply ${migration.name}`);
           throw error;
         }
       })();
@@ -16315,7 +16329,7 @@ export function runMigrations(db: Database.Database): void {
     db.pragma("foreign_keys = ON");
   }
 
-  console.log(
+  migrationLog(
     `[MIGRATIONS] All migrations complete. Database version: ${getCurrentVersion(db)}`,
   );
 }
@@ -16327,7 +16341,7 @@ export function rollbackTo(db: Database.Database, targetVersion: number): void {
   const currentVersion = getCurrentVersion(db);
 
   if (targetVersion >= currentVersion) {
-    console.log("[MIGRATIONS] Already at or below target version");
+    migrationLog("[MIGRATIONS] Already at or below target version");
     return;
   }
 
@@ -16341,7 +16355,7 @@ export function rollbackTo(db: Database.Database, targetVersion: number): void {
     );
   }
 
-  console.log(`[MIGRATIONS] Rolling back ${toRollback.length} migration(s)...`);
+  migrationLog(`[MIGRATIONS] Rolling back ${toRollback.length} migration(s)...`);
 
   // Disable FK constraints during rollback — mirrors runMigrations' own
   // bracket (line ~8899 above) and for the identical reason: a down() that
@@ -16360,7 +16374,7 @@ export function rollbackTo(db: Database.Database, targetVersion: number): void {
 
   try {
     for (const migration of toRollback) {
-      console.log(
+      migrationLog(
         `[MIGRATIONS] ← Rolling back ${migration.version}: ${migration.name}`,
       );
 
@@ -16369,7 +16383,7 @@ export function rollbackTo(db: Database.Database, targetVersion: number): void {
         db.prepare("DELETE FROM schema_migrations WHERE version = ?").run(
           migration.version,
         );
-        console.log(`[MIGRATIONS] ✅ ${migration.name} rolled back`);
+        migrationLog(`[MIGRATIONS] ✅ ${migration.name} rolled back`);
       })();
     }
   } finally {
@@ -16378,7 +16392,7 @@ export function rollbackTo(db: Database.Database, targetVersion: number): void {
     db.pragma("foreign_keys = ON");
   }
 
-  console.log(
+  migrationLog(
     `[MIGRATIONS] Rollback complete. Database version: ${getCurrentVersion(db)}`,
   );
 }

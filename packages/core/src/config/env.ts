@@ -13,8 +13,8 @@ import dotenv from "dotenv";
 import path from "path";
 
 const envPath = path.join(process.cwd(), ".env");
-dotenv.config({ path: envPath });
-dotenv.config();
+dotenv.config({ path: envPath, quiet: true });
+dotenv.config({ quiet: true });
 
 // =============================================================================
 // Environment Variables Schema (with Zod)

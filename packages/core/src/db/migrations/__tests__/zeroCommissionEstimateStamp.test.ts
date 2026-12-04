@@ -27,6 +27,7 @@
 
 import Database from "better-sqlite3";
 import { MIGRATIONS } from "../index.js";
+import { dbLogger } from "../../../utils/logger.js";
 
 const V161 = MIGRATIONS.find((m) => m.version === 161)!;
 
@@ -371,7 +372,8 @@ describe("migration v161 — zero_commission_estimate_stamp_for_at_settlement_ro
       profitLbp: 0,
     });
 
-    const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    // Migrations report through the database logger (rule 4), not console.log.
+      const logSpy = jest.spyOn(dbLogger, "info").mockImplementation(() => undefined);
     try {
       expect(() => V161.up(db)).not.toThrow();
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
