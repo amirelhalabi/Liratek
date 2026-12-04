@@ -168,7 +168,18 @@ export interface RestoreActor {
 }
 
 /** The repository's preview passed through unchanged, plus the moment. */
-export type RestorePreview = RestorePreviewData & { restoredTo: string };
+export type RestorePreview = RestorePreviewData & {
+  restoredTo: string;
+  /**
+   * The moment the preview's "Restoring to" shows. For a time or undo restore
+   * it is `restoredTo`. For a backup file it is the file's last recorded
+   * money row when there is one: a file's newest write can be later than the
+   * shop's last activity (a desktop file imported for the web is migrated at
+   * import time, and the migrations stamp the rows they seed — LIRA-410).
+   * Display only: `restoredTo` stays what is stored, audited and emailed.
+   */
+  shownAt: string;
+};
 
 export interface PreparedRestore {
   restoreId: number;
@@ -385,14 +396,16 @@ export class ShopRestoreService {
           throw new Refusal("MIXED_SHOPS");
         }
       }
+      const data = this.deps.candidates.previewCandidate({
+        candidatePath: built.candidatePath,
+        currentPath: this.livePath(actor.tenantId),
+        tenantId: actor.tenantId,
+        userId: actor.userId,
+      });
       const preview: RestorePreview = {
-        ...this.deps.candidates.previewCandidate({
-          candidatePath: built.candidatePath,
-          currentPath: this.livePath(actor.tenantId),
-          tenantId: actor.tenantId,
-          userId: actor.userId,
-        }),
+        ...data,
         restoredTo: built.restoredTo,
+        shownAt: kind === "file" ? (data.lastRecordedAt ?? built.restoredTo) : built.restoredTo,
       };
       const row = this.deps.restores.createPrepared({
         targetTenantId: actor.tenantId,

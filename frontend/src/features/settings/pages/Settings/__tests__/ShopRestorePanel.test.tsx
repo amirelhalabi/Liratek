@@ -48,6 +48,8 @@ const PREPARED = {
   expiresAt: "2026-11-10T12:55:00Z",
   preview: {
     restoredTo: "2026-11-10T12:00:00Z",
+    shownAt: "2026-11-10T12:00:00Z",
+    lastRecordedAt: "2026-11-10T11:58:41Z",
     lastSaleInCopy: { at: "2026-11-10T11:58:41Z", amount: 12.5, currency: "USD", client: "Rami" },
     lost: {
       sales: { count: 3, totalUsd: 50 },
@@ -85,6 +87,19 @@ async function openTimePreview() {
 }
 
 describe("ShopRestorePanel", () => {
+  it("titles the preview with the moment the server says it shows, not the raw restore moment (LIRA-410)", async () => {
+    // A desktop file imported for the web carries the import's time as its
+    // newest write; the server sends the shop's last recorded activity instead.
+    mockPrepare.mockResolvedValue({
+      success: true,
+      data: { ...PREPARED, preview: { ...PREPARED.preview, restoredTo: "2026-11-10T12:00:00Z", shownAt: "2026-11-10T09:30:00Z" } },
+    });
+    const preview = await openTimePreview();
+    const title = within(preview).getByRole("heading", { level: 3 });
+    expect(title).toHaveTextContent("11:30"); // 09:30 UTC in Beirut
+    expect(title).not.toHaveTextContent("14:00");
+  });
+
   it("renders nothing for staff or on the desktop app, and asks nothing", () => {
     mockRole = "staff";
     const first = render(<ShopRestorePanel />);

@@ -116,6 +116,18 @@ describe("ShopRestoreRepository.previewCandidate (LIRA-377 T019)", () => {
     k.close();
   });
 
+  it("dates the copy by its last recorded money row, not by rows a migration stamped later (LIRA-410)", () => {
+    // A migration that seeds rows stamps them with the time it ran; a desktop
+    // file imported for the web is migrated at import time, so the newest
+    // write in the file is the import, not the shop's last activity.
+    const c = new Database(candidatePath);
+    c.prepare(`INSERT INTO suppliers (tenant_id, name, created_at) VALUES (1, 'Seeded', '2026-12-04 09:00:00')`).run();
+    c.close();
+    const p = repo.previewCandidate({ candidatePath, currentPath, tenantId: 1, userId: 1 });
+    // Newest of the copy's sales (draft 11:59:00), payments and transactions (12:00:00).
+    expect(p.lastRecordedAt).toBe("2026-11-10T12:00:00Z");
+  });
+
   it("shows the copy's last recorded sale with its client", () => {
     const p = repo.previewCandidate({ candidatePath, currentPath, tenantId: 1, userId: 1 });
     // What the customer was charged: final $12.50 + the $1.50 extra.
@@ -151,6 +163,7 @@ describe("ShopRestoreRepository.previewCandidate (LIRA-377 T019)", () => {
     const p = repo.previewCandidate({ candidatePath, currentPath, tenantId: 1, userId: 1 });
     expect(p).toEqual({
       lastSaleInCopy: null,
+      lastRecordedAt: null,
       lost: {
         sales: { count: 0, totalUsd: 0 },
         payments: 0,

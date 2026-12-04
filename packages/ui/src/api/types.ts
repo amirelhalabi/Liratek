@@ -399,6 +399,10 @@ export type RestoreMoney = { currency: string; amount: number };
 
 export type RestorePreview = {
   restoredTo: string;
+  /** The moment "Restoring to" shows (a file: its last recorded money row). */
+  shownAt: string;
+  /** Newest sale/payment/transaction in the copy, or null. */
+  lastRecordedAt: string | null;
   lastSaleInCopy: {
     at: string;
     amount: number;

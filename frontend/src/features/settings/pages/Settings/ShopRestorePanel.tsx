@@ -368,7 +368,7 @@ export default function ShopRestorePanel() {
             </div>
             <div className="space-y-1">
               <h3 className="text-base font-bold text-white">
-                {t("restore.preview.title", { time: formatDateTime(prepared.preview.restoredTo) })}
+                {t("restore.preview.title", { time: formatDateTime(prepared.preview.shownAt) })}
               </h3>
               <p className="text-sm text-slate-300">
                 {prepared.preview.lastSaleInCopy

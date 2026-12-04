@@ -64,12 +64,12 @@ function isEngineObject(o: SchemaObject): boolean {
 
 /** SQLite `YYYY-MM-DD HH:MM:SS[.fff]` and ISO `…T…[.fff]Z` both normalised to
  * `YYYY-MM-DD HH:MM:SS` (UTC), so the two formats compare correctly as text. */
-const NORMALISED_TS_SQL = (col: string): string =>
+export const NORMALISED_TS_SQL = (col: string): string =>
   `substr(replace(replace(${col}, 'T', ' '), 'Z', ''), 1, 19)`;
 
 /** Only values that look like a date-time take part (a free-text column
  * named `*_at` holding garbage must not win the MAX). */
-const LOOKS_LIKE_TS_SQL = (col: string): string =>
+export const LOOKS_LIKE_TS_SQL = (col: string): string =>
   `${col} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9][ T][0-2][0-9]:[0-5][0-9]:[0-5][0-9]*'`;
 
 /** Columns that hold WHEN a row was written. Deliberately not "every

@@ -164,6 +164,10 @@ describe("importFile — a desktop file becomes a file the web restore accepts",
     fs.copyFileSync(out(path.join(tmp, `desktop-${n}.db`)), upload);
     const prepared = await restore.prepareFile(actor(), { uploadPath: upload, clientTzOffsetMin: 120 });
     expect(prepared).toMatchObject({ ok: true });
+    if (!prepared.ok) return;
+    // "Restoring to" shows the shop's last recorded activity (the $25.50 sale),
+    // never the import's own time (rehearsal finding, 2026-12-04).
+    expect(prepared.data.preview.shownAt).toBe("2026-12-03T10:09:45Z");
   });
 
   it("every row moves to the target shop and nothing is lost", () => {

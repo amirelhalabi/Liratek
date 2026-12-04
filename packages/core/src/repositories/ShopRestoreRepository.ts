@@ -42,6 +42,7 @@
  */
 import Database from "better-sqlite3";
 import { quoteIdent } from "../db/tenantSplit.js";
+import { LOOKS_LIKE_TS_SQL, NORMALISED_TS_SQL } from "./ShopRestoreFileRepository.js";
 import { isSnapshotSecretSettingKey, SNAPSHOT_STRIPPED_TABLES } from "../db/tenantSnapshot.js";
 import { OFFLINE_ID_EXCLUDED_TABLES } from "../offline/idRange.js";
 import { TRANSACTION_TYPES } from "../constants/transactionTypes.js";
@@ -153,8 +154,18 @@ export interface RestorePreviewInput {
   userId: number;
 }
 
+/**
+ * The money tables whose newest row dates "the shop as in this copy". Rows a
+ * migration seeds (stock batches, service items, suppliers) carry the time
+ * the migration ran, which for a desktop file imported for the web is the
+ * import itself (LIRA-410) — so only these tables count.
+ */
+const RECORDED_ACTIVITY_TABLES = ["sales", "payments", "transactions"] as const;
+
 export interface RestorePreviewData {
   lastSaleInCopy: RestoreLastSale | null;
+  /** Newest `created_at` of the copy's sales, payments and transactions (ISO `…Z`), or null. */
+  lastRecordedAt: string | null;
   lost: RestoreLostSummary;
   youAreMissing: boolean;
 }
@@ -348,6 +359,18 @@ export class ShopRestoreRepository {
         )
         .get(tenantId) as { at: string; amount: number | null; client: string | null } | undefined;
 
+      let newest: string | null = null;
+      for (const table of RECORDED_ACTIVITY_TABLES) {
+        if (!tableExists(candidate, table)) continue;
+        const row = candidate
+          .prepare(
+            `SELECT MAX(${NORMALISED_TS_SQL("created_at")}) AS m FROM ${quoteIdent(table)}
+              WHERE tenant_id = ? AND typeof(created_at) = 'text' AND ${LOOKS_LIKE_TS_SQL("created_at")}`,
+          )
+          .get(tenantId) as { m: string | null };
+        if (row.m && (newest === null || row.m > newest)) newest = row.m;
+      }
+
       const floor = (table: string): number => (tableExists(candidate, table) ? maxRowId(candidate, table) : 0);
       const lostCount = (table: string): number =>
         tableExists(current!, table)
@@ -399,6 +422,7 @@ export class ShopRestoreRepository {
         lastSaleInCopy: last
           ? { at: sqliteUtcToIso(last.at), amount: round2(last.amount ?? 0), currency: "USD", client: last.client ?? null }
           : null,
+        lastRecordedAt: newest ? sqliteUtcToIso(newest) : null,
         lost: {
           sales: { count: sales.n, totalUsd: round2(sales.total) },
           payments: legs.reduce((n, r) => n + r.n, 0),
