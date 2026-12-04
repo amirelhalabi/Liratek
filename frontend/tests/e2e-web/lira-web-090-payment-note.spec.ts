@@ -84,8 +84,15 @@ test("payment note: saved, shown, marked, copied to the debt, edited together", 
   });
   const clientId = (created.data?.id ?? created.id) as number;
   expect(clientId, JSON.stringify(created)).toBeTruthy();
-  // Stock so the transfer has credits to consume.
-  await postJson(day, "/api/recharge/top-up", { provider: "MTC", amount: 20 });
+  // Stock so the transfer has credits to consume: a shop MTC line with
+  // credit (the old `/api/recharge/top-up` route was removed with the
+  // carrier-lines work; MTC credit now lives on lines).
+  const line = await postJson<{ success?: boolean }>(day, "/api/carrier-lines", {
+    carrier: "mtc",
+    phone_number: `76${day.stamp}`,
+    credits: 20,
+  });
+  expect(line.success, JSON.stringify(line)).toBeTruthy();
 
   // ── The sale, typed on the real screen ─────────────────────────────────
   await page.goto("/#/recharge");
