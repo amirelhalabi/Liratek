@@ -9027,6 +9027,8 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 
 **Real client file (copy, 2026-12-04):** v161 → v236-ready in ~2.5 s; then the real `prepareFile` accepted it (preview: last sale 2026-12-03 10:09 UTC, nothing lost). Row-count changes all come from migrations: EUR rate row removed, Whish App catalog +402, opening stock batches +2,708, iPick supplier +1.
 
-**Not done:** Test shop rehearsal and the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
+**Rehearsal on the Test shop (tenant 5), 2026-12-04 — passed:** restore preview showed the last sale (Dec 3, $1.11); after the swap the Dashboard showed General $36,971.46 / 1,848,898 LBP, stock 10,892 items / $26,573.88, debt $0 — all equal to the file; clients' ids/names/phones as in the file; users `admin`/`Hiba`. Found: (1) the preview's "Restoring to" shows the import time, not the data's last moment (cosmetic); (2) "What will be lost" counts only rows newer than the copy, so it undercounts when another shop's file replaces a shop (zero on a new, empty shop); (3) email is not configured on the server, so "Forgot password" and email codes cannot work — set staff passwords in Settings › Users; (4) "Connect as admin" opens a popup the agent's browser cannot drive — the owner clicks inside it. Undone the same day with "Undo a restore" (before-restore copy, last sale Nov 10 $19): the Test shop is back on its own data (General $207.67 / 11,768,105 LBP, its EUR/GBP/Binance drawers).
+
+**Not done:** the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
 
 **What users will notice:** nothing new on screen; the shop's full desktop history (sales, debts, stock, drawers) appears in its new web shop after the move.

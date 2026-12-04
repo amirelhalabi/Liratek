@@ -415,6 +415,7 @@ A new "Insurance renewals" card on the Dashboard lists every customer whose insu
 
 - The web app now updates itself: after a new version comes out, an open page reloads on its own, but only when nothing is being entered — nothing picked in a basket or cart and nothing typed in a box. If you are in the middle of a sale it waits until you finish, then reloads when you change page, switch away, or leave it idle for a moment.
 - Every money entry on the web app (sales, recharges, transfers, repayments, settlements, refunds and more) is now sent with a one-time ticket, so a retry or a double tap books it once.
+- After restoring a shop (or undoing a restore), the sign-in page no longer shows the old shop name, and the side menu shows the correct name as soon as you sign back in, with no need to refresh the page.
 - The side menu's scroll bar only shows while your pointer is over the menu, and takes no space otherwise.
 - Refreshing the page no longer sends you back to the sign-in screen when several people use the same login at once. If the app can't check your sign-in right away, it tries again for a few seconds before showing the sign-in screen.
 - New shops now start with a free 14-day trial. You can see how many days are left at the top of every page and in the phone app, and contact us on WhatsApp to activate. When a trial ends you can still sign in, see and export everything; nothing is deleted.

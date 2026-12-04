@@ -32,11 +32,20 @@ export interface ShopInfo {
 }
 
 let cachedInfo: ShopInfo | null = null;
+/** Bumped on every sign-out, so a read that started before it never lands after it. */
+let signInGeneration = 0;
 const listeners = new Set<(info: ShopInfo) => void>();
 
 function notify(info: ShopInfo) {
   cachedInfo = info;
   listeners.forEach((fn) => fn(info));
+}
+
+/** Signed out: forget the shop and blank every mounted consumer (not cached). */
+function forgetShopInfo() {
+  signInGeneration += 1;
+  cachedInfo = null;
+  listeners.forEach((fn) => fn(defaultInfo));
 }
 
 const defaultInfo: ShopInfo = {
@@ -60,6 +69,12 @@ export function useShopInfo(): ShopInfo {
   useEffect(() => {
     listeners.add(setInfo);
 
+    // Signed out: forget the shop. A restore (or its undo) swaps the shop's
+    // data and signs everyone out; without this the next sign-in kept the
+    // OLD shop's name until a page reload. Every sign-out clears it, so the
+    // next sign-in reads the name again.
+    if (!isAuthenticated) forgetShopInfo();
+
     // Gated on auth, and the fetch is only CACHED when it succeeds.
     //
     // Both halves matter. The settings read is tenant-scoped, so before
@@ -68,9 +83,11 @@ export function useShopInfo(): ShopInfo {
     // attempt happened on the LOGIN page, meant a failure was cached
     // permanently and never retried once the user signed in.
     if (isAuthenticated && cachedInfo === null) {
+      const generation = signInGeneration;
       api
         .getAllSettings()
         .then((settings: any[]) => {
+          if (generation !== signInGeneration) return; // signed out meanwhile
           const map = new Map(settings.map((s: any) => [s.key_name, s.value]));
           const name =
             typeof map.get("shop_name") === "string" &&
