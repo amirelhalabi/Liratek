@@ -2,17 +2,21 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   appEvents,
   MultiPaymentInput,
-  SettleDiscountLine,
+  type Money,
+  type MultiPaymentAdjust,
   type PaymentLine,
 } from "@liratek/ui";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
+import { adjustByCurrency } from "@liratek/ui/payment/adjust";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import { useFormat } from "@/i18n/useFormat";
 import {
   buildDaySelections,
   buildSettleDays,
-  clampSettleDiscount,
+  settleDiscountRoom,
+  SHORTFALL_MAX,
   coveredTypeLabel,
   owedSharesCollected,
   tickedOwedShares,
@@ -791,35 +795,30 @@ export function AccountSettleSheet({
     ).split;
   };
 
-  // ── LIRA-372 — the ONE settle Discount line, per currency ────────────
-  // Capped at $5 / 450,000 LBP and at what the box pays before it (the SMS
-  // figure in SMS mode, else what is owed after the credit). The payment
-  // follows it (owner 2026-11-05, option B); the commission worked out from
-  // the SMS never changes with it (FR-006).
-  const [discountRaw, setDiscountRaw] = useState<PerCurrency<string>>({
-    USD: "",
-    LBP: "",
-  });
+  // ── LIRA-372 / LIRA-412 — the settle Discount and Extra, per currency ──
+  // LIRA-412 (T031): both live in the payment box (`adjust.perCurrency`):
+  // one field per currency owed, labelled "Discount" with Waive inside, or
+  // "Extra". The Discount is capped at $5 / 450,000 LBP and at what the box
+  // pays before it (the SMS figure in SMS mode, else what is owed after the
+  // credit); the Extra at $5 / 450,000 LBP. The payment follows either
+  // (owner 2026-11-05, option B); the commission worked out from the SMS
+  // never changes with them (FR-006). Each box reports for its own
+  // currencies; `discountOf` / `extraOf` read the box that owns `c` now.
+  const [mainDiscountReport, setMainDiscountReport] = useState<Money[]>([]);
+  const [mainExtraReport, setMainExtraReport] = useState<Money[]>([]);
+  const [sideDiscountReport, setSideDiscountReport] = useState<
+    PerCurrency<number>
+  >({ USD: 0, LBP: 0 });
+  const [sideExtraReport, setSideExtraReport] = useState<PerCurrency<number>>(
+    { USD: 0, LBP: 0 },
+  );
   const [discountReason, setDiscountReason] = useState("");
-  /** What a box pays BEFORE the discount, per currency (magnitude). */
+  /** What a box pays BEFORE the discount / extra, per currency (magnitude). */
   const grossOf = (c: SettleCurrency): number =>
     roundMoney(Math.abs(sms ? sms[c].sms : bases[c].owed), c);
-  const discountClamp = (c: SettleCurrency) =>
-    clampSettleDiscount(c, parseAmount(discountRaw[c]), grossOf(c));
-  const discountOf = (c: SettleCurrency): number =>
-    bases[c].canChooseDirection ? 0 : discountClamp(c).applied;
-  const discountLine = (currencies: SettleCurrency[]) => (
-    <SettleDiscountLine
-      currencies={currencies}
-      values={discountRaw}
-      onChange={(c, raw) => setDiscountRaw((prev) => ({ ...prev, [c]: raw }))}
-      room={Object.fromEntries(
-        currencies.map((c) => [c, discountClamp(c).room]),
-      )}
-      reason={{ value: discountReason, onChange: setDiscountReason }}
-    />
-  );
-  const discountFillKey = `discount:${discountOf("USD")}:${discountOf("LBP")}`;
+  // LIRA-412 (FR-003) — "Allow discount" off applies nothing (the box also
+  // hides the side and reports nothing).
+  const { allowDiscount } = usePaymentPolicy();
 
   // LIRA-322 (owner 2026-10-15) — ONE payment box for every currency that
   // is owed in the same direction (the normal case). Only when OMT owes the
@@ -836,11 +835,69 @@ export function AccountSettleSheet({
     .filter((b) => b.direction === mainDirection)
     .map((b) => b.currency);
   const mainKeyCurrencies = mainCurrencies.join("-");
-  /** What the main box is paying, per currency (the box's `totals`). */
+  /** The Discount on currency `c`, from the box that settles it. */
+  const discountOf = (c: SettleCurrency): number =>
+    bases[c].canChooseDirection || !allowDiscount
+      ? 0
+      : mainCurrencies.includes(c)
+        ? adjustByCurrency(mainDiscountReport, c)
+        : sideDiscountReport[c];
+  /** LIRA-412 — the Extra on currency `c`, paid on top of what is owed (the
+   *  shop pays more → expense; OMT pays more → income, booked by core).
+   *  Core refuses it with the SMS amount, so it is never offered there. */
+  const extraOf = (c: SettleCurrency): number =>
+    bases[c].canChooseDirection || sms !== null
+      ? 0
+      : mainCurrencies.includes(c)
+        ? adjustByCurrency(mainExtraReport, c)
+        : sideExtraReport[c];
+  /** What currency `c`'s lines must pay: gross − Discount + Extra. */
+  const netOf = (c: SettleCurrency): number =>
+    roundMoney(grossOf(c) - discountOf(c) + extraOf(c), c);
+  /** The box's `adjust` group for `currencies` — one builder for the main
+   *  box and the side boxes. Discount (label "Discount", Waive inside, the
+   *  reason under it) capped at min($5 / 450,000 LBP, gross); Extra capped
+   *  at $5 / 450,000 LBP, offered only where core accepts it (not with the
+   *  SMS amount). The shop switches hide either side inside the box. */
+  const adjustFor = (
+    currencies: SettleCurrency[],
+    onDiscount: (d: Money[]) => void,
+    onExtra: (e: Money[]) => void,
+  ): MultiPaymentAdjust => ({
+    perCurrency: true,
+    discount: {
+      onChange: onDiscount,
+      max: currencies.map((c) => ({
+        amount: settleDiscountRoom(c, grossOf(c)),
+        currency: c,
+      })),
+      reason: {
+        value: discountReason,
+        onChange: setDiscountReason,
+        testId: "settle-discount-reason",
+      },
+    },
+    ...(sms === null
+      ? {
+          extra: {
+            onChange: onExtra,
+            max: currencies.map((c) => ({
+              amount: SHORTFALL_MAX[c],
+              currency: c,
+            })),
+          },
+        }
+      : {}),
+  });
+  const discountFillKey = SETTLE_CURRENCIES.map(
+    (c) => `${c}:${discountOf(c)}:${extraOf(c)}`,
+  ).join("|");
+  /** What the main box's lines pay, per currency (net of the Discount, plus
+   *  the Extra). The box itself gets the GROSS figure (`mainGrossTotals`)
+   *  and takes its own Discount off / adds its own Extra. */
   const mainTotals = mainCurrencies.map((c) => ({
     // LIRA-370 — settling from the SMS, the box pays what the SMS says.
-    // LIRA-372 — minus the discount (the payment follows it).
-    amount: roundMoney(grossOf(c) - discountOf(c), c),
+    amount: netOf(c),
     currency: c,
   }));
   const mainGrossTotals = mainCurrencies.map((c) => ({
@@ -911,10 +968,14 @@ export function AccountSettleSheet({
     }
     // LIRA-359 — when converting, every line counts toward its section at
     // the box rate, as the server counts it (settleLegsNetIn).
+    // LIRA-412 — preview = server: the settle Extra is taken off the money
+    // before the allocator sees it (rows close at what was owed, no overpay
+    // credit for it).
     const moneyOf = (c: SettleCurrency) => ({
-      inSame: convertsCurrency
-        ? settleLegsNetIn(toLegs(lines[c]), c, rate)
-        : sumAmounts(lines[c], c),
+      inSame:
+        (convertsCurrency
+          ? settleLegsNetIn(toLegs(lines[c]), c, rate)
+          : sumAmounts(lines[c], c)) - extraOf(c),
       outSame: convertsCurrency
         ? settleLegsNetIn(toLegs(returnLegs[c]), c, rate)
         : sumAmounts(returnLegs[c], c),
@@ -1069,6 +1130,25 @@ export function AccountSettleSheet({
     }
     return null;
   })();
+  // LIRA-412 — the server's Extra refusal, shown before Confirm: with an
+  // Extra the picked rows must close exactly (no part payment, no overpay
+  // credit on top). The allocator already sees the money net of the Extra.
+  const extraProblem: string | null = (() => {
+    for (const s of includedSections) {
+      const extra = extraOf(s.currency);
+      const a = s.alloc;
+      if (extra <= 0 || !a) continue;
+      const eps = SETTLE_EPS[s.currency];
+      if (Math.abs(a.remaining_after) > eps || Math.abs(a.extra) > eps) {
+        return t("accountSettle.extraNotExact", {
+          amount: formatMoney(extra, s.currency),
+          defaultValue:
+            "With an extra, pay exactly what is owed plus the extra of {{amount}}.",
+        });
+      }
+    }
+    return null;
+  })();
   const confirmDisabled =
     submitting ||
     !unsettledQuery.isSuccess ||
@@ -1076,7 +1156,8 @@ export function AccountSettleSheet({
     includedSections.length === 0 ||
     hasCommissionProblem ||
     creditTooHigh ||
-    discountProblem !== null;
+    discountProblem !== null ||
+    extraProblem !== null;
 
   /**
    * THE settle payload (rule 22): the normal settle and "Settle old history
@@ -1162,6 +1243,9 @@ export function AccountSettleSheet({
               : {}),
           // LIRA-372 — the Discount line (the server's `waive`).
           ...(discountOf(c) > 0 ? { waive: roundMoney(discountOf(c), c) } : {}),
+          // LIRA-412 — the settle Extra (never with `waive`: the box offers
+          // one side at a time; never with `sms_amount`: not offered there).
+          ...(extraOf(c) > 0 ? { extra: roundMoney(extraOf(c), c) } : {}),
         };
       }
       const usedIn = (c: SettleCurrency) =>
@@ -1916,17 +2000,23 @@ export function AccountSettleSheet({
                   // toward its own currency, never converted or netted.
                   // LIRA-359 — other suppliers convert across currencies.
                   perCurrencyTotals={!convertsCurrency}
-                  totals={mainTotals}
-                  // LIRA-372 (owner option B) — the Discount line; a new
-                  // discount re-fills each currency's line to what the box
-                  // pays minus it, even a typed one (per currency, MPI).
+                  // LIRA-412 — the GROSS figure: the box takes its own
+                  // Discount off and adds its own Extra, per currency.
+                  totals={mainGrossTotals}
+                  // LIRA-372 (owner option B) — a new Discount / Extra
+                  // re-fills each currency's line to what the box pays
+                  // with it, even a typed one (per currency, MPI).
                   fill={{ totals: mainTotals, key: discountFillKey }}
-                  totalBeforeDiscount={mainGrossTotals}
-                  discountRow={discountLine(mainCurrencies)}
+                  // LIRA-412 (T031) — Discount (Waive inside) | Extra.
+                  adjust={adjustFor(
+                    mainCurrencies,
+                    setMainDiscountReport,
+                    setMainExtraReport,
+                  )}
                   // LIRA-343 — pre-filled with what the picked days owe
                   // minus the credit set, one Cash line per currency.
                   prefill={{
-                    lines: mainTotals.map((tot) => ({
+                    lines: mainGrossTotals.map((tot) => ({
                       method: "CASH",
                       currencyCode: tot.currency,
                       amount: tot.amount,
@@ -1955,7 +2045,6 @@ export function AccountSettleSheet({
                         }
                       : {}),
                   }}
-                  showDiscount={false}
                   paymentMethods={paymentMethodOptions}
                   // FR-001 — only the currencies this box settles; LIRA-359:
                   // both when the box converts (not OMT).
@@ -1969,9 +2058,6 @@ export function AccountSettleSheet({
                   )}
                   rate={{ value: exchangeRate, onChange: setPaymentRate }}
                   payer={mainDirection === "PAY" ? "shop" : "customer"}
-                  // No Waive on any settle screen (LIRA-372: the cashier
-                  // types the discount).
-                  waiveDisabled
                 />
               }
             />
@@ -2006,45 +2092,46 @@ export function AccountSettleSheet({
                               currencies: s.currency,
                             })
                       }
+                      // LIRA-412 — the GROSS figure; the box applies its
+                      // own Discount / Extra.
                       totals={[
-                        {
-                          amount: roundMoney(
-                            grossOf(s.currency) - discountOf(s.currency),
-                            s.currency,
-                          ),
-                          currency: s.currency,
-                        },
+                        { amount: grossOf(s.currency), currency: s.currency },
                       ]}
                       // LIRA-343 (FR-010) — pre-filled with the pre-fill like
                       // the main box; a currency with nothing owed (the
                       // operator chose a direction) starts empty.
-                      // LIRA-372 — net of the discount, re-filled when it
-                      // changes (owner option B).
+                      // LIRA-372 — net of the Discount (plus the Extra),
+                      // re-filled when either changes (owner option B).
                       fill={{
                         totals: [
                           {
                             amount: s.canChooseDirection
                               ? 0
-                              : roundMoney(
-                                  grossOf(s.currency) - discountOf(s.currency),
-                                  s.currency,
-                                ),
+                              : netOf(s.currency),
                             currency: s.currency,
                           },
                         ],
                         key: discountFillKey,
                       }}
-                      {...(s.canChooseDirection
-                        ? {}
-                        : {
-                            totalBeforeDiscount: [
-                              {
-                                amount: grossOf(s.currency),
-                                currency: s.currency,
-                              },
-                            ],
-                            discountRow: discountLine([s.currency]),
-                          })}
+                      // LIRA-412 (T031) — Discount (Waive inside) | Extra;
+                      // none while the operator picks the direction.
+                      adjust={
+                        s.canChooseDirection
+                          ? { waive: false }
+                          : adjustFor(
+                              [s.currency],
+                              (d) =>
+                                setSideDiscountReport((prev) => ({
+                                  ...prev,
+                                  [s.currency]: adjustByCurrency(d, s.currency),
+                                })),
+                              (e) =>
+                                setSideExtraReport((prev) => ({
+                                  ...prev,
+                                  [s.currency]: adjustByCurrency(e, s.currency),
+                                })),
+                            )
+                      }
                       totalAmountCurrency={s.currency}
                       currency={s.currency}
                       onChange={(next) =>
@@ -2075,7 +2162,6 @@ export function AccountSettleSheet({
                             }
                           : {}),
                       }}
-                      showDiscount={false}
                       paymentMethods={paymentMethodOptions}
                       // FR-001 — money in this section is in its own currency;
                       // LIRA-359: either currency when the box converts.
@@ -2089,7 +2175,6 @@ export function AccountSettleSheet({
                       )}
                       rate={{ value: exchangeRate, onChange: setPaymentRate }}
                       payer={s.direction === "PAY" ? "shop" : "customer"}
-                      waiveDisabled
                     />
                   )
                 }
@@ -2299,6 +2384,15 @@ export function AccountSettleSheet({
               data-testid="supplier-account-settle-discount-problem"
             >
               {discountProblem}
+            </p>
+          )}
+
+          {extraProblem && (
+            <p
+              className="text-amber-400 text-xs"
+              data-testid="supplier-account-settle-extra-problem"
+            >
+              {extraProblem}
             </p>
           )}
 

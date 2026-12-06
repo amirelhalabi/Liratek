@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import { CheckCircle, CreditCard, Info } from "lucide-react";
-import { PaymentNoteField, type PaymentLine } from "@liratek/ui";
+import { PaymentNoteField, type Money, type PaymentLine } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { maxRechargeDiscount } from "@liratek/core";
 import { PaymentSheet, type PaymentSheetItem } from "./PaymentSheet";
 import type { PaymentSheetClientProps } from "../utils/paymentSheetClient";
@@ -290,21 +291,35 @@ export function CardGridPayView({
         fetchClientVouchers={fetchClientVouchers}
         exchangeRate={exchangeRate}
         {...(onExchangeRateChange ? { onExchangeRateChange } : {})}
-        showDiscount={true}
         // LIRA-185 #1 follow-up (2026-10-02): this view's only caller is the
         // Alfa Gift card grid (TelecomForm.tsx), a type with no SMS transfer
         // fee — the plain margin, from the SAME helper RechargeRepository
         // enforces (rule 14). `maxRechargeDiscount`'s `extraFee` defaults to
         // 0, so this is byte-for-byte the previous `Math.max(0, sell-cost)`.
-        maxDiscount={maxRechargeDiscount(
-          selected?.sellLbp ?? 0,
-          selected?.costLbp ?? 0,
-        )}
+        adjust={{
+          discount: {
+            onChange: (d: Money[]) => onDiscountChange(adjustAmount(d)),
+            max: [
+              {
+                amount: maxRechargeDiscount(
+                  selected?.sellLbp ?? 0,
+                  selected?.costLbp ?? 0,
+                ),
+                currency: "LBP",
+              },
+            ],
+          },
+          ...(onExtraChange
+            ? {
+                extra: {
+                  onChange: (e: Money[]) => onExtraChange(adjustAmount(e)),
+                },
+              }
+            : {}),
+        }}
         onPaymentChange={onPaymentChange}
         {...(onReturnChange ? { onReturnChange } : {})}
         {...(onKeptChange ? { onKeptChange } : {})}
-        onDiscountChange={onDiscountChange}
-        {...(onExtraChange ? { onExtraChange } : {})}
         {...clientSheetProps}
         summary={[
           ...(selected && selected.valueUsd !== undefined

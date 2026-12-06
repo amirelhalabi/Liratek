@@ -256,6 +256,81 @@ export const ROUNDING_GIVEN_NOT_ALLOWED_MESSAGE =
 export const ROUNDING_GIVEN_CURRENCY_MESSAGE =
   "The round-up must be in the payout's currency.";
 
+/**
+ * LIRA-412 US3 (FR-012) — the fee-view "− Discount | + Extra" line on a fee
+ * payout (OMT/Whish system RECEIVE, Exchange payout) travels in the existing
+ * payout fields: Discount (hand out more) = `rounding_given_*`, Extra (hand
+ * out less) = `kept_change_*`. `payout_adjustment: true` says they are the
+ * line's Discount / Extra, not the LIRA-382 note rounding: the Discount is
+ * booked as a "Discount given" expense (not "Change rounding") and both sides
+ * obey the shop's discount / extra switches. Only on those two payout
+ * schemas — never in `roundingGivenFields`, which no-fee payouts share.
+ * Refused with no claim, on a wallet receive and on a non-payout (rule 23).
+ */
+export const payoutAdjustmentField = {
+  payout_adjustment: z.literal(true).optional(),
+};
+
+export const PAYOUT_ADJUSTMENT_NOT_ALLOWED_MESSAGE =
+  "A discount or extra isn't available on this payout.";
+
+/** The ONE reading of the marker's claim (rule 14): which side the payout's
+ *  existing fields carry, only when the marker is set. */
+export function payoutAdjustmentClaim(data: {
+  payout_adjustment?: boolean | undefined;
+  rounding_given_usd?: number | undefined;
+  rounding_given_lbp?: number | undefined;
+  kept_change_usd?: number | undefined;
+  kept_change_lbp?: number | undefined;
+}): { hasDiscount: boolean; hasExtra: boolean } {
+  if (data.payout_adjustment !== true) {
+    return { hasDiscount: false, hasExtra: false };
+  }
+  return {
+    hasDiscount: hasRoundingGiven(data),
+    hasExtra: (data.kept_change_usd ?? 0) > 0 || (data.kept_change_lbp ?? 0) > 0,
+  };
+}
+
+/**
+ * LIRA-412 US3 (FR-015) — the parent transaction's `metadata_json` keys that
+ * record the fee-view line's Discount / Extra, so the Transactions list can
+ * tell them from plain note rounding / kept change. Written ONLY when
+ * `payout_adjustment` is set, by the payout's single row writer
+ * (FinancialServiceRepository RECEIVE, ExchangeRepository). Dedicated names,
+ * never `rounding_given_*` / `kept_change_*` (those keep meaning the
+ * no-marker rounding). A REFUND row copies the original's metadata, so a
+ * reader must take these from the original row, not the refund.
+ */
+export const PAYOUT_ADJUSTMENT_META = {
+  discountUsd: "payout_discount_usd",
+  discountLbp: "payout_discount_lbp",
+  extraUsd: "payout_extra_usd",
+  extraLbp: "payout_extra_lbp",
+} as const;
+
+/** The metadata entries to spread into the parent row (empty without the
+ *  marker or without a claim). Amounts are the payout's verified claim. */
+export function payoutAdjustmentMeta(data: {
+  payout_adjustment?: boolean | undefined;
+  rounding_given_usd?: number | undefined;
+  rounding_given_lbp?: number | undefined;
+  kept_change_usd?: number | undefined;
+  kept_change_lbp?: number | undefined;
+}): Record<string, number> {
+  const claim = payoutAdjustmentClaim(data);
+  const out: Record<string, number> = {};
+  if (claim.hasDiscount) {
+    out[PAYOUT_ADJUSTMENT_META.discountUsd] = data.rounding_given_usd ?? 0;
+    out[PAYOUT_ADJUSTMENT_META.discountLbp] = data.rounding_given_lbp ?? 0;
+  }
+  if (claim.hasExtra) {
+    out[PAYOUT_ADJUSTMENT_META.extraUsd] = data.kept_change_usd ?? 0;
+    out[PAYOUT_ADJUSTMENT_META.extraLbp] = data.kept_change_lbp ?? 0;
+  }
+  return out;
+}
+
 /** True when the payload claims a positive payout round-up. */
 export function hasRoundingGiven(data: {
   rounding_given_usd?: number | undefined;

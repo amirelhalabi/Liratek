@@ -175,7 +175,6 @@ export function VoucherCancelSheet({
                     currency={payoutCurrency}
                     totalAmountCurrency={payoutCurrency}
                     onChange={setPaymentLines}
-                    showDiscount={false}
                     paymentMethods={allowedMethods}
                     currencies={[
                       { code: "USD", symbol: "$" },

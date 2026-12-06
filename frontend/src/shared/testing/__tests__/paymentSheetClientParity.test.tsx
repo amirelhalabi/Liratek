@@ -283,7 +283,6 @@ function mount(row: Row, c: Customer, onChange: jest.Mock) {
       ]}
       rate={{ value: 90_000 }}
       {...(pick ? { prefill: { method: pick } } : {})}
-      showDiscount={false}
       onChange={onChange}
       {...(row.flow === "payout" ? { payer: "payout" as const } : {})}
       {...mpiClientProps(props)}

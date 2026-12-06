@@ -5,6 +5,11 @@
  * Currently manages:
  *   - feature_session_management  (show/hide Opening & Closing)
  *   - feature_customer_sessions   (show/hide customer session floating button)
+ *   - allow_payment_discount      (Discount side of every payment form, LIRA-412)
+ *   - allow_payment_extra         (Extra side of every payment form, LIRA-412)
+ *
+ * The two payment switches are handed to `PaymentPolicyProvider` here, so
+ * every MultiPaymentInput follows them without pages passing anything.
  */
 
 import React, {
@@ -14,13 +19,16 @@ import React, {
   useEffect,
   useCallback,
   useRef,
+  useMemo,
 } from "react";
-import { useApi } from "@liratek/ui";
+import { useApi, PaymentPolicyProvider } from "@liratek/ui";
 import { useAuth } from "@/features/auth/context/AuthContext";
 
 interface FeatureFlags {
   sessionManagement: boolean;
   customerSessions: boolean;
+  allowPaymentDiscount: boolean;
+  allowPaymentExtra: boolean;
 }
 
 interface FeatureFlagContextValue {
@@ -36,6 +44,8 @@ interface FeatureFlagContextValue {
 const DEFAULT_FLAGS: FeatureFlags = {
   sessionManagement: true,
   customerSessions: true,
+  allowPaymentDiscount: true,
+  allowPaymentExtra: true,
 };
 
 const FeatureFlagContext = createContext<FeatureFlagContextValue>({
@@ -81,6 +91,8 @@ export function FeatureFlagProvider({
       setFlags({
         sessionManagement: map.get("feature_session_management") !== "disabled",
         customerSessions: map.get("feature_customer_sessions") !== "disabled",
+        allowPaymentDiscount: map.get("allow_payment_discount") !== "disabled",
+        allowPaymentExtra: map.get("allow_payment_extra") !== "disabled",
       });
       setLoaded(true);
     } catch {
@@ -113,9 +125,20 @@ export function FeatureFlagProvider({
     return () => window.removeEventListener("feature-flags-changed", handler);
   }, [refreshFlags, isAuthenticated]);
 
+  // Stable identity (rule 25): a new object only when a switch flips.
+  const paymentPolicy = useMemo(
+    () => ({
+      allowDiscount: flags.allowPaymentDiscount,
+      allowExtra: flags.allowPaymentExtra,
+    }),
+    [flags.allowPaymentDiscount, flags.allowPaymentExtra],
+  );
+
   return (
     <FeatureFlagContext.Provider value={{ flags, loaded, refreshFlags }}>
-      {children}
+      <PaymentPolicyProvider value={paymentPolicy}>
+        {children}
+      </PaymentPolicyProvider>
     </FeatureFlagContext.Provider>
   );
 }

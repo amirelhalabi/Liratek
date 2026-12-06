@@ -5,8 +5,8 @@
  * payment input's Discount line).
  *
  * The page:
- *   - turns extra mode on (`onExtraChange`), capped at the ticket itself
- *     (`maxExtra`, LBP — the ticket's currency);
+ *   - turns extra mode on (`adjust.extra`), capped at the ticket itself
+ *     (`adjust.extra.max`, LBP — the ticket's currency);
  *   - sends it ONCE in the sell payload as `extra_lbp` (whole LBP), never
  *     when it is 0, and never `extra_usd`;
  *   - leaves the sale amount (face value), commission rate and discount
@@ -24,6 +24,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { lotoSellSchema } from "@liratek/core";
 import type { PaymentLine } from "@liratek/ui";
+import { adjustOf, extraCapOf, reportExtra } from "@/shared/testing/mpiAdjust";
 import { LotoPage } from "../index";
 
 const mockLotoSettingsGet = jest.fn();
@@ -77,11 +78,7 @@ jest.mock("@liratek/ui", () => {
           </button>
           <button
             type="button"
-            onClick={() =>
-              (p.onExtraChange as ((d: number) => void) | undefined)?.(
-                EXTRA + 0.4,
-              )
-            }
+            onClick={() => reportExtra(p, EXTRA + 0.4, "LBP")}
           >
             stub-extra
           </button>
@@ -192,8 +189,8 @@ describe("LotoPage — the + Extra is booked and sent (LIRA-319)", () => {
   it("turns extra mode on, capped at the ticket itself", () => {
     render(<LotoPage />);
     enterSale();
-    expect(typeof lastPaymentProps.onExtraChange).toBe("function");
-    expect(lastPaymentProps.maxExtra).toBe(SALE);
+    expect(typeof adjustOf(lastPaymentProps)?.extra?.onChange).toBe("function");
+    expect(extraCapOf(lastPaymentProps)).toBe(SALE);
   });
 
   it("sends the extra once, as whole LBP, through the schema; price fields unchanged", async () => {
@@ -245,7 +242,7 @@ describe("LotoPage — the + Extra is booked and sent (LIRA-319)", () => {
     mockActiveSession.current = { id: 9 };
     render(<LotoPage />);
     enterSale();
-    expect(lastPaymentProps.onExtraChange).toBeUndefined();
+    expect(adjustOf(lastPaymentProps)?.extra).toBeUndefined();
     fireEvent.click(screen.getByText("stub-pay"));
     fireEvent.click(screen.getByText("stub-extra"));
     fireEvent.click(sellButton());

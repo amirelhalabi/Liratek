@@ -15,12 +15,25 @@
  * come from `createFinancialServiceSchema` (rule 24).
  *
  * Rule 17: rewritten before the page change; seen failing on the old page
- * (which passed `showDiscount={false}` everywhere).
+ * (which passed `showDiscount={false}` everywhere — LIRA-412: now no
+ * `adjust.discount`).
  */
 
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import { createFinancialServiceSchema, OMT_SERVICE_TYPES } from "@liratek/core";
 import Services from "../index";
+import type { MultiPaymentAdjust } from "@liratek/ui";
+import {
+  adjustOf,
+  discountCapOf,
+  reportDiscount,
+} from "@/shared/testing/mpiAdjust";
 
 const mockAddOMTTransaction = jest
   .fn()
@@ -46,14 +59,15 @@ const mockApi = {
 };
 
 interface StubMpiProps {
-  showDiscount?: boolean;
-  maxDiscount?: number;
+  adjust?: MultiPaymentAdjust;
   payer?: string;
-  onDiscountChange?: (d: number) => void;
   onChange: (lines: unknown[]) => void;
   totals: { amount: number; currency: string }[];
 }
 const mockMpi: { last?: StubMpiProps } = {};
+/** The stub's last props, as the shared `adjust` readers take them. */
+const stubProps = (): Record<string, unknown> =>
+  (mockMpi.last ?? {}) as unknown as Record<string, unknown>;
 
 jest.mock("@liratek/ui", () => ({
   ...jest.requireActual("@liratek/ui"),
@@ -204,9 +218,11 @@ function clickTab(label: string, arrow: string) {
 
 /** Give the discount in the stub box and pay exactly what is left. */
 async function payWithDiscount(discount: number) {
-  await waitFor(() => expect(mockMpi.last?.onDiscountChange).toBeDefined());
-  act(() => mockMpi.last!.onDiscountChange!(discount));
+  await waitFor(() =>
+    expect(adjustOf(stubProps())?.discount?.onChange).toBeDefined(),
+  );
   const total = mockMpi.last!.totals[0]!;
+  act(() => reportDiscount(stubProps(), discount, total.currency));
   act(() =>
     mockMpi.last!.onChange([
       {
@@ -240,9 +256,9 @@ describe("Services page — Discount on an OMT/Whish system SEND (LIRA-365)", ()
     await renderPage();
     typeAmount("100");
     await screen.findByTestId("stub-multi-payment-input");
-    expect(mockMpi.last?.showDiscount).toBe(true);
-    expect(mockMpi.last?.maxDiscount).toBe(5);
-    expect(typeof mockMpi.last?.onDiscountChange).toBe("function");
+    expect(adjustOf(stubProps())?.discount).toBeDefined();
+    expect(discountCapOf(stubProps())).toBe(5);
+    expect(typeof adjustOf(stubProps())?.discount?.onChange).toBe("function");
   });
 
   it("OMT walk-in SEND: the discount travels as discount_amount", async () => {
@@ -267,15 +283,18 @@ describe("Services page — Discount on an OMT/Whish system SEND (LIRA-365)", ()
     clickTab("WHISH", "↑");
     typeAmount("100");
     await screen.findByTestId("stub-multi-payment-input");
-    expect(mockMpi.last?.showDiscount).toBe(true);
+    expect(adjustOf(stubProps())?.discount).toBeDefined();
   });
 
-  it("RECEIVE (a payout): no Discount line", async () => {
+  // LIRA-412 T037 (owner 2026-12-06): a CASH RECEIVE no longer has NO line —
+  // it gets the fee-view payout line (`mode: "payout"`, Discount hands out
+  // more), never the SEND's customer-side Discount.
+  it("RECEIVE (a payout): the fee-view payout line, not the SEND Discount", async () => {
     await renderPage();
     clickTab("OMT", "↓");
     typeAmount("100");
     await screen.findByTestId("stub-multi-payment-input");
-    expect(mockMpi.last?.showDiscount).toBe(false);
+    expect(adjustOf(stubProps())?.mode).toBe("payout");
   });
 
   it("inside a customer session: no Discount line (the basket's Waive owns it)", async () => {
@@ -283,7 +302,7 @@ describe("Services page — Discount on an OMT/Whish system SEND (LIRA-365)", ()
     await renderPage();
     typeAmount("100");
     await screen.findByTestId("stub-multi-payment-input");
-    expect(mockMpi.last?.showDiscount).toBe(false);
+    expect(adjustOf(stubProps())?.discount).toBeUndefined();
   });
 
   it("no discount given → no discount_amount in the payload", async () => {
@@ -320,8 +339,8 @@ describe("Services page — Discount on every OMT service type (LIRA-365)", () =
     "$type, fee included: $includingFees",
     async ({ type, includingFees }) => {
       await renderPage();
-      const select = Array.from(document.querySelectorAll("select")).find(
-        (s) => Array.from(s.options).some((o) => o.value === type),
+      const select = Array.from(document.querySelectorAll("select")).find((s) =>
+        Array.from(s.options).some((o) => o.value === type),
       ) as HTMLSelectElement;
       fireEvent.change(select, { target: { value: type } });
       typeAmount("100");

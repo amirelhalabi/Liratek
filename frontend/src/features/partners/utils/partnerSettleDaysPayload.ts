@@ -70,8 +70,12 @@ export interface PartnerSettleSectionMoney {
   lines?: readonly PartnerSettleLeg[];
   /** Change handed back (sent as `direction: "OUT"` legs). */
   returnLegs?: readonly PartnerSettleLeg[];
-  /** Forgive (no cash) — sent only when the partner pays. */
+  /** The settle Discount (sent as `forgive`), for either payer. */
   forgive?: { amount: number; reason?: string };
+  /** LIRA-412 (FR-011) — the settle Extra: the payer pays this much more
+   *  than owed, in this section's currency (the lines already include it).
+   *  Never with `forgive`. */
+  extra?: number;
 }
 
 export interface PartnerSettlePlanOptions {
@@ -238,6 +242,13 @@ export function buildPartnerSettleDaysPayload(
     const forgive = money?.forgive;
     const forgiveAmount = forgive ? roundPartnerMoney(forgive.amount, c) : 0;
     const reason = forgive?.reason?.trim();
+    const extraAmount = roundPartnerMoney(Math.max(0, money?.extra ?? 0), c);
+    if (forgiveAmount > 0 && extraAmount > 0) {
+      // The payment box never reports both; the server refuses both too.
+      throw new Error(
+        `A ${c} settle carries a Discount or an Extra, never both.`,
+      );
+    }
     const section: Section = {
       payer: p.payer,
       payments,
@@ -251,6 +262,9 @@ export function buildPartnerSettleDaysPayload(
             },
           }
         : {}),
+      // LIRA-412 — the Extra closes the days at what was owed; the server
+      // books it as income (partner pays) or an expense (shop pays).
+      ...(extraAmount > 0 ? { extra: extraAmount } : {}),
     };
     perCurrency[c] = section;
     creditUsed[KEY[c]] = p.creditUsed;

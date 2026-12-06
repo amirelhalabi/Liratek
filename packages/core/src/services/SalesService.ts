@@ -28,8 +28,11 @@ import {
   type KeptChange,
 } from "../repositories/index.js";
 import { salesLogger } from "../utils/logger.js";
+import type { RefundAdjustInput } from "../validators/transaction.js";
 import { resolveReceiptSaleId } from "../repositories/receiptAlias.js";
 import { getSettingsService } from "./SettingsService.js";
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
+import { claimsRefundAdjust } from "../repositories/refundAdjust.js";
 import { getProfitService, type ProfitService } from "./ProfitService.js";
 import { clientDay } from "../utils/requestDay.js";
 import { addDaysToDateString } from "../utils/calendarDate.js";
@@ -91,6 +94,12 @@ export class SalesService {
    */
   processSale(sale: SaleRequest, userId: number): SaleResult {
     try {
+      // LIRA-412 (FR-004): the owner's discount / extra switches.
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(sale.discount),
+        hasExtra: anyPositiveAmount(sale.extra_usd, sale.extra_lbp),
+      });
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (sale.transaction_time) {
         const txTime = new Date(sale.transaction_time);
         if (isNaN(txTime.getTime())) {
@@ -221,8 +230,18 @@ export class SalesService {
     /** Owner decision 2026-10-07 — refund kept change, forwarded verbatim;
      *  the repository checks it (`resolveKeptChange`). */
     keptChange?: KeptChange;
+    /** LIRA-412 — refund Discount / Extra, forwarded; the repository checks
+     *  it, this service checks the Settings switches. */
+    refundDiscount?: RefundAdjustInput["refundDiscount"];
+    refundExtra?: RefundAdjustInput["refundExtra"];
   }): { success: boolean; refundId?: number; error?: string } {
     try {
+      // LIRA-412 (FR-004) — the Settings switches on a refund Discount /
+      // Extra; an offline replay is never refused.
+      const adjustRefusal = paymentAdjustmentRefusal(
+        claimsRefundAdjust(params),
+      );
+      if (adjustRefusal) return { success: false, error: adjustRefusal };
       const refundTxnId = this.salesRepo.refundSaleItem(params);
       salesLogger.info(
         {

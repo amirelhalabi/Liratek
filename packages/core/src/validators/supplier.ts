@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   settleDiscountCapMessage,
   settleDiscountInputSchema,
+  settleExtraCapError,
+  SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
 } from "./counterparty.js";
 import { isWithinShortfallMax } from "./exchange.js";
 import { OMT_COVERED_TYPE_VALUES } from "../utils/omtCoveredTypes.js";
@@ -234,6 +236,12 @@ const settleAccountCurrencySectionSchema = z.object({
   payments: z.array(supplierPaymentLegSchema),
   commission: z.number().nonnegative().optional(),
   waive: z.number().nonnegative().optional(),
+  // LIRA-412 (FR-011) — Extra: the payer pays MORE than owed, in this
+  // section's currency. The rows close at what was owed; the extra is shop
+  // income when the supplier pays (COLLECT: `extra_*` on the settlement)
+  // or a books-only "Extra paid" expense when the shop pays (PAY). Never
+  // with `waive`; capped at $5 / 450,000 LBP (refined below).
+  extra: z.number().nonnegative().optional(),
   // LIRA-370 — the figure on OMT's SMS for this currency, in OMT's sign
   // (+ the shop pays OMT, − OMT pays the shop). When present, the server
   // works the commission out itself (owed − SMS, floored at 0) and refuses a
@@ -273,6 +281,23 @@ const settleAccountPerCurrencySchema = z
           code: z.ZodIssueCode.custom,
           message: settleDiscountCapMessage(currency),
           path: [currency, "waive"],
+        });
+      }
+      // LIRA-412 — the extra: capped like the discount, never with it.
+      const extra = pc[currency]?.extra;
+      const extraCap = settleExtraCapError(extra, currency);
+      if (extraCap) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: extraCap,
+          path: [currency, "extra"],
+        });
+      }
+      if ((extra ?? 0) > 0 && (waive ?? 0) > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
+          path: [currency, "extra"],
         });
       }
       pc[currency]?.payments.forEach((leg, i) => {

@@ -111,6 +111,8 @@ describe("ShopConfig — the saved settings are identical in English and Arabic"
       feature_customer_sessions: "disabled",
       auto_check_updates: "0",
       allow_out_of_stock_sales: "1",
+      allow_payment_discount: "disabled",
+      allow_payment_extra: "disabled",
       receipt_printer: "",
       barcode_printer: "",
       alfa_credit_cost_lbp: "86000",

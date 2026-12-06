@@ -5,6 +5,8 @@
  * Uses FinancialServiceRepository for data access.
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
+import { payoutAdjustmentClaim } from "../validators/common.js";
 import {
   FinancialServiceRepository,
   getFinancialServiceRepository,
@@ -125,6 +127,21 @@ export class FinancialService {
    */
   addTransaction(data: CreateFinancialServiceData): FinancialServiceResult {
     try {
+      // LIRA-412 (FR-004): the owner's discount / extra switches. The
+      // customer-pays "Discount" (customer_waived_amount) is a discount too.
+      // LIRA-412 US3: with `payout_adjustment`, a RECEIVE's round-up is the
+      // fee-view Discount and its kept change the Extra. Without it (the
+      // LIRA-382 rounding line) the switches never apply.
+      const payoutAdjust = payoutAdjustmentClaim(data);
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount:
+          anyPositiveAmount(data.discount_amount, data.customer_waived_amount) ||
+          payoutAdjust.hasDiscount,
+        hasExtra:
+          anyPositiveAmount(data.extra_usd, data.extra_lbp) ||
+          payoutAdjust.hasExtra,
+      });
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (data.transaction_time) {
         const txTime = new Date(data.transaction_time);
         if (isNaN(txTime.getTime())) {

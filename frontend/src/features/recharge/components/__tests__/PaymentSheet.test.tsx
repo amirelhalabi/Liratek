@@ -286,12 +286,12 @@ describe("PaymentSheet.extra (LIRA-319)", () => {
    * PaymentSheet — extra-charge pass-through (LIRA-319, T044).
    *
    * PaymentSheet wraps the REAL MultiPaymentInput (no `@liratek/ui` mock). The
-   * sheet must forward `onExtraChange` / `maxExtra` so the recharge forms (and
+   * sheet must forward `adjust.extra` (onChange + max) so the recharge forms (and
    * the other forms that use this sheet) get the "− Discount | + Extra" switch:
-   *  - with `onExtraChange` the switch shows; an extra of 20,000 on a 300,000
+   *  - with `adjust.extra` the switch shows; an extra of 20,000 on a 300,000
    *    LBP sale is reported and the payment line follows 320,000;
-   *  - `maxExtra` caps it ("Capped to max");
-   *  - without `onExtraChange` there is no switch (today's sheet, unchanged).
+   *  - `adjust.extra.max` caps it ("Capped to max");
+   *  - without `adjust.extra` there is no switch (today's sheet, unchanged).
    */
 
   const PAYMENT_METHODS = [{ code: "CASH", label: "Cash" }];
@@ -308,7 +308,6 @@ describe("PaymentSheet.extra (LIRA-319)", () => {
         exchangeRate={90_000}
         paymentMethods={PAYMENT_METHODS}
         onPaymentChange={jest.fn()}
-        onDiscountChange={jest.fn()}
         {...overrides}
       />,
     );
@@ -326,28 +325,45 @@ describe("PaymentSheet.extra (LIRA-319)", () => {
     screen.getByLabelText("Extra", { selector: "input" }) as HTMLInputElement;
 
   describe("PaymentSheet — extra pass-through (LIRA-319)", () => {
-    it("forwards onExtraChange: the switch shows and the extra reaches the page", () => {
-      const onExtraChange = jest.fn();
-      renderSheet({ onExtraChange });
+    it("forwards adjust.extra: the switch shows and the extra reaches the page", () => {
+      const onExtra = jest.fn();
+      renderSheet({
+        adjust: {
+          discount: { onChange: jest.fn() },
+          extra: { onChange: onExtra },
+        },
+      });
       fireEvent.click(screen.getByTestId("discount-mode-extra"));
       fireEvent.change(extraField(), { target: { value: "20000" } });
-      expect(onExtraChange).toHaveBeenLastCalledWith(20_000);
+      expect(onExtra).toHaveBeenLastCalledWith([
+        { amount: 20_000, currency: "LBP" },
+      ]);
       expect(lineAmount()).toBe(320_000);
     });
 
-    it("forwards maxExtra: an extra above it is capped", () => {
-      const onExtraChange = jest.fn();
-      renderSheet({ onExtraChange, maxExtra: 10_000 });
+    it("forwards adjust.extra.max: an extra above it is capped", () => {
+      const onExtra = jest.fn();
+      renderSheet({
+        adjust: {
+          discount: { onChange: jest.fn() },
+          extra: {
+            onChange: onExtra,
+            max: [{ amount: 10_000, currency: "LBP" }],
+          },
+        },
+      });
       fireEvent.click(screen.getByTestId("discount-mode-extra"));
       fireEvent.change(extraField(), { target: { value: "20000" } });
-      expect(onExtraChange).toHaveBeenLastCalledWith(10_000);
+      expect(onExtra).toHaveBeenLastCalledWith([
+        { amount: 10_000, currency: "LBP" },
+      ]);
       expect(screen.getByTestId("discount-cap-note")).toHaveTextContent(
         "Capped to max",
       );
     });
 
-    it("without onExtraChange the sheet offers no extra", () => {
-      renderSheet();
+    it("without adjust.extra the sheet offers no extra", () => {
+      renderSheet({ adjust: { discount: { onChange: jest.fn() } } });
       expect(
         screen.queryByTestId("discount-mode-extra"),
       ).not.toBeInTheDocument();
@@ -466,7 +482,6 @@ describe("PaymentSheet.roundUp (LIRA-334)", () => {
         exchangeRate={89_000}
         paymentMethods={PAYMENT_METHODS}
         onPaymentChange={jest.fn()}
-        showDiscount={false}
         payer="payout"
         {...overrides}
       />,
@@ -507,11 +522,10 @@ describe("PaymentSheet.waive (LIRA-310)", () => {
    *
    * PaymentSheet wraps the REAL MultiPaymentInput (no `@liratek/ui` mock), so
    * these cases exercise the actual Waive button:
-   *  - `onWaiveRemaining`, `waiveRemainingThreshold` and `waiveRemainingMax`
+   *  - `adjust.waive` (`onWaive`, `threshold`, `max`)
    *    given to the sheet must reach MultiPaymentInput;
-   *  - with no `onWaiveRemaining`, the six recharge forms get the built-in
-   *    waive because they already pass `showDiscount` + `maxDiscount` +
-   *    `onDiscountChange`.
+   *  - with no `adjust.waive.onWaive`, the six recharge forms get the built-in
+   *    waive because they already pass `adjust.discount` (onChange + max).
    */
 
   const PAYMENT_METHODS = [
@@ -531,7 +545,6 @@ describe("PaymentSheet.waive (LIRA-310)", () => {
         exchangeRate={90_000}
         paymentMethods={PAYMENT_METHODS}
         onPaymentChange={jest.fn()}
-        showDiscount={false}
         {...overrides}
       />,
     );
@@ -549,9 +562,17 @@ describe("PaymentSheet.waive (LIRA-310)", () => {
   const waive = () => screen.queryByTestId("waive-remaining");
 
   describe("PaymentSheet — Waive pass-through (LIRA-310)", () => {
-    it("forwards onWaiveRemaining: the click reaches the page with the gap", () => {
+    // LIRA-412: Waive lives inside the Discount side, so each case offers one.
+    const discountSide = { onChange: jest.fn() };
+
+    it("forwards adjust.waive.onWaive: the click reaches the page with the gap", () => {
       const onWaiveRemaining = jest.fn();
-      renderSheet({ onWaiveRemaining });
+      renderSheet({
+        adjust: {
+          discount: discountSide,
+          waive: { onWaive: onWaiveRemaining },
+        },
+      });
       pay("16");
       const button = waive();
       expect(button).toBeInTheDocument();
@@ -561,37 +582,56 @@ describe("PaymentSheet.waive (LIRA-310)", () => {
       ]);
     });
 
-    it("forwards waiveRemainingMax: hidden when the gap exceeds the room left", () => {
-      renderSheet({ onWaiveRemaining: jest.fn(), waiveRemainingMax: 0.3 });
-      pay("16");
-      expect(screen.getByTestId("remaining-row")).toBeInTheDocument();
-      expect(waive()).not.toBeInTheDocument();
-    });
-
-    it("forwards waiveRemainingThreshold: hidden when the gap exceeds it", () => {
+    it("forwards adjust.waive.max: hidden when the gap exceeds the room left", () => {
       renderSheet({
-        onWaiveRemaining: jest.fn(),
-        waiveRemainingThreshold: 0.25,
+        adjust: {
+          discount: discountSide,
+          waive: { onWaive: jest.fn(), max: 0.3 },
+        },
       });
       pay("16");
       expect(screen.getByTestId("remaining-row")).toBeInTheDocument();
       expect(waive()).not.toBeInTheDocument();
     });
 
-    it("built-in waive shows with showDiscount + maxDiscount + onDiscountChange and fills the discount", () => {
+    it("forwards adjust.waive.threshold: hidden when the gap exceeds it", () => {
+      renderSheet({
+        adjust: {
+          discount: discountSide,
+          waive: { onWaive: jest.fn(), threshold: 0.25 },
+        },
+      });
+      pay("16");
+      expect(screen.getByTestId("remaining-row")).toBeInTheDocument();
+      expect(waive()).not.toBeInTheDocument();
+    });
+
+    it("built-in waive shows with adjust.discount (onChange + max) and fills the discount", () => {
       const onDiscountChange = jest.fn();
-      renderSheet({ showDiscount: true, maxDiscount: 2, onDiscountChange });
+      renderSheet({
+        adjust: {
+          discount: {
+            onChange: onDiscountChange,
+            max: [{ amount: 2, currency: "USD" }],
+          },
+        },
+      });
       pay("16");
       fireEvent.click(waive()!);
-      expect(onDiscountChange).toHaveBeenLastCalledWith(0.5);
+      expect(onDiscountChange).toHaveBeenLastCalledWith([
+        { amount: 0.5, currency: "USD" },
+      ]);
       expect(screen.queryByTestId("remaining-row")).not.toBeInTheDocument();
     });
 
-    it("built-in waive hides when the gap would go over maxDiscount", () => {
+    it("built-in waive hides when the gap would go over adjust.discount.max", () => {
       renderSheet({
-        showDiscount: true,
-        maxDiscount: 0.3,
-        onDiscountChange: jest.fn(),
+        adjust: {
+          discount: {
+            onChange: jest.fn(),
+            max: [{ amount: 0.3, currency: "USD" }],
+          },
+        },
       });
       pay("16");
       expect(waive()).not.toBeInTheDocument();

@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import { adjustAmount } from "../../../payment/adjust";
 import {
   render,
   fireEvent,
@@ -26,6 +27,7 @@ import MultiPaymentInput, {
   type PaymentLine,
 } from "../MultiPaymentInput";
 import { type LinesSectionState } from "../useLinesSection";
+import type { Money } from "../../../money";
 
 function resetBetweenFiles() {
   jest.clearAllMocks();
@@ -74,7 +76,6 @@ describe("MultiPaymentInput.amountSymbol", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={() => {}}
           counterFlow={{
             label: "Customer pays",
@@ -99,7 +100,6 @@ describe("MultiPaymentInput.amountSymbol", () => {
           totalAmountCurrency="EUR"
           paymentMethods={METHODS}
           currencies={[{ code: "EUR", symbol: "€" }]}
-          showDiscount={false}
           onChange={() => {}}
         />,
       );
@@ -148,7 +148,6 @@ describe("MultiPaymentInput.binanceDollarLine", () => {
           totalAmountCurrency="LBP"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={onChange}
         />,
       );
@@ -185,7 +184,6 @@ describe("MultiPaymentInput.binanceDollarLine", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={[...USD_LBP, { code: "USDT", symbol: "USDT" }]}
-          showDiscount={false}
           onChange={onChange}
         />,
       );
@@ -253,7 +251,6 @@ describe("MultiPaymentInput.lira365CounterFlowDiscount (LIRA-365)", () => {
         paymentMethods={METHODS}
         currencies={CURRENCIES}
         rate={{ value: 90_000 }}
-        showDiscount={false}
         onChange={() => {}}
         counterFlow={{
           label: "Customer pays",
@@ -404,7 +401,6 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
         paymentMethods={METHODS}
         currencies={EUR_ONLY}
         client={{ known: true }}
-        showDiscount={false}
         onChange={() => {}}
         {...overrides}
       />,
@@ -546,7 +542,6 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
           paymentMethods={METHODS}
           currencies={USD_LBP}
           rate={{ value: 90_000 }}
-          showDiscount={false}
           onChange={() => {}}
           counterFlow={{
             label: "Customer pays",
@@ -594,7 +589,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
    * data-testids / structural selectors (never visible text, which differs per
    * language), and records every value it hands its caller, in order:
    * onChange (payment legs), onReturnChange (change / OUT legs), onKeptChange,
-   * onPmFeesChange, onDiscountChange, onExtraChange, onExchangeRateChange and
+   * onPmFeesChange, adjust.discount, adjust.extra, onExchangeRateChange and
    * the counter-flow onChange / onStateChange. Line ids are random UUIDs, so
    * each is replaced by its order of first appearance before comparing. The English and Arabic recordings
    * must be deep-equal, and must not be empty.
@@ -720,7 +715,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
                 { method: "CASH", currencyCode: "LBP", amount: 4_550_000 },
               ],
             }}
-            showDiscount={false}
           />,
         );
         type(screen.getByTestId("return-usd"), "4");
@@ -741,7 +735,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             currencies={CURRENCIES}
             rate={{ ...props.rate, value: RATE }}
             client={{ known: true }}
-            showDiscount={false}
             unreturnedChangeTo="CUSTOMER_ACCOUNT"
           />,
         );
@@ -762,7 +755,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           paymentMethods={METHODS}
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
-          showDiscount={false}
         />,
       );
       type(amountInputs()[0], "25");
@@ -781,7 +773,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
           client={{ known: true, autoDebtRemainder: true }}
-          showDiscount={false}
         />,
       );
       type(amountInputs()[0], "60");
@@ -802,8 +793,12 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
           fees={{ pm: { rate: 0.01, onChange: onPmFees } }}
-          maxDiscount={10}
-          onDiscountChange={rec("onDiscountChange")}
+          adjust={{
+            discount: {
+              onChange: (d: Money[]) => rec("adjust.discount")(adjustAmount(d)),
+              max: [{ amount: 10, currency: "USD" }],
+            },
+          }}
         />,
       );
       type(methodSelects()[0], "WHISH");
@@ -832,8 +827,14 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           paymentMethods={METHODS}
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
-          onDiscountChange={rec("onDiscountChange")}
-          onExtraChange={rec("onExtraChange")}
+          adjust={{
+            discount: {
+              onChange: (d: Money[]) => rec("adjust.discount")(adjustAmount(d)),
+            },
+            extra: {
+              onChange: (e: Money[]) => rec("adjust.extra")(adjustAmount(e)),
+            },
+          }}
         />,
       );
       fireEvent.click(screen.getByTestId("discount-mode-extra"));
@@ -850,8 +851,12 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           paymentMethods={METHODS}
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
-          maxDiscount={50}
-          onDiscountChange={rec("onDiscountChange")}
+          adjust={{
+            discount: {
+              onChange: (d: Money[]) => rec("adjust.discount")(adjustAmount(d)),
+              max: [{ amount: 50, currency: "USD" }],
+            },
+          }}
         />,
       );
       type(amountInputs()[0], "48");
@@ -869,7 +874,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           paymentMethods={METHODS}
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
-          showDiscount={false}
         />,
       );
       type(amountInputs()[0], "120");
@@ -888,7 +892,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           paymentMethods={METHODS}
           currencies={CURRENCIES}
           rate={{ ...props.rate, value: RATE }}
-          showDiscount={false}
         />,
       );
       type(amountInputs()[0], "101");
@@ -906,7 +909,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             paymentMethods={METHODS}
             currencies={CURRENCIES}
             rate={{ ...props.rate, value: RATE }}
-            showDiscount={false}
             counterFlow={{
               label: "Customer pays — fee",
               totalAmount: 5,
@@ -948,8 +950,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
               { method: "CASH", currencyCode: "LBP", amount: 1_000_000 },
             ],
           }}
-          showDiscount={false}
-          waiveDisabled
+          adjust={{ waive: false }}
         />,
       );
       type(amountInputs()[0], "100");
@@ -992,7 +993,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
         rate={{ value: RATE }}
         change={{ onReturn: jest.fn() }}
         client={{ known: true }}
-        showDiscount={false}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
       />
@@ -1036,7 +1036,6 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
                 { method: "CASH", currencyCode: "USD", amount: 40 },
               ],
             }}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -1095,7 +1094,6 @@ describe("MultiPaymentInput.usdLbpRateVisibility", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={() => {}}
           counterFlow={{
             label: "Customer pays",
@@ -1119,7 +1117,6 @@ describe("MultiPaymentInput.usdLbpRateVisibility", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={() => {}}
         />,
       );
@@ -1134,7 +1131,6 @@ describe("MultiPaymentInput.usdLbpRateVisibility", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={() => {}}
         />,
       );
@@ -1154,7 +1150,6 @@ describe("MultiPaymentInput.usdLbpRateVisibility", () => {
           totalAmountCurrency="LBP"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          showDiscount={false}
           onChange={() => {}}
           counterFlow={{
             label: "Customer pays",
@@ -1220,7 +1215,6 @@ describe("MultiPaymentInput.lineFees (LIRA-400)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={USD_LBP}
-        showDiscount={false}
         fees={{ lineFees: true }}
         prefill={{ method: "WHISH" }}
         onChange={onChange}
@@ -1331,7 +1325,6 @@ describe("MultiPaymentInput counterFlow.lineFees (LIRA-400 phase 2, Exchange)", 
           { code: "LBP", symbol: "LBP" },
         ]}
         rate={{ value: 90_000 }}
-        showDiscount={false}
         onChange={() => {}}
         counterFlow={{
           label: "Customer pays",

@@ -8,9 +8,9 @@ import { useTranslation } from "react-i18next";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import {
   MultiPaymentInput,
-  type Money,
   type AccountRateProp,
   type Currency,
+  type MultiPaymentAdjust,
   type MultiPaymentChange,
   type MultiPaymentInputProps,
   type MultiPaymentPayer,
@@ -117,8 +117,9 @@ export interface PaymentSheetProps {
    *  on submit, instead of re-sending the static `exchangeRate` prop (which
    *  is wrong the moment the operator edits the field). */
   onExchangeRateChange?: (rate: number) => void;
-  showDiscount?: boolean;
-  maxDiscount?: number;
+  /** LIRA-412 — pass-through to MultiPaymentInput's `adjust` (the one
+   *  Discount / Extra line and its Waive). Absent = no line. */
+  adjust?: MultiPaymentAdjust;
   showPmFee?: boolean;
   pmFeeRate?: number;
   /** LIRA-400 — "+ fee" (payment-method fee) on wallet lines. Opt-in: only a
@@ -162,26 +163,6 @@ export interface PaymentSheetProps {
    *  resolves a real client and books that leg as credit. Never on a
    *  payout / RECEIVE / buy-back sheet. */
   unreturnedChangeTo?: MultiPaymentInputProps["unreturnedChangeTo"];
-  onDiscountChange?: (discount: number) => void;
-  /** LIRA-319 — pass-through to MultiPaymentInput's extra mode: the
-   *  "− Discount | + Extra" switch on the built-in line. Wire only on a
-   *  customer-pays SALE whose save sends `extra_*` (never a payout, a
-   *  buy-back, or an item going into a session basket). */
-  onExtraChange?: MultiPaymentInputProps["onExtraChange"];
-  /** LIRA-319 — pass-through cap on the extra (default: the sheet's total). */
-  maxExtra?: MultiPaymentInputProps["maxExtra"];
-  /** LIRA-310 — pass-through to MultiPaymentInput's Waive. Leave unset on
-   *  the recharge forms: with `showDiscount` + `maxDiscount` +
-   *  `onDiscountChange` they get the built-in waive into their own discount.
-   *  `amount` is rounded to the total's currency; the second argument is the
-   *  per-currency remainder. */
-  onWaiveRemaining?: (amount: number, remainingByCurrency: Money[]) => void;
-  /** Largest gap (in the total's currency) Waive may cover. Default is the
-   *  shared $5 / 450,000 LBP limit. */
-  waiveRemainingThreshold?: number;
-  /** Room left in the page's own discount; Waive is hidden when the gap is
-   *  larger. Only used with `onWaiveRemaining`. */
-  waiveRemainingMax?: number;
   onPmFeesChange?: (fees: Record<string, number>) => void;
   /** Increment this to remount MultiPaymentInput (e.g. when client is selected) */
   paymentInputKey?: number;
@@ -234,8 +215,7 @@ export function PaymentSheet({
   paymentMethods,
   exchangeRate,
   onExchangeRateChange,
-  showDiscount = true,
-  maxDiscount,
+  adjust,
   showPmFee = false,
   pmFeeRate,
   lineFees = false,
@@ -250,12 +230,6 @@ export function PaymentSheet({
   direction,
   payer,
   unreturnedChangeTo,
-  onDiscountChange,
-  onExtraChange,
-  maxExtra,
-  onWaiveRemaining,
-  waiveRemainingThreshold,
-  waiveRemainingMax,
   onPmFeesChange,
   paymentInputKey,
   initialPaymentMethod,
@@ -547,18 +521,7 @@ export function PaymentSheet({
                   : {}),
                 lineFees,
               }}
-              showDiscount={showDiscount}
-              {...(maxDiscount !== undefined ? { maxDiscount } : {})}
-              {...(onDiscountChange ? { onDiscountChange } : {})}
-              {...(onExtraChange ? { onExtraChange } : {})}
-              {...(maxExtra !== undefined ? { maxExtra } : {})}
-              {...(onWaiveRemaining ? { onWaiveRemaining } : {})}
-              {...(waiveRemainingThreshold !== undefined
-                ? { waiveRemainingThreshold }
-                : {})}
-              {...(waiveRemainingMax !== undefined
-                ? { waiveRemainingMax }
-                : {})}
+              {...(adjust ? { adjust } : {})}
               paymentMethods={paymentMethods}
               currencies={currencies}
               {...(accountRate ? { accountRate } : {})}

@@ -23,6 +23,7 @@ import { useEffect } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import MobileRecharge from "../index";
+import { PaymentPolicyProvider } from "@liratek/ui/payment/PaymentPolicyProvider";
 
 interface StubLine {
   method: string;
@@ -463,5 +464,26 @@ describe("Recharge page — Binance cash-out, Customer pays (LIRA-321 US4)", () 
     expect(screen.getByTestId("stub-confirm-disabled")).toHaveTextContent(
       "false",
     );
+  });
+
+  // LIRA-412 T037 — the "Customer pays" Discount on a Binance cash-out
+  // obeys the shop's "Allow discount" switch (no cap = no Discount field).
+  it("Allow discount off: the Customer pays section offers no Discount", async () => {
+    render(
+      <PaymentPolicyProvider value={{ allowDiscount: false, allowExtra: true }}>
+        <MobileRecharge />
+      </PaymentPolicyProvider>,
+    );
+    await waitFor(() => expect(mockApi.getAllSettings).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId("select-binance"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cash Out$/i }));
+    fireEvent.change(
+      document.getElementById("crypto-amount") as HTMLInputElement,
+      { target: { value: "100" } },
+    );
+    await openSheet();
+    const cf = globalThis.__bnCounterFlow;
+    expect(cf).toBeDefined();
+    expect(cf!.maxForgive).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@
  * Not proven failing-first: written after the form change (rule 17).
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { KatshForm } from "../KatshForm";
@@ -106,16 +107,16 @@ jest.mock("../PaymentSheet", () => ({
     onPaymentChange: (lines: unknown[]) => void;
     onReturnChange?: (legs: unknown[]) => void;
     onExchangeRateChange?: (rate: number) => void;
-    onExtraChange?: (extra: number) => void;
     onConfirm: () => void;
+    adjust?: MultiPaymentAdjust;
   }) => {
-    mockSheet.extraWired = typeof props.onExtraChange === "function";
+    mockSheet.extraWired = typeof props.adjust?.extra?.onChange === "function";
     return props.open ? (
       <div data-testid="stub-payment-sheet">
         <button
           data-testid="stub-extra"
           onClick={() => {
-            props.onExtraChange?.(50000);
+            props.adjust?.extra?.onChange([{ amount: 50000, currency: "LBP" }]);
             props.onPaymentChange([
               { id: "L1", method: "CASH", currencyCode: "LBP", amount: 650000 },
             ]);

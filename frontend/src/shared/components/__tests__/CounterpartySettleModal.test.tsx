@@ -44,7 +44,6 @@ function mpiProps(
     onChange: jest.fn(),
     paymentMethods: PAYMENT_METHODS,
     currencies: CURRENCIES,
-    showDiscount: false,
     ...overrides,
   };
 }

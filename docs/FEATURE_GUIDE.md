@@ -346,6 +346,25 @@ Example: $197 owed. The customer hands $3 (or 268,500 LBP) and the shop hands ou
   - **Wallet payout.** When the payout is made by wallet (e.g. Whish_App −200), the customer's cash lines go into their own drawer. On OMT/Whish system receive the wallet payout posts line by line only when added change is claimed; without a claim, the legacy single wallet debit is unchanged.
   - **Sessions:** separate ticket.
 
+### 4.2.3 Discount and Extra on every payment form (LIRA-412, owner decisions 2026-12-06)
+
+- **Switches.** Shop Config has "Allow discount" (`allow_payment_discount`) and "Allow extra" (`allow_payment_extra`), admin only, missing = on. The screen hides the side (and Waive with Discount) through `PaymentPolicyProvider` / `usePaymentPolicy` in `@liratek/ui`, read by `MultiPaymentInput` and the few page-drawn lines (POS/Maintenance checkout, `SettleDiscountLine`, Exchange "Customer pays"). The server refuses a payment carrying a switched-off side with `paymentAdjustmentRefusal` (`services/paymentAdjustmentPolicy.ts`, server-only), called by every writer that accepts a discount or extra. Offline replay is never refused. Admin write-offs are not gated.
+- **One line.** `MultiPaymentInput` takes one `adjust` group (`discount`, `extra`, `waive`, `mode`, `perCurrency`). A payment carries a Discount OR an Extra, never both. New adjustments cap at `SHORTFALL_MAX` ($5 / 450,000 LBP).
+- **No line on:** Expenses, Hold Money (deposit and pickup), Voucher cancel, Top-up, session payout. Those keep the LIRA-382 rounding line where they had it.
+- **Bookings and reversal owners (rule 20):**
+
+| Screen                                                  | Discount                                                                                  | Extra                                                                                                     | Reversal owner                                         |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Vouchers sale                                           | unchanged ("Discount given")                                                              | `extra_*` on VOUCHER_SALE, customer pays face + extra                                                     | cancel row carries the negated extra and hands it back |
+| Debts repayment                                         | unchanged (counterparty discount)                                                         | `extra_*` on DEBT_REPAYMENT; debt covered only up to owed                                                 | void/refund of the repayment                           |
+| Supplier / Partner settle, counterparty pays shop       | unchanged                                                                                 | `extra_*` on the settlement (income), stored as `per_currency.<C>.settle_extra`                           | settlement void/refund                                 |
+| Supplier / Partner settle, shop pays                    | unchanged                                                                                 | books-only "Extra paid" expense linked to the settlement anchor (`settleExtraExpense.ts`, `is_auto`)      | `_cascadeExpenseSiblingVoid`                           |
+| Fee payouts (OMT/Whish system receive, Exchange payout) | `rounding_given_*` + `payout_adjustment: true` → "Discount given" expense (hand out more) | `kept_change_*` + `payout_adjustment: true` → profit stamp (hand out less)                                | existing expense cascade + stamp negation              |
+| Refunds (whole, POS item, session item)                 | `refundDiscount` → REFUND row profit + `refund_discount_*` metadata (hand back less)      | `refundExtra` → books-only "Refund extra" expense linked to `('transactions', refundId)` (hand back more) | REFUND_UNDO stamp; undo paths void the expense         |
+
+- **Settle rules.** An Extra needs an exact close in its currency; refused with Waive/Forgive in the same section and with an SMS-amount OMT settle. Settle Discount stays a counterparty write-off.
+- **Transactions list.** Rows show a Discount/Extra tag (`features/audit/rowAdjustment.ts`); REFUND rows never show it (they copy the original's metadata). Payout rows record the side in `PAYOUT_ADJUSTMENT_META` keys.
+
 ### 4.3 "Customer pays" — the money-in side of payout screens (LIRA-321)
 
 Exchange, Whish App / OMT App receive and Binance cash-out pay money OUT

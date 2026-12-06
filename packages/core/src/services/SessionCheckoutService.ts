@@ -17,6 +17,7 @@
  * formData for client propagation (lira-094); per-item profit is accumulated
  * and stamped; the operator exchange rate is threaded onto every item.
  */
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import { CustomerSessionService } from "./CustomerSessionService.js";
 import { getSalesService } from "./SalesService.js";
 import { getRechargeService } from "./RechargeService.js";
@@ -729,6 +730,19 @@ export class SessionCheckoutService {
       if (!cartItems || cartItems.length === 0) {
         return { success: false, error: "Cart is empty" };
       }
+      // LIRA-412 (FR-004): the owner's discount / extra switches, before
+      // anything is read or written. Waive sits inside the Discount side
+      // (FR-007). The payout box's rounding / kept change are not counted.
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(
+          discount_usd,
+          discount_lbp,
+          waived_usd,
+          waived_lbp,
+        ),
+        hasExtra: anyPositiveAmount(extra_usd, extra_lbp),
+      });
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (checkoutTime) {
         const t = new Date(checkoutTime);
         if (isNaN(t.getTime())) {

@@ -401,7 +401,6 @@ export function HoldMoneyPickupSheet({
                     },
                   }
                 : {})}
-              showDiscount={false}
               paymentMethods={allowedMethods}
               currencies={[
                 { code: "USD", symbol: "$" },

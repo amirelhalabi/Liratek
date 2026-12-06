@@ -46,9 +46,11 @@ import { getApiErrorMessage } from "@/shared/utils/apiErrorMessage";
 import {
   MultiPaymentInput,
   PAYMENT_NOTE_MAX,
+  type Money,
   type PaymentLine,
   SearchBar,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { toSnakeLegs } from "@/utils/paymentUtils";
 import { HistoryModal } from "./components/HistoryModal";
 import { PresetManagerModal } from "./components/PresetManagerModal";
@@ -1673,17 +1675,24 @@ export default function CustomServices() {
                           // sends price − discount. Capped at the margin, so
                           // the built-in Waive (which adds the gap to this
                           // discount) never sells below cost.
-                          onDiscountChange={setCsDiscount}
-                          maxDiscount={maxCsDiscount}
                           // LIRA-319: "− Discount | + Extra" on the same line.
                           // The extra is sent as extra_usd/extra_lbp; the
                           // price stays the selling price.
-                          {...(csExtraAllowed
-                            ? {
-                                onExtraChange: setCsExtra,
-                                maxExtra: maxCsExtra,
-                              }
-                            : {})}
+                          adjust={{
+                            discount: {
+                              onChange: (d) => setCsDiscount(adjustAmount(d)),
+                              max: [{ amount: maxCsDiscount, currency }],
+                            },
+                            ...(csExtraAllowed
+                              ? {
+                                  extra: {
+                                    onChange: (e: Money[]) =>
+                                      setCsExtra(adjustAmount(e)),
+                                    max: [{ amount: maxCsExtra, currency }],
+                                  },
+                                }
+                              : {}),
+                          }}
                           // The walk-in customer pays the shop: change they
                           // leave behind is shop profit (checked server-side
                           // by resolveKeptChange). Payout and FOR never render

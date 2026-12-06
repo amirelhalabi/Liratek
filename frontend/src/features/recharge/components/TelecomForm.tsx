@@ -17,7 +17,9 @@ import {
   type LinesSectionState,
   appEvents,
   PaymentNoteField,
+  type Money,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 // #28 (LIRA-218) — the ONE shared sold-ahead/validity rule (rule 14); the
 // pre-sale preview below must compute the SAME answer the write path does.
 import {
@@ -1432,7 +1434,6 @@ export function TelecomForm({
                   // LIRA-185 #1: a buy-back is a payout — no discount (the
                   // server refuses one too). On a sale the cap is the margin,
                   // from the SAME helper RechargeRepository enforces.
-                  showDiscount={!isCreditBuyback}
                   // Follow-up (2026-10-02): a CREDIT_TRANSFER sale also burns
                   // an SMS_Transfer_Fee expense (planSmsTransfer, one message
                   // per $3 of credit) on top of cost — the cap must shrink by
@@ -1442,32 +1443,53 @@ export function TelecomForm({
                   // plain margin nets the sale a loss. SHOP_LINE_USE (case 2)
                   // and CREDIT_BUYBACK skip the fee server-side too, so this
                   // checks the SUBMITTED type, not the tab's `rechargeType`.
-                  maxDiscount={maxRechargeDiscount(
-                    telecomPrice ? parseFloat(telecomPrice) : 0,
-                    rechargeType === "DAYS"
-                      ? parseFloat(telecomDaysCostUsd || "0") *
-                          alfaCreditCostRate
-                      : parseFloat(telecomAmount || "0") * alfaCreditCostRate,
-                    submittedRechargeType === "CREDIT_TRANSFER"
-                      ? planSmsTransfer(parseFloat(telecomAmount || "0"))
-                          .feeUsd * exchangeRate
-                      : 0,
-                  )}
+                  // LIRA-319: "+ Extra" on a sale only — never a buy-back.
+                  adjust={{
+                    ...(!isCreditBuyback
+                      ? {
+                          discount: {
+                            onChange: (d: Money[]) =>
+                              handleDiscountChange(adjustAmount(d)),
+                            max: [
+                              {
+                                amount: maxRechargeDiscount(
+                                  telecomPrice ? parseFloat(telecomPrice) : 0,
+                                  rechargeType === "DAYS"
+                                    ? parseFloat(telecomDaysCostUsd || "0") *
+                                        alfaCreditCostRate
+                                    : parseFloat(telecomAmount || "0") *
+                                        alfaCreditCostRate,
+                                  submittedRechargeType === "CREDIT_TRANSFER"
+                                    ? planSmsTransfer(
+                                        parseFloat(telecomAmount || "0"),
+                                      ).feeUsd * exchangeRate
+                                    : 0,
+                                ),
+                                currency: "LBP",
+                              },
+                            ],
+                          },
+                        }
+                      : {}),
+                    ...(onExtraChange && !isCreditBuyback
+                      ? {
+                          extra: {
+                            onChange: (e: Money[]) =>
+                              onExtraChange(adjustAmount(e)),
+                          },
+                        }
+                      : {}),
+                  }}
                   onPaymentChange={setPaymentLines}
                   // LIRA-400: "+ fee" on wallet lines of a walk-in sale only —
                   // never a buy-back (a payout) or a session-basket item
                   // (the basket takes the payment; its legs are not sent).
                   lineFees={!isCreditBuyback && !activeSession}
-                  onDiscountChange={handleDiscountChange}
                   // Buy-back is a payout (owner decisions 2026-10-07): the
                   // shop hands the customer money, so no change (OUT) legs
                   // ever — a small shortfall is kept as profit instead
                   // (processCreditBuyback verifies it).
                   {...(isCreditBuyback ? { payer: "payout" as const } : {})}
-                  // LIRA-319: "+ Extra" on a sale only — never a buy-back.
-                  {...(onExtraChange && !isCreditBuyback
-                    ? { onExtraChange }
-                    : {})}
                   {...(onReturnChange && !isCreditBuyback
                     ? { onReturnChange }
                     : {})}

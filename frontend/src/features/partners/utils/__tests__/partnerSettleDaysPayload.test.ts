@@ -14,6 +14,7 @@
 import {
   buildDaySelections,
   partnerSettleDaysSchema,
+  type PartnerSettleDaysPayload,
   type PartnerSettleRow,
 } from "@liratek/core";
 import {
@@ -428,5 +429,92 @@ describe("LIRA-367 — money already paid to the partner covers picked days", ()
     expect(parsed.include_account_credits).toBe(true);
     expect(parsed.selections).toEqual([148, 150]);
     expect(parsed.expected_owed.usd).toBeCloseTo(0, 2);
+  });
+});
+
+/**
+ * LIRA-412 (FR-011) — the settle Extra: the payer pays more than owed, in a
+ * section's own currency. The key comes from the core schema's input type
+ * (rule 24); every payload parses through `partnerSettleDaysSchema`.
+ *
+ * Rule 17: written before the builder sent `extra` — see the LIRA-412
+ * report for the recorded failure.
+ */
+describe("buildPartnerSettleDaysPayload — settle Extra (LIRA-412)", () => {
+  type Section = NonNullable<PartnerSettleDaysPayload["per_currency"]["USD"]>;
+  const EXTRA: keyof Section = "extra";
+  const FORGIVE: keyof Section = "forgive";
+
+  it("partner owes $100, pays $105 with Extra $5: the section carries extra 5 and no forgive", () => {
+    const payload = parse(
+      buildPartnerSettleDaysPayload({
+        partnerId: 7,
+        openRows: [FOR_20],
+        pickedDays: ["2026-10-20"],
+        money: {
+          USD: {
+            lines: [{ method: "CASH", currencyCode: "USD", amount: 105 }],
+            extra: 5,
+          },
+        },
+      }),
+    );
+    const usd = payload.per_currency.USD as Record<string, unknown>;
+    expect(usd[EXTRA]).toBe(5);
+    expect(usd[FORGIVE]).toBeUndefined();
+  });
+
+  it("the shop owes $200 and adds Extra 1.555: the extra is rounded to cents", () => {
+    const payload = parse(
+      buildPartnerSettleDaysPayload({
+        partnerId: 7,
+        openRows: [FOR_20, THROUGH_21],
+        pickedDays: ["2026-10-20", "2026-10-21"],
+        money: {
+          USD: {
+            lines: [{ method: "CASH", currencyCode: "USD", amount: 201.56 }],
+            extra: 1.555,
+          },
+        },
+      }),
+    );
+    expect(payload.per_currency.USD?.payer).toBe("SHOP");
+    expect((payload.per_currency.USD as Record<string, unknown>)[EXTRA]).toBe(
+      1.56,
+    );
+  });
+
+  it("no extra (0): the key is left out", () => {
+    const payload = parse(
+      buildPartnerSettleDaysPayload({
+        partnerId: 7,
+        openRows: [FOR_20],
+        pickedDays: ["2026-10-20"],
+        money: {
+          USD: {
+            lines: [{ method: "CASH", currencyCode: "USD", amount: 100 }],
+            extra: 0,
+          },
+        },
+      }),
+    );
+    expect(EXTRA in (payload.per_currency.USD ?? {})).toBe(false);
+  });
+
+  it("a forgive AND an extra in one currency is refused, never sent", () => {
+    expect(() =>
+      buildPartnerSettleDaysPayload({
+        partnerId: 7,
+        openRows: [FOR_20],
+        pickedDays: ["2026-10-20"],
+        money: {
+          USD: {
+            lines: [{ method: "CASH", currencyCode: "USD", amount: 100 }],
+            forgive: { amount: 2 },
+            extra: 2,
+          },
+        },
+      }),
+    ).toThrow(/never both/i);
   });
 });

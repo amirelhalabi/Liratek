@@ -9036,3 +9036,11 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 **Not done:** the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
 
 **What users will notice:** nothing new on screen; the shop's full desktop history (sales, debts, stock, drawers) appears in its new web shop after the move.
+
+## LIRA-412: Discount and Extra on every payment form, with two Settings switches — HIGH — SPEC 2026-12-06
+
+**Why (owner 2026-12-06):** Discount and Extra exist only on walk-in sale screens. The owner wants them on every payment form except Expenses, and wants each one switchable off in Settings. Builds on the MultiPaymentInput props cleanup (commit 120d7a46, branch `worktree-mpi-props-cleanup`).
+
+**Spec:** `specs/412-discount-extra-everywhere/`. Plan and rules: `docs/plans/ongoing_plans/MULTI_PAYMENT_INPUT_PROPS_CLEANUP.md`.
+
+**What users will notice:** Settings → Shop Config has "Allow discount" and "Allow extra" switches (both on by default); turning one off removes that side from the payment forms, and the shop refuses a payment that still carries it. Vouchers can now be sold with an Extra, and a refund from POS sale details or the Transactions page can hand back less (Discount) or more (Extra). Settle screens (Debts, Suppliers, Partners) and payout screens get the same line as each one lands. Web e2e: `frontend/tests/e2e-web/lira-web-111-discount-extra-everywhere.spec.ts` (settle/payout cases are `test.fixme` until those screens land).

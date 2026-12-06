@@ -29,6 +29,9 @@ import {
   ADDED_CHANGE_NOT_ALLOWED_MESSAGE,
   hasAddedChange,
   hasRoundingGiven,
+  PAYOUT_ADJUSTMENT_NOT_ALLOWED_MESSAGE,
+  payoutAdjustmentClaim,
+  payoutAdjustmentMeta,
 } from "../validators/common.js";
 import { resolveAddedChange, type AddedChange } from "./addedChange.js";
 import { bookForgivenShortfallSibling } from "./forgivenShortfall.js";
@@ -195,6 +198,13 @@ export interface CreateExchangeData {
    */
   rounding_given_usd?: number;
   rounding_given_lbp?: number;
+  /**
+   * LIRA-412 US3 — `rounding_given_*` / `kept_change_*` are the payout's
+   * fee-view Discount / Extra: the round-up is booked as "Discount given"
+   * (not "Change rounding") and both obey the shop switches
+   * (ExchangeService). Refused without a claim and on a basket line.
+   */
+  payout_adjustment?: true;
   /**
    * LIRA-336 — change the customer adds on top of `amountIn` (in
    * `fromCurrency`, inside `customerPayments`) so the shop can hand out a
@@ -569,6 +579,17 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
       // row is written.
       const added = this._resolveAddedChange(data, isForPartner);
       const addedOut = data.toCurrency === "LBP" ? added.lbp : added.usd;
+
+      // LIRA-412 US3 — the fee-view marker must carry a Discount or an
+      // Extra (rule 23); the claim itself is checked by the rules below.
+      if (data.payout_adjustment === true) {
+        const claim = payoutAdjustmentClaim(data);
+        if (!claim.hasDiscount && !claim.hasExtra) {
+          throw new Error(
+            `${PAYOUT_ADJUSTMENT_NOT_ALLOWED_MESSAGE} (Exchange payout: no discount or extra was given)`,
+          );
+        }
+      }
 
       // LIRA-334 payout round-up — verified before kept change so a claim
       // of both is refused with the round-up's own message. Guarded before
@@ -946,6 +967,15 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
                 kept_profit_usd: kept.profitUsd,
               }
             : {}),
+          // LIRA-412 US3 (FR-015): the payout's fee-view Discount / Extra
+          // (only with `payout_adjustment`), from the VERIFIED amounts.
+          ...payoutAdjustmentMeta({
+            payout_adjustment: data.payout_adjustment,
+            rounding_given_usd: rounding.usd,
+            rounding_given_lbp: rounding.lbp,
+            kept_change_usd: kept.usd,
+            kept_change_lbp: kept.lbp,
+          }),
         },
         transaction_time: data.transaction_time,
       });
@@ -1197,6 +1227,8 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
           exchangeRate: rounding.rate,
           userId: createdBy,
           transactionTime: data.transaction_time,
+          // LIRA-412 US3: the fee-view Discount → "Discount given".
+          asDiscount: data.payout_adjustment === true,
         });
       }
 
@@ -1294,6 +1326,8 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
     for (const key of numeric) {
       if (data[key] !== undefined && data[key] !== null) offending.push(key);
     }
+    if (data.payout_adjustment !== undefined)
+      offending.push("payout_adjustment");
     if (data.partnerMode || data.partnerId) offending.push("partnerMode");
     if (offending.length > 0) {
       throw new Error(

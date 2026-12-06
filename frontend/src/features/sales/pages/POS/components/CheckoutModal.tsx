@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ltr } from "@liratek/ui/components/ui/Ltr";
 import { suggestRoundUpExtra } from "@liratek/ui/components/ui/roundUpExtra";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
 import { useFormat } from "@/i18n/useFormat";
 import logger from "@/utils/logger";
 import { getApiErrorMessage } from "@/shared/utils/apiErrorMessage";
@@ -243,7 +244,12 @@ export default function CheckoutModal({
   });
 
   // Payment State
-  const [discount, setDiscount] = useState(0);
+  // LIRA-412 — the shop switches. This modal draws its own line, so it reads
+  // them itself: a side that is off is not drawn and applies nothing.
+  const paymentPolicy = usePaymentPolicy();
+  const discountAllowed = paymentPolicy.allowDiscount;
+  // What the cashier typed; `discount` (below) is what is applied and sent.
+  const [discountTyped, setDiscount] = useState(0);
   // LIRA-318: true while the typed discount was above `maxDiscount` and got
   // cut to it, so the line can say "Capped to max (…)" instead of clamping
   // silently. The stored `discount` is always the clamped value.
@@ -262,8 +268,18 @@ export default function CheckoutModal({
   /** The extra may be taken here at all: the host opted in, and this is not
    *  a partner sale nor a session-basket job (the session checkout takes
    *  the extra there). */
-  const canExtra = allowExtraCharge && !forPartner && !addsToSessionBasket;
-  const isExtraMode = canExtra && lineMode === "extra";
+  const canExtra =
+    allowExtraCharge &&
+    !forPartner &&
+    !addsToSessionBasket &&
+    paymentPolicy.allowExtra;
+  // With discounts off, the line (when drawn) is the Extra side only.
+  const isExtraMode = canExtra && (lineMode === "extra" || !discountAllowed);
+  /** LIRA-412 — the discount that is actually applied and sent: none on
+   *  the Extra side, none while the shop has discounts off. */
+  const discount = discountAllowed && !isExtraMode ? discountTyped : 0;
+  /** The line is drawn at all: some side is allowed here. */
+  const lineShown = discountAllowed || canExtra;
   /** The extra that is actually charged and sent. */
   const appliedExtra = isExtraMode ? extra : 0;
   // LIRA-334 — the extra was filled in from a round-up (not typed), and the
@@ -1228,7 +1244,7 @@ export default function CheckoutModal({
                 </div>
                 {/* LIRA-318: the discount lives in the payment box; a
                     partner sale has none, so its field stays here. */}
-                {forPartner && (
+                {forPartner && discountAllowed && (
                   <div className="flex justify-between items-center text-slate-400">
                     <span>{t("checkout.discount")}</span>
                     <div className="flex items-center gap-2">
@@ -1398,36 +1414,74 @@ export default function CheckoutModal({
                       { code: "LBP", symbol: "LBP" },
                     ]}
                     rate={{ value: exchangeRate, onTyped: handleRateChange }}
-                    showDiscount={false}
                     // LIRA-318: the one Discount line, under "Total Amount".
                     // `totals` stay net of it; the payment line follows it.
-                    discountRow={
-                      <DiscountLine
-                        label={t("checkout.discount")}
-                        testId="checkout-discount-line"
-                        {...(isExtraMode && extraAutofilled
-                          ? { hint: tUi("discountLine.autoExtraHint") }
-                          : {})}
-                        {...(isExtraMode
-                          ? extraCapNote
-                            ? { capNote: extraCapNote }
-                            : {}
-                          : discountCapNote
-                            ? { capNote: discountCapNote }
-                            : {})}
-                        // LIRA-319: "− Discount | + Extra" (POS only).
-                        {...(canExtra
-                          ? {
-                              allowExtra: true,
-                              mode: lineMode,
-                              onModeChange: handleLineModeChange,
-                            }
-                          : {})}
-                      >
-                        {isExtraMode ? extraField : discountField}
-                      </DiscountLine>
-                    }
-                    totalBeforeDiscount={grossTotals}
+                    // LIRA-412: still the page's own line (`adjust.pageLine`)
+                    // until US2 moves it into the box.
+                    // LIRA-310: Waive adds the gap to this modal's discount,
+                    // never past `maxDiscount` (Maintenance: labour); when the
+                    // gap is bigger than the room left, Waive is hidden.
+                    // LIRA-319: Waive is a discount — never on the Extra side.
+                    adjust={{
+                      ...(lineShown
+                        ? {
+                            pageLine: {
+                              node: (
+                                <DiscountLine
+                                  label={t("checkout.discount")}
+                                  testId="checkout-discount-line"
+                                  {...(isExtraMode && extraAutofilled
+                                    ? {
+                                        hint: tUi("discountLine.autoExtraHint"),
+                                      }
+                                    : {})}
+                                  {...(isExtraMode
+                                    ? extraCapNote
+                                      ? { capNote: extraCapNote }
+                                      : {}
+                                    : discountCapNote
+                                      ? { capNote: discountCapNote }
+                                      : {})}
+                                  // LIRA-319: "− Discount | + Extra" (POS only);
+                                  // one side only (LIRA-412 switch off) = no switch.
+                                  {...(canExtra && discountAllowed
+                                    ? {
+                                        allowExtra: true,
+                                        mode: lineMode,
+                                        onModeChange: handleLineModeChange,
+                                      }
+                                    : {})}
+                                >
+                                  {isExtraMode ? extraField : discountField}
+                                </DiscountLine>
+                              ),
+                              grossTotals,
+                            },
+                          }
+                        : {}),
+                      waive:
+                        isExtraMode || !discountAllowed
+                          ? false
+                          : {
+                              onWaive: (amt) => {
+                                setDiscountCapped(false);
+                                setDiscount((d) =>
+                                  Math.min(
+                                    (d ?? 0) + amt,
+                                    maxDiscount ?? Infinity,
+                                  ),
+                                );
+                              },
+                              ...(maxDiscount != null
+                                ? {
+                                    max: Math.max(
+                                      0,
+                                      maxDiscount - (discount ?? 0),
+                                    ),
+                                  }
+                                : {}),
+                            },
+                    }}
                     // Owner 2026-10-13: change not handed back goes on the
                     // client's account when one is picked (name + phone);
                     // otherwise it is kept as profit, as before. Never for
@@ -1435,25 +1489,6 @@ export default function CheckoutModal({
                     {...(addsToSessionBasket
                       ? {}
                       : { unreturnedChangeTo: "CUSTOMER_ACCOUNT" as const })}
-                    // LIRA-310: Waive adds the gap to this modal's discount,
-                    // never past `maxDiscount` (Maintenance: labour); when the
-                    // gap is bigger than the room left, Waive is hidden.
-                    // LIRA-319: Waive is a discount — never on the Extra side.
-                    waiveDisabled={isExtraMode}
-                    onWaiveRemaining={(amt) => {
-                      setDiscountCapped(false);
-                      setDiscount((d) =>
-                        Math.min((d ?? 0) + amt, maxDiscount ?? Infinity),
-                      );
-                    }}
-                    {...(maxDiscount != null
-                      ? {
-                          waiveRemainingMax: Math.max(
-                            0,
-                            maxDiscount - (discount ?? 0),
-                          ),
-                        }
-                      : {})}
                     label={t("checkout.payment")}
                   />
 

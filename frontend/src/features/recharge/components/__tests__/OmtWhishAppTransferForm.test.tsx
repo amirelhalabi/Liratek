@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema, walletSendAmounts } from "@liratek/core";
 import { OmtWhishAppTransferForm } from "../OmtWhishAppTransferForm";
@@ -25,9 +26,8 @@ interface StubSheetProps {
   open: boolean;
   confirmLabel?: string;
   totalAmount: number;
-  showDiscount?: boolean;
   counterFlow?: { totalAmount: number };
-  onDiscountChange?: (d: number) => void;
+  adjust?: MultiPaymentAdjust;
   onPaymentChange: (lines: unknown[]) => void;
   onConfirm: () => void;
 }
@@ -45,7 +45,9 @@ jest.mock("../PaymentSheet", () => ({
           data-testid="stub-discount"
           onClick={() => {
             mockSheet.discount = 0.5;
-            props.onDiscountChange?.(0.5);
+            props.adjust?.discount?.onChange([
+              { amount: 0.5, currency: "USD" },
+            ]);
           }}
         />
         <button

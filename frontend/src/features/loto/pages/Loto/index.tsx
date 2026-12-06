@@ -14,8 +14,10 @@ import { useIdempotencyKeyWithReset } from "@/shared/hooks/useIdempotencyKey";
 import {
   MultiPaymentInput,
   PaymentNoteField,
+  type Money,
   type PaymentLine,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { useSellRate } from "@/hooks/useSellRate";
 import { useSession } from "@/features/sessions/context/SessionContext";
 import {
@@ -748,18 +750,32 @@ export function LotoPage() {
                       // discount_lbp) and capped at the commission, so the
                       // built-in Waive works too. Hidden in session-cart
                       // mode: the basket checkout's Waive owns that case.
-                      showDiscount={!activeSession}
-                      onDiscountChange={setDiscount}
-                      maxDiscount={ticketCommission}
                       // LIRA-319: "+ Extra" on the same line, capped at the
                       // ticket itself; the payment line follows the new
                       // total. Not in a session basket (FR-010).
                       {...(!activeSession
                         ? {
-                            onExtraChange: setExtra,
-                            maxExtra: saleAmount
-                              ? parseFloat(saleAmount) || 0
-                              : 0,
+                            adjust: {
+                              discount: {
+                                onChange: (d: Money[]) =>
+                                  setDiscount(adjustAmount(d)),
+                                max: [
+                                  { amount: ticketCommission, currency: "LBP" },
+                                ],
+                              },
+                              extra: {
+                                onChange: (e: Money[]) =>
+                                  setExtra(adjustAmount(e)),
+                                max: [
+                                  {
+                                    amount: saleAmount
+                                      ? parseFloat(saleAmount) || 0
+                                      : 0,
+                                    currency: "LBP",
+                                  },
+                                ],
+                              },
+                            },
                           }
                         : {})}
                       paymentMethods={methods}

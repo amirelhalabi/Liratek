@@ -124,6 +124,43 @@ export function settleDiscountCapError(amounts: {
 }
 
 /**
+ * LIRA-412 (FR-011, research R6) — the settle "Extra": the payer pays MORE
+ * than owed. Same $5 / 450,000 LBP cap as the settle discount
+ * (`SHORTFALL_MAX`, `isWithinShortfallMax`), its own sentence. Schema and
+ * repositories read these (rule 14).
+ */
+export function settleExtraCapMessage(currency: "USD" | "LBP"): string {
+  return currency === "USD"
+    ? `The extra is more than $${SHORTFALL_MAX.USD}.`
+    : `The extra is more than ${SHORTFALL_MAX.LBP.toLocaleString("en-US")} LBP.`;
+}
+
+/** Refusal sentence for a settle extra over the cap in `currency`, or null. */
+export function settleExtraCapError(
+  amount: number | undefined,
+  currency: "USD" | "LBP",
+): string | null {
+  const v = Math.abs(amount ?? 0);
+  return v > 0 && !isWithinShortfallMax(v, currency)
+    ? settleExtraCapMessage(currency)
+    : null;
+}
+
+/** A settle section carries a Discount (waive / forgive) OR an Extra. */
+export const SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE =
+  "A settlement can have a discount or an extra, not both.";
+
+/** A single settle-extra amount in a known currency (a section's `extra`). */
+export function settleExtraAmountSchema(currency: "USD" | "LBP") {
+  return z
+    .number()
+    .nonnegative()
+    .refine((n) => settleExtraCapError(n, currency) === null, {
+      message: settleExtraCapMessage(currency),
+    });
+}
+
+/**
  * LIRA-372 — a single settle-discount amount in a known currency (the
  * partner per-day `forgive.amount`, whose currency is its section's key).
  * Same cap and wording as `settleDiscountInputSchema`.

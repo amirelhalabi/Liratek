@@ -12,7 +12,7 @@
  */
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { type PaymentLine } from "@liratek/ui";
+import { type MultiPaymentAdjust, type PaymentLine } from "@liratek/ui";
 import { LotoPage } from "../index";
 
 const mockLotoSettingsGet = jest.fn();
@@ -70,9 +70,9 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             onClick={() =>
-              (p.onExtraChange as ((d: number) => void) | undefined)?.(
-                EXTRA + 0.4,
-              )
+              (p.adjust as MultiPaymentAdjust | undefined)?.extra?.onChange([
+                { amount: EXTRA + 0.4, currency: "LBP" },
+              ])
             }
           >
             stub-extra

@@ -22,7 +22,7 @@ function linesKey(lines: PaymentLine[]): string {
  * to the server as its own field (supplier `discount`, LOTO `discount_lbp`),
  * rather than folded into a discount the page already has.
  *
- * Feed `onWaiveRemaining` to `MultiPaymentInput`; it stores the per-currency
+ * Feed `onWaiveRemaining` to `MultiPaymentInput` (`adjust.waive.onWaive`); it stores the per-currency
  * remainder MPI hands back (its second argument). The waive belongs to the
  * payment it was tapped on: it reads as zero again as soon as the payment
  * lines change, or `resetKey` (selection / direction / total) changes —

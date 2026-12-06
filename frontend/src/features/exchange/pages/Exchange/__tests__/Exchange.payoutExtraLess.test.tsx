@@ -1,12 +1,18 @@
 /** @jest-environment jsdom */
 
 /**
- * Exchange page — the "− Less | + Extra" line on the payout, with the REAL
- * payment sheet (LIRA-382). Table-driven, the same cases as every other
- * payout screen; $100 in, 8,900,000 LBP owed. The payload is parsed through
- * `exchangeSubmitSchema` before its fields are read (rule 24).
- * Harness from Exchange.addedChange.test.tsx (real-sheet mode).
- * Rule 17: run against the box without the line first — see the task report.
+ * Exchange page — the payout's "− Discount | + Extra" line (LIRA-412 T037,
+ * owner 2026-12-06), with the REAL payment sheet. It REPLACES the LIRA-382
+ * "− Less | + Extra" line on this fee payout: $100 in, 8,900,000 LBP owed;
+ * Discount 5,000 → 8,905,000 handed out, Extra 5,000 → 8,895,000. The
+ * payload is parsed through `exchangeSubmitSchema` before its fields are
+ * read (rule 24). Harness from Exchange.addedChange.test.tsx (real-sheet).
+ *
+ * Rewritten from the LIRA-382 version (rule 24: the old premise — a
+ * "− Less | + Extra" line here — is now guarded as absent).
+ * Rule 17: recorded run on the page before T037 (2026-12-06): "Tests: 3
+ * failed, 1 passed" — the sheet still drew `payout-extra-less` and no
+ * `payout-adjust-line`; the plain-rounding case (no marker) passed.
  */
 
 import {
@@ -69,11 +75,12 @@ import Exchange from "../index";
 // Rule 24: field names come from the core schema (direct module path —
 // @liratek/core itself is stubbed above).
 import { exchangeSubmitSchema } from "../../../../../../../packages/core/src/validators/exchange";
+import { within } from "@testing-library/react";
+import { payoutLegAmounts } from "@/shared/testing/payoutExtraLess";
 import {
-  setPayoutLine,
-  payoutLegAmounts,
-  type PayoutLineSide,
-} from "@/shared/testing/payoutExtraLess";
+  PaymentPolicyProvider,
+  type PaymentPolicy,
+} from "@liratek/ui/payment/PaymentPolicyProvider";
 
 const mockAddExchangeTransaction = jest
   .fn()
@@ -221,8 +228,16 @@ jest.mock("@/utils/logger", () => ({
   default: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
 
-async function renderWithAmount() {
-  render(<Exchange />);
+async function renderWithAmount(policy?: PaymentPolicy) {
+  render(
+    policy ? (
+      <PaymentPolicyProvider value={policy}>
+        <Exchange />
+      </PaymentPolicyProvider>
+    ) : (
+      <Exchange />
+    ),
+  );
   await waitFor(() => expect(mockGetRates).toHaveBeenCalled());
   // USD → LBP (the first two active currencies), amountIn = $100.
   fireEvent.change(screen.getByTestId("amount-in"), {
@@ -230,37 +245,74 @@ async function renderWithAmount() {
   });
 }
 
+async function openPayout() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Proceed to Payout/i }),
+  );
+  await screen.findByTestId("payment-summary");
+}
+
+/** Type `value` into the fee line's `side`, as the cashier does. */
+function setAdjust(side: "discount" | "extra", value: string) {
+  const line = screen.getByTestId("payout-adjust-line");
+  const button = within(line).queryByTestId(`discount-mode-${side}`);
+  if (button && button.getAttribute("aria-pressed") !== "true") {
+    fireEvent.click(button);
+  }
+  const input = line.querySelector<HTMLInputElement>(
+    'input[inputmode="decimal"]',
+  )!;
+  fireEvent.change(input, { target: { value } });
+}
+
+async function payAndParse() {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  const pay = screen.getByRole("button", { name: /^Pay / });
+  await waitFor(() => expect(pay).toBeEnabled());
+  fireEvent.click(pay);
+  await waitFor(() =>
+    expect(mockAddExchangeTransaction).toHaveBeenCalledTimes(1),
+  );
+  return exchangeSubmitSchema.parse(
+    mockAddExchangeTransaction.mock.calls[0][0],
+  );
+}
+
 type Parsed = ReturnType<typeof exchangeSubmitSchema.parse>;
 const CASES: {
   name: string;
-  side: PayoutLineSide;
+  side: "discount" | "extra";
   typed: string;
   leg: number;
   check: (p: Parsed) => void;
 }[] = [
   {
-    name: "+ Extra 5,000 on 8,900,000 LBP → pays 8,905,000, rounding_given_lbp 5000",
-    side: "extra",
+    name: "Discount 5,000 on 8,900,000 LBP → hands out 8,905,000, marker + rounding_given_lbp 5000",
+    side: "discount",
     typed: "5000",
     leg: 8_905_000,
     check: (p) => {
+      expect(p.payout_adjustment).toBe(true);
       expect(p.rounding_given_lbp).toBe(5_000);
       expect(p.kept_change_lbp).toBeUndefined();
     },
   },
   {
-    name: "− Less 5,000 on 8,900,000 LBP → pays 8,895,000, kept_change_lbp 5000",
-    side: "less",
+    name: "Extra 5,000 on 8,900,000 LBP → hands out 8,895,000, marker + kept_change_lbp 5000",
+    side: "extra",
     typed: "5000",
     leg: 8_895_000,
     check: (p) => {
+      expect(p.payout_adjustment).toBe(true);
       expect(p.kept_change_lbp).toBe(5_000);
       expect(p.rounding_given_lbp).toBeUndefined();
     },
   },
 ];
 
-describe("Exchange page — payout '− Less | + Extra' line, real sheet (LIRA-382)", () => {
+describe("Exchange page — payout '− Discount | + Extra' line, real sheet (LIRA-412)", () => {
   beforeEach(() => {
     mockAddExchangeTransaction.mockClear();
     mockCurrencyContext.activeCurrencies = mockActiveCurrencies;
@@ -269,27 +321,37 @@ describe("Exchange page — payout '− Less | + Extra' line, real sheet (LIRA-3
 
   it.each(CASES)("$name", async (c) => {
     await renderWithAmount();
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Proceed to Payout/i }),
-    );
-    await screen.findByTestId("payout-extra-less");
-    setPayoutLine(c.side, c.typed);
+    await openPayout();
+    // The LIRA-382 line is replaced on this fee payout.
+    expect(screen.queryByTestId("payout-extra-less")).toBeNull();
+    setAdjust(c.side, c.typed);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(payoutLegAmounts()).toEqual([c.leg]);
-    const pay = screen.getByRole("button", { name: /^Pay / });
-    await waitFor(() => expect(pay).toBeEnabled());
-    fireEvent.click(pay);
-    await waitFor(() =>
-      expect(mockAddExchangeTransaction).toHaveBeenCalledTimes(1),
-    );
-    const p = exchangeSubmitSchema.parse(
-      mockAddExchangeTransaction.mock.calls[0][0],
-    );
+    const p = await payAndParse();
     expect(p.payments).toEqual([
       expect.objectContaining({ currencyCode: "LBP", amount: c.leg }),
     ]);
     c.check(p);
+  });
+
+  it("plain note rounding without the line still sends NO marker", async () => {
+    await renderWithAmount();
+    await openPayout();
+    const leg = document.querySelector<HTMLInputElement>(
+      'input[data-testid^="payment-amount-"]',
+    )!;
+    fireEvent.change(leg, { target: { value: "8895000" } });
+    const p = await payAndParse();
+    expect(p.kept_change_lbp).toBe(5_000);
+    expect(p.payout_adjustment).toBeUndefined();
+  });
+
+  it("both shop switches off: no line on the payout (neither new nor LIRA-382)", async () => {
+    await renderWithAmount({ allowDiscount: false, allowExtra: false });
+    await openPayout();
+    expect(screen.queryByTestId("payout-adjust-line")).toBeNull();
+    expect(screen.queryByTestId("payout-extra-less")).toBeNull();
   });
 });

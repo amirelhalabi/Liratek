@@ -22,6 +22,9 @@ interface RefundPayload {
   refundUnitExtras?: unknown[] | null;
   exchangeRate?: number;
   keptChange?: { kept_change_usd?: number; kept_change_lbp?: number } | null;
+  /** LIRA-412 — refund Discount / Extra (`transactionRefundSchema` keys). */
+  refundDiscount?: { usd?: number; lbp?: number } | null;
+  refundExtra?: { usd?: number; lbp?: number } | null;
 }
 
 const transactionsRefund: OfflineBinding = {
@@ -33,6 +36,8 @@ const transactionsRefund: OfflineBinding = {
       refundUnitExtras: (p.refundUnitExtras ?? undefined) as never,
       exchangeRate: p.exchangeRate ?? undefined,
       keptChange: p.keptChange ? { usd: p.keptChange.kept_change_usd, lbp: p.keptChange.kept_change_lbp } : undefined,
+      refundDiscount: p.refundDiscount ?? undefined,
+      refundExtra: p.refundExtra ?? undefined,
     });
     return { success: true, refundId };
   },

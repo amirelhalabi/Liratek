@@ -1,14 +1,17 @@
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
+import { adjustByCurrency } from "@liratek/ui/payment/adjust";
 import { X } from "lucide-react";
 import {
   appEvents,
   MultiPaymentInput,
-  SettleDiscountLine,
+  type Money,
   type PaymentLine,
 } from "@liratek/ui";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import {
+  SHORTFALL_MAX,
   buildSettleDays,
   daySelectionRowKey,
   isSettleRowOpen,
@@ -73,7 +76,8 @@ import {
  *   "You pay Karim"); a For and a Through on the picked days net together.
  * - "Use Karim's credit" per currency, pre-filled by the builder; a payment
  *   typed later never moves it.
- * - Forgive (no cash) only when the partner pays (as the old Settle modal).
+ * - LIRA-412 — the payment box owns the settle Discount (sent as `forgive`,
+ *   Waive inside it) and the Extra, per currency, for either payer.
  * - Every payload comes from ONE builder, `buildPartnerSettleDaysPayload`
  *   (rule 22); "Settle old history up to…" uses the same builder with no
  *   money.
@@ -92,6 +96,7 @@ export interface PartnerSettleSheetProps {
 
 type PerCurrency<T> = Record<PartnerSettleCurrency, T>;
 const EMPTY_LINES: PerCurrency<PaymentLine[]> = { USD: [], LBP: [] };
+const EMPTY_REPORT: PerCurrency<Money[]> = { USD: [], LBP: [] };
 
 /** "$497.00" / "900,000 LBP" — magnitudes only. */
 function formatMoney(amount: number, currency: PartnerSettleCurrency): string {
@@ -267,10 +272,15 @@ export function PartnerSettleSheet({
   const [lines, setLines] = useState<PerCurrency<PaymentLine[]>>(EMPTY_LINES);
   const [returnLegs, setReturnLegs] =
     useState<PerCurrency<PaymentLine[]>>(EMPTY_LINES);
-  const [forgiveInput, setForgiveInput] = useState<PerCurrency<string>>({
-    USD: "",
-    LBP: "",
-  });
+  // LIRA-412 (T032) — what each currency's payment box reports for its
+  // Discount / Extra (`adjust.perCurrency`, one entry in its own currency).
+  const [discountReport, setDiscountReport] =
+    useState<PerCurrency<Money[]>>(EMPTY_REPORT);
+  const [extraReport, setExtraReport] =
+    useState<PerCurrency<Money[]>>(EMPTY_REPORT);
+  // LIRA-412 (FR-003) — the shop's switches (the box hides the sides too;
+  // this keeps a value reported before a switch flipped out of the payload).
+  const { allowDiscount, allowExtra } = usePaymentPolicy();
   const [forgiveReason, setForgiveReason] = useState<PerCurrency<string>>({
     USD: "",
     LBP: "",
@@ -291,6 +301,8 @@ export function PartnerSettleSheet({
       due: number;
       net: number;
       forgive: number;
+      /** LIRA-412 — the settle Extra (0 with a discount). */
+      extra: number;
       /** LIRA-372 — min($5 / 450,000 LBP, due), measured before the
        *  payment (the payment follows the discount). */
       forgiveRoom: number;
@@ -313,15 +325,37 @@ export function PartnerSettleSheet({
         rate,
       );
       const partnerPays = p.payer === "PARTNER";
-      // LIRA-372 — the Discount line works for both payers: the partner
-      // pays (shop accepts less, "given") or the shop pays (partner accepts
-      // less, "received"). Capped at $5 / 450,000 LBP and at the due.
+      // LIRA-372 — the Discount works for both payers: the partner pays
+      // (shop accepts less, "given") or the shop pays (partner accepts
+      // less, "received"). LIRA-412 — typed in the box's own per-currency
+      // field (capped there too); re-capped here at $5 / 450,000 LBP and at
+      // the due, the same core clamp as before (rule 14). A box that went
+      // away leaves its last report in state, so only a shown box counts.
       const forgive = boxShown
-        ? capPartnerDiscount(c, due, Math.max(0, parseAmount(forgiveInput[c])))
+        ? capPartnerDiscount(
+            c,
+            due,
+            // LIRA-412 (FR-003) — "Allow discount" off applies nothing.
+            allowDiscount ? adjustByCurrency(discountReport[c], c) : 0,
+          )
         : 0;
+      // LIRA-412 (FR-011) — the Extra: paid ON TOP of the due (the lines
+      // include it), capped at $5 / 450,000 LBP. The server takes it off
+      // the money before closing the days, so the preview does the same.
+      const extra =
+        boxShown && allowExtra && forgive === 0
+          ? roundPartnerMoney(
+              Math.min(
+                SHORTFALL_MAX[c],
+                Math.max(0, adjustByCurrency(extraReport[c], c)),
+              ),
+              c,
+            )
+          : 0;
+      const applied = net - extra;
       const after = partnerPays
-        ? roundPartnerMoney(p.prefill - net - forgive, c)
-        : roundPartnerMoney(p.prefill + net + forgive, c);
+        ? roundPartnerMoney(p.prefill - applied - forgive, c)
+        : roundPartnerMoney(p.prefill + applied + forgive, c);
       out[c] = {
         plan: p,
         lines: shownLines,
@@ -329,13 +363,23 @@ export function PartnerSettleSheet({
         due,
         net,
         forgive,
+        extra,
         forgiveRoom: partnerDiscountRoom(c, due),
         forgiveOverpaid: partnerDiscountOverpaid(c, due, net, forgive),
         after,
       };
     }
     return out;
-  }, [plan, lines, returnLegs, forgiveInput, rate]);
+  }, [
+    plan,
+    lines,
+    returnLegs,
+    discountReport,
+    extraReport,
+    rate,
+    allowDiscount,
+    allowExtra,
+  ]);
 
   const sectionMoney = (): Partial<PerCurrency<PartnerSettleSectionMoney>> => {
     const out: Partial<PerCurrency<PartnerSettleSectionMoney>> = {};
@@ -352,6 +396,7 @@ export function PartnerSettleSheet({
               },
             }
           : {}),
+        ...(money[c].extra > 0 ? { extra: money[c].extra } : {}),
       };
     }
     return out;
@@ -841,40 +886,13 @@ export function PartnerSettleSheet({
               const p = m.plan;
               const partnerPays = p.payer === "PARTNER";
               const noMoney = m.due < PARTNER_SETTLE_EPS[c];
-              // LIRA-372 — the ONE settle Discount line, for both payers.
-              const forgiveLine = !noMoney ? (
-                <SettleDiscountLine
-                  currencies={[c]}
-                  values={{ [c]: forgiveInput[c] }}
-                  onChange={(_cc, raw) =>
-                    setForgiveInput((prev) => ({ ...prev, [c]: raw }))
-                  }
-                  room={{ [c]: m.forgiveRoom }}
-                  reason={{
-                    value: forgiveReason[c],
-                    onChange: (v: string) =>
-                      setForgiveReason((prev) => ({ ...prev, [c]: v })),
-                  }}
-                  hint={
-                    m.forgiveOverpaid ? (
-                      <span
-                        data-testid="partner-settle-discount-overpaid"
-                        className="text-amber-400"
-                      >
-                        {t("settle.discountOverpaid", {
-                          amount: formatMoney(
-                            roundPartnerMoney(
-                              Math.max(0, m.due - m.forgive),
-                              c,
-                            ),
-                            c,
-                          ),
-                        })}
-                      </span>
-                    ) : undefined
-                  }
-                />
-              ) : null;
+              // LIRA-412 (T032) — what the lines fill to: the due, less the
+              // Discount or plus the Extra (owner option B, LIRA-372: a new
+              // amount re-fills the line, even one typed by hand).
+              const fillAmount = roundPartnerMoney(
+                Math.max(0, m.due - m.forgive + m.extra),
+                c,
+              );
               const eps = PARTNER_SETTLE_EPS[c];
               const after = m.after;
               const preview =
@@ -930,37 +948,59 @@ export function PartnerSettleSheet({
                   {!noMoney && (
                     <MultiPaymentInput
                       key={`${c}-${p.payer}-${scopeKey}`}
-                      totals={[
-                        {
-                          amount: roundPartnerMoney(
-                            Math.max(0, m.due - m.forgive),
-                            c,
-                          ),
-                          currency: c,
-                        },
-                      ]}
-                      {...(forgiveLine
-                        ? {
-                            discountRow: forgiveLine,
-                            totalBeforeDiscount: [
-                              { amount: m.due, currency: c },
-                            ],
-                          }
-                        : {})}
-                      // LIRA-372 (owner 2026-11-05, option B) — the payment
-                      // follows the discount: a new discount re-fills the
-                      // line to due − discount, even one typed by hand.
-                      fill={{
-                        totals: [
-                          {
-                            amount: roundPartnerMoney(
-                              Math.max(0, m.due - m.forgive),
-                              c,
-                            ),
-                            currency: c,
+                      // LIRA-412 — the GROSS due: the box takes its own
+                      // Discount off (or adds the Extra) itself.
+                      totals={[{ amount: m.due, currency: c }]}
+                      // LIRA-412 (T032, FR-006/007/011) — the settle Discount
+                      // lives in the box, labelled "Discount", for either
+                      // payer (sent as `forgive`), capped at min($5 /
+                      // 450,000 LBP, due); Waive inside it closes a short
+                      // payment's gap. The Extra side (same cap) closes the
+                      // days exactly: income when the partner pays, an
+                      // expense when the shop pays. The shop switches hide
+                      // either side.
+                      adjust={{
+                        perCurrency: true,
+                        discount: {
+                          onChange: (d: Money[]) =>
+                            setDiscountReport((prev) => ({ ...prev, [c]: d })),
+                          max: [{ amount: m.forgiveRoom, currency: c }],
+                          reason: {
+                            value: forgiveReason[c],
+                            onChange: (v: string) =>
+                              setForgiveReason((prev) => ({ ...prev, [c]: v })),
+                            testId: "settle-discount-reason",
                           },
-                        ],
-                        key: `discount:${m.forgive}`,
+                          ...(m.forgiveOverpaid
+                            ? {
+                                hint: (
+                                  <span
+                                    data-testid="partner-settle-discount-overpaid"
+                                    className="text-amber-400"
+                                  >
+                                    {t("settle.discountOverpaid", {
+                                      amount: formatMoney(
+                                        roundPartnerMoney(
+                                          Math.max(0, m.due - m.forgive),
+                                          c,
+                                        ),
+                                        c,
+                                      ),
+                                    })}
+                                  </span>
+                                ),
+                              }
+                            : {}),
+                        },
+                        extra: {
+                          onChange: (e: Money[]) =>
+                            setExtraReport((prev) => ({ ...prev, [c]: e })),
+                          max: [{ amount: SHORTFALL_MAX[c], currency: c }],
+                        },
+                      }}
+                      fill={{
+                        totals: [{ amount: fillAmount, currency: c }],
+                        key: `discount:${m.forgive}|extra:${m.extra}`,
                       }}
                       labels={{
                         owed: partnerPays
@@ -984,9 +1024,6 @@ export function PartnerSettleSheet({
                       }}
                       unreturnedChangeTo="ACCOUNT_BALANCE"
                       payer={partnerPays ? "customer" : "shop"}
-                      // LIRA-372 — no Waive on any settle screen.
-                      waiveDisabled
-                      showDiscount={false}
                       paymentMethods={partnerLegMethods(
                         t("common:payment.CASH"),
                       )}

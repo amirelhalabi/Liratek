@@ -50,7 +50,14 @@ import {
   type VoucherPaymentLegInput,
   type VoucherRefundLegInput,
 } from "../validators/voucher.js";
-import { voucherDiscountRefusal } from "../validators/discount.js";
+import {
+  voucherDiscountRefusal,
+  extraChargeCapRefusal,
+} from "../validators/discount.js";
+import {
+  discountAndExtraNotBoth,
+  DISCOUNT_AND_EXTRA_MESSAGE,
+} from "../validators/common.js";
 
 // =============================================================================
 // Entity Types
@@ -146,6 +153,11 @@ export interface CreateVoucherData {
    *  row records face value − discount (what was paid); `amount` stays the
    *  face value. Not a vouchers column. */
   discount_amount?: number;
+  /** LIRA-412 — an Extra on top of the face value, per currency. The sale
+   *  row records face value + extra (what was paid) and stamps
+   *  `transactions.extra_*`; never with a discount. Not a vouchers column. */
+  extra_usd?: number;
+  extra_lbp?: number;
 }
 
 export interface VoucherFilters {
@@ -461,11 +473,23 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
       currency: data.currency_code,
     });
     if (discountRefusal) throw new Error(discountRefusal);
+    // LIRA-412 — the Extra: repeated here because offline replay skips Zod.
+    if (!discountAndExtraNotBoth(data, data.discount_amount)) {
+      throw new Error(DISCOUNT_AND_EXTRA_MESSAGE);
+    }
+    const extraRefusal = extraChargeCapRefusal(data);
+    if (extraRefusal) throw new Error(extraRefusal);
+    const extra: UsdLbp = {
+      usd: Math.max(0, data.extra_usd ?? 0),
+      lbp: Math.max(0, data.extra_lbp ?? 0),
+    };
     const discount = Math.max(0, data.discount_amount ?? 0);
     const paid = data.amount - discount;
-    const expected: UsdLbp = isLbp
-      ? { usd: 0, lbp: paid }
-      : { usd: paid, lbp: 0 };
+    // What the customer pays: face value − discount, plus any extra.
+    const expected: UsdLbp = {
+      usd: (isLbp ? 0 : paid) + extra.usd,
+      lbp: (isLbp ? paid : 0) + extra.lbp,
+    };
     const liveLegs = legs.filter((l) => Math.abs(l.amount) > 0);
 
     const saleMethods: readonly string[] = VOUCHER_SALE_METHODS;
@@ -523,6 +547,11 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
         amount_lbp: expected.lbp,
         profit_usd: 0,
         profit_lbp: 0,
+        // LIRA-412 — the Extra is shop profit of its own (the ONE
+        // `extraChargeProfit` fragment); `amount_*` includes it, `profit_*`
+        // does not. Reversal owner: `cancelWithRefund` (negated share).
+        ...(extra.usd > 0 ? { extra_usd: extra.usd } : {}),
+        ...(extra.lbp > 0 ? { extra_lbp: extra.lbp } : {}),
         exchange_rate: stampedRate,
         client_id: voucher.client_id,
         client_name: voucher.client_name,
@@ -558,13 +587,15 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
       const postLegs: VoucherPaymentLegInput[] =
         liveLegs.length > 0
           ? liveLegs
-          : [
-              {
-                method: "CASH",
-                currency_code: isLbp ? "LBP" : "USD",
-                amount: paid,
-              },
-            ];
+          : (["USD", "LBP"] as const)
+              .map(
+                (ccy): VoucherPaymentLegInput => ({
+                  method: "CASH",
+                  currency_code: ccy,
+                  amount: ccy === "USD" ? expected.usd : expected.lbp,
+                }),
+              )
+              .filter((l) => l.amount > 0);
       const onAccount: UsdLbp = { usd: 0, lbp: 0 };
       for (const leg of postLegs) {
         const amt = Math.abs(leg.amount);
@@ -844,6 +875,22 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
         opts.cancelledBy,
       );
 
+      // LIRA-412 (rule 20) — the sale's Extra stops counting: the cancel row
+      // carries the negated share (the REFUND-row pattern, so the sale's own
+      // day never changes; the sale row stays ACTIVE for the payment-method
+      // and cash-flow readers). The refund above already hands it back —
+      // the sale row's amount includes it.
+      const saleExtra = this.db
+        .prepare(
+          `SELECT COALESCE(extra_usd, 0) AS usd, COALESCE(extra_lbp, 0) AS lbp
+             FROM transactions WHERE id = ? AND tenant_id = ?`,
+        )
+        .get(totals.saleTxnId, tenantId) as UsdLbp | undefined;
+      const extraBack: UsdLbp = {
+        usd: saleExtra?.usd ?? 0,
+        lbp: saleExtra?.lbp ?? 0,
+      };
+
       const noteText = `Voucher cancelled ${voucher.code}`;
       const transactionId = getTransactionRepository().createTransaction({
         type: TRANSACTION_TYPES.VOUCHER_CANCEL,
@@ -854,6 +901,8 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
         amount_lbp: totals.total.lbp,
         profit_usd: 0,
         profit_lbp: 0,
+        ...(extraBack.usd !== 0 ? { extra_usd: -extraBack.usd } : {}),
+        ...(extraBack.lbp !== 0 ? { extra_lbp: -extraBack.lbp } : {}),
         exchange_rate: stampedRate,
         client_id: voucher.client_id,
         client_name: voucher.client_name,

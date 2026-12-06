@@ -442,18 +442,21 @@ describe("AccountSettleSheet.lira310Waive (LIRA-310)", () => {
     return { payload: payload as Record<string, unknown>, parsed };
   }
 
-  describe("AccountSettleSheet — no Waive on the Suppliers page (owner 2026-10-12)", () => {
+  // LIRA-412 (FR-007, owner 2026-12-06) replaces the 2026-10-12 "no Waive on
+  // the Suppliers page" decision: Waive now sits inside the Discount side.
+  // What stays true: nothing is waived unless the cashier presses it.
+  describe("AccountSettleSheet — Waive only inside the Discount, never automatic (LIRA-412)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockSettleSupplierAccount.mockResolvedValue({ success: true, id: 1 });
     });
 
-    it("$3 short of $1,225: the Remaining row shows, no Waive button, and nothing waived is sent", async () => {
+    it("$3 short of $1,225: the Remaining row shows with Waive, and nothing waived is sent unless pressed", async () => {
       const usd = await pay("1222");
       expect(
         await within(usd).findByTestId("remaining-row"),
       ).toBeInTheDocument();
-      expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
+      expect(within(usd).getByTestId("waive-remaining")).toBeInTheDocument();
 
       const { payload, parsed } = await submitAndGetPayload();
       expect(parsed.per_currency?.USD?.waive).toBeUndefined();
@@ -993,9 +996,11 @@ describe("AccountSettleSheet.lira322Currency (LIRA-322)", () => {
         "OMT still owes$0.00 · 0 LBP",
       );
       fireEvent.change(lineInputs(box)[1], { target: { value: "300000" } });
+      // LIRA-412 (FR-007) — the row also carries the Discount's Waive
+      // button now (owner 2026-12-06 replaced "no Waive on Suppliers").
       await waitFor(() =>
-        expect(within(box).getByTestId("remaining-row").textContent).toBe(
-          "OMT still owes200,000 LBP",
+        expect(within(box).getByTestId("remaining-row").textContent).toMatch(
+          /^OMT still owes200,000 LBP(Waive)?$/,
         ),
       );
 

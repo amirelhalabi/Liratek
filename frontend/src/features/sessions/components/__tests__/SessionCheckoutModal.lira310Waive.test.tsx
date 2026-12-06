@@ -3,7 +3,7 @@
 /**
  * LIRA-310 T032 — Waive at the session basket checkout.
  *
- *  - The pooled MultiPaymentInput gets `onWaiveRemaining`; a click stores
+ *  - The pooled MultiPaymentInput gets `adjust.waive.onWaive`; a click stores
  *    the per-currency remainder it reports (no client-side re-derivation).
  *  - The waived amount comes off the totals the payment input must cover,
  *    so its Remaining row (and the Waive with it) goes away, and Confirm
@@ -20,6 +20,8 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { SessionCheckoutInput } from "@liratek/core";
 import { SessionCheckoutModal } from "../SessionCheckoutModal";
+import type { MultiPaymentAdjust } from "@liratek/ui";
+import { onWaiveOf } from "@/shared/testing/mpiAdjust";
 import type { CartItem } from "../../types/cart";
 
 // Rule 24: field names come from the shared schema's input type.
@@ -99,13 +101,9 @@ jest.mock("@liratek/ui", () => ({
           data-testid="waive"
           onClick={() =>
             (
-              props.onWaiveRemaining as
-                | ((
-                    a: number,
-                    m: Array<{ currency: string; amount: number }>,
-                  ) => void)
-                | undefined
-            )?.(3, [{ currency: "USD", amount: 3 }])
+              (props.adjust as MultiPaymentAdjust | undefined)?.waive ||
+              undefined
+            )?.onWaive?.(3, [{ currency: "USD", amount: 3 }])
           }
         >
           waive
@@ -169,9 +167,9 @@ describe("SessionCheckoutModal — Waive (LIRA-310)", () => {
     lastMpiProps = {};
   });
 
-  it("gives the payment input an onWaiveRemaining handler", () => {
+  it("gives the payment input a Waive handler (adjust.waive.onWaive)", () => {
     render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
-    expect(typeof lastMpiProps.onWaiveRemaining).toBe("function");
+    expect(typeof onWaiveOf(lastMpiProps)).toBe("function");
   });
 
   it("$17 on a $20 basket: Confirm is blocked until Waive, then the $3 leaves the totals", () => {

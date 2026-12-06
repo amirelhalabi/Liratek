@@ -66,6 +66,19 @@ import { resolveBackTimedDrawerMovement } from "./checkpointResolution.js";
 import { TRANSACTION_TYPES } from "../constants/transactionTypes.js";
 import { getCurrentTenantId } from "../db/tenantContext.js";
 import { buildCounterpartyMetadata } from "../validators/counterparty.js";
+import {
+  discountAndExtraNotBoth,
+  DISCOUNT_AND_EXTRA_MESSAGE,
+} from "../validators/common.js";
+import { extraChargeCapRefusal } from "../validators/discount.js";
+import { anyPositiveDiscount } from "../validators/debt.js";
+import { LEG_RECONCILIATION_EPSILON_USD } from "../constants/legReconciliation.js";
+
+/** LIRA-412 — the repayment Extra's own refusals (rule 14: defined once). */
+export const REPAYMENT_EXTRA_NEEDS_LEGS_MESSAGE =
+  "An extra needs the payment lines the customer paid with.";
+export const REPAYMENT_EXTRA_NOT_COVERED_MESSAGE =
+  "The payment does not cover what is owed plus the extra.";
 import { allocateFifo } from "../utils/fifoCoverage.js";
 import {
   COVERAGE_EPSILON_LBP,
@@ -333,6 +346,15 @@ export interface CreateRepaymentData {
    *  excluded these from amount_usd/amount_lbp. */
   kept_change_usd?: number;
   kept_change_lbp?: number;
+  /** LIRA-412 — an Extra the customer pays on top of what is owed, per
+   *  currency. Cash in (the explicit legs must cover owed + extra); the debt
+   *  reduction and coverage stay `amount_*`; stamped on the DEBT_REPAYMENT
+   *  row's `extra_*` (Profits → Extra charges, `extraChargeProfit`) and
+   *  included in its `amount_*`. Never with `discount`; capped at
+   *  `SHORTFALL_MAX`. Reversal owner: the generic void/refund (the row leaves
+   *  ACTIVE / its REFUND row carries the negated share). */
+  extra_usd?: number;
+  extra_lbp?: number;
   transaction_time?: string;
   /** CQ-10 — bundled discount: "owed X, paid Y, discount Z". Posts its OWN
    *  'Debt Discount' ledger row + COUNTERPARTY_DISCOUNT transaction (see
@@ -796,6 +818,54 @@ export class DebtRepository extends BaseRepository<DebtLedgerEntity> {
       // LIRA-400 — a payment-method fee only on a wallet money-in line
       // (both transports reach this), before any write.
       assertLegFeesAllowed(data.payments);
+      // LIRA-412 — the Extra, checked before any write (offline replay
+      // skips Zod, so the schema's refusals are repeated here).
+      const extra = {
+        usd: Math.max(0, data.extra_usd ?? 0),
+        lbp: Math.max(0, data.extra_lbp ?? 0),
+      };
+      const hasExtra = extra.usd > 0 || extra.lbp > 0;
+      if (hasExtra) {
+        if (
+          !discountAndExtraNotBoth(
+            data,
+            anyPositiveDiscount(data.discount) ? 1 : 0,
+          )
+        ) {
+          throw new DatabaseError(DISCOUNT_AND_EXTRA_MESSAGE);
+        }
+        const capRefusal = extraChargeCapRefusal(data);
+        if (capRefusal) throw new DatabaseError(capRefusal);
+        if (!data.payments || !data.payments.some((l) => l.amount > 0)) {
+          throw new DatabaseError(REPAYMENT_EXTRA_NEEDS_LEGS_MESSAGE);
+        }
+        // The money handed over (IN − OUT) must cover owed + extra (+ any
+        // kept change), or the extra would be profit with no cash behind it.
+        const { inLegs: xIn, outLegs: xOut } = partitionLegs(data.payments);
+        const rate = resolveStampedExchangeRate(
+          getUsdLbpSellRate(this.db),
+          data.tender_exchange_rate,
+        );
+        const net = (legs: RepaymentPaymentLine[]): number =>
+          legs.reduce(
+            (s, l) =>
+              s +
+              (l.currencyCode === "LBP"
+                ? usdEquivalent(0, Math.abs(l.amount), rate)
+                : l.currencyCode === "USD"
+                  ? Math.abs(l.amount)
+                  : 0),
+            0,
+          );
+        const due = usdEquivalent(
+          (data.amount_usd ?? 0) + extra.usd + (data.kept_change_usd ?? 0),
+          (data.amount_lbp ?? 0) + extra.lbp + (data.kept_change_lbp ?? 0),
+          rate,
+        );
+        if (net(xIn) - net(xOut) < due - LEG_RECONCILIATION_EPSILON_USD) {
+          throw new DatabaseError(REPAYMENT_EXTRA_NOT_COVERED_MESSAGE);
+        }
+      }
       // 0. Kept change (owner decision 2026-10-07, POSTING_MAP G42): the
       //    client only CLAIMS a kept extra — check it against the explicit
       //    payment lines BEFORE any write, so a refusal rolls nothing back.
@@ -815,7 +885,15 @@ export class DebtRepository extends BaseRepository<DebtLedgerEntity> {
               const explicit = partitionLegs(data.payments);
               return resolveKeptChange({
                 payer: "customer",
-                expected: { usd: data.amount_usd, lbp: data.amount_lbp },
+                // LIRA-412 — the Extra is part of what the legs must cover.
+                expected: {
+                  usd: hasExtra
+                    ? (data.amount_usd ?? 0) + extra.usd
+                    : data.amount_usd,
+                  lbp: hasExtra
+                    ? (data.amount_lbp ?? 0) + extra.lbp
+                    : data.amount_lbp,
+                },
                 inLegs: explicit.inLegs,
                 outLegs: explicit.outLegs,
                 claimedKept,
@@ -938,11 +1016,13 @@ export class DebtRepository extends BaseRepository<DebtLedgerEntity> {
       // tender — settled against the other side at the stamped rate before
       // clamping (same netting as the page's computeRepaymentReduction).
       // Nothing kept → exactly the old figures (byte-for-byte behaviour).
+      // LIRA-412 — the Extra is shop profit too (never routed to a
+      // provider's cash drawer), netted exactly like the kept extra.
       let appliedUSD = totalUSD;
       let appliedLBP = totalLBP;
-      if (kept.keptUsd > 0 || kept.keptLbp > 0) {
-        appliedUSD -= kept.keptUsd;
-        appliedLBP -= kept.keptLbp;
+      if (kept.keptUsd > 0 || kept.keptLbp > 0 || hasExtra) {
+        appliedUSD -= kept.keptUsd + extra.usd;
+        appliedLBP -= kept.keptLbp + extra.lbp;
         if (appliedUSD < 0) {
           appliedLBP += appliedUSD * recordExchangeRate;
           appliedUSD = 0;
@@ -962,8 +1042,16 @@ export class DebtRepository extends BaseRepository<DebtLedgerEntity> {
         source_table: "debt_ledger",
         source_id: repaymentId,
         user_id: data.created_by,
-        amount_usd: data.amount_usd,
-        amount_lbp: data.amount_lbp,
+        // LIRA-412 — `amount_*` includes the Extra (what came in, the
+        // convention every module's extra follows); `profit_*` never does.
+        // (Only when an extra is present: a caller that omits one amount keeps
+        // passing it through untouched.)
+        amount_usd:
+          extra.usd > 0 ? data.amount_usd + extra.usd : data.amount_usd,
+        amount_lbp:
+          extra.lbp > 0 ? data.amount_lbp + extra.lbp : data.amount_lbp,
+        ...(extra.usd > 0 ? { extra_usd: extra.usd } : {}),
+        ...(extra.lbp > 0 ? { extra_lbp: extra.lbp } : {}),
         // T3 keep-change: the kept extra is the ONLY profit a repayment books
         // ("Other / kept change" profits line). Stamped at create time so the
         // generic void's stamp negation reverses it symmetrically. Always the

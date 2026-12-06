@@ -11,6 +11,7 @@ import type { ApiAdapter, WriteOptions } from "@liratek/ui";
 // LIRA-333 — open a WhatsApp link outside LiraTek (rule 21).
 import type { OpenExternalUrlInput } from "@liratek/core";
 import type { TransactionSummaryInput } from "@liratek/core";
+import type { RefundAdjustInput } from "@liratek/core";
 // LIRA-335 — checkpoint differences (rule 21).
 import type {
   CheckpointFilters,
@@ -349,8 +350,10 @@ export class ElectronApiAdapter implements ApiAdapter {
     keptChange?: SaleRefundPayload["keptChange"],
     addedChange?: SaleRefundPayload["addedChange"],
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra. */
+    adjust?: RefundAdjustInput,
   ) =>
-    opts !== undefined
+    adjust !== undefined
       ? api.refundSale(
           saleId,
           refundLegs,
@@ -359,8 +362,9 @@ export class ElectronApiAdapter implements ApiAdapter {
           keptChange,
           addedChange,
           opts,
+          adjust,
         )
-      : addedChange !== undefined
+      : opts !== undefined
         ? api.refundSale(
             saleId,
             refundLegs,
@@ -368,16 +372,26 @@ export class ElectronApiAdapter implements ApiAdapter {
             exchangeRate,
             keptChange,
             addedChange,
+            opts,
           )
-        : keptChange !== undefined
+        : addedChange !== undefined
           ? api.refundSale(
               saleId,
               refundLegs,
               unitExtras,
               exchangeRate,
               keptChange,
+              addedChange,
             )
-          : api.refundSale(saleId, refundLegs, unitExtras, exchangeRate);
+          : keptChange !== undefined
+            ? api.refundSale(
+                saleId,
+                refundLegs,
+                unitExtras,
+                exchangeRate,
+                keptChange,
+              )
+            : api.refundSale(saleId, refundLegs, unitExtras, exchangeRate);
   /** Refund a specific line item off a sale, by quantity (admin only).
    *  LIRA-231: refundLegs optional. 2026-09-26: unitExtras optional too.
    *  LIRA-236: exchangeRate optional too. */
@@ -390,8 +404,10 @@ export class ElectronApiAdapter implements ApiAdapter {
     exchangeRate?: number,
     keptChange?: SaleRefundItemPayload["keptChange"],
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra. */
+    adjust?: RefundAdjustInput,
   ) =>
-    opts !== undefined
+    adjust !== undefined
       ? api.refundSaleItem(
           saleId,
           saleItemId,
@@ -401,8 +417,9 @@ export class ElectronApiAdapter implements ApiAdapter {
           exchangeRate,
           keptChange,
           opts,
+          adjust,
         )
-      : keptChange !== undefined
+      : opts !== undefined
         ? api.refundSaleItem(
             saleId,
             saleItemId,
@@ -411,15 +428,26 @@ export class ElectronApiAdapter implements ApiAdapter {
             unitExtras,
             exchangeRate,
             keptChange,
+            opts,
           )
-        : api.refundSaleItem(
-            saleId,
-            saleItemId,
-            refundQuantity,
-            refundLegs,
-            unitExtras,
-            exchangeRate,
-          );
+        : keptChange !== undefined
+          ? api.refundSaleItem(
+              saleId,
+              saleItemId,
+              refundQuantity,
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+              keptChange,
+            )
+          : api.refundSaleItem(
+              saleId,
+              saleItemId,
+              refundQuantity,
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+            );
   /** LIRA-147 — admin-only "Undo refund" for a standalone per-item refund. */
   undoItemRefund = (
     refundTransactionId: SaleUndoItemRefundInput["refundTransactionId"],
@@ -854,8 +882,10 @@ export class ElectronApiAdapter implements ApiAdapter {
     keptChange?: Parameters<typeof api.refundTransaction>[4],
     addedChange?: Parameters<typeof api.refundTransaction>[5],
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra. */
+    adjust?: RefundAdjustInput,
   ) =>
-    opts !== undefined
+    adjust !== undefined
       ? api.refundTransaction(
           id,
           refundLegs,
@@ -864,8 +894,9 @@ export class ElectronApiAdapter implements ApiAdapter {
           keptChange,
           addedChange,
           opts,
+          adjust,
         )
-      : addedChange !== undefined
+      : opts !== undefined
         ? api.refundTransaction(
             id,
             refundLegs,
@@ -873,14 +904,24 @@ export class ElectronApiAdapter implements ApiAdapter {
             exchangeRate,
             keptChange,
             addedChange,
+            opts,
           )
-        : api.refundTransaction(
-            id,
-            refundLegs,
-            unitExtras,
-            exchangeRate,
-            keptChange,
-          );
+        : addedChange !== undefined
+          ? api.refundTransaction(
+              id,
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+              keptChange,
+              addedChange,
+            )
+          : api.refundTransaction(
+              id,
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+              keptChange,
+            );
   voidCheckoutGroup = (groupId: string, opts?: WriteOptions) =>
     api.voidCheckoutGroup(groupId, opts);
   /** LIRA-201c (OWNER_NOTES_REMAINING_BUILD.md #11-C) — whole-basket

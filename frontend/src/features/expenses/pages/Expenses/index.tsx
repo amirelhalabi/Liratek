@@ -650,8 +650,8 @@ export default function Expenses() {
                 rate={{ value: exchangeRate, onChange: setTenderRate }}
                 // Owner rule 2026-10-12 (LIRA-310 follow-up): Waive only
                 // when money comes IN to the shop. An expense is money going
-                // OUT (the shop pays a vendor), so there is no Waive here.
-                waiveDisabled
+                // OUT (the shop pays a vendor), so there is no Waive here —
+                // and (LIRA-412) no Discount / Extra line: no `adjust`.
                 paymentMethods={drawerAffectingMethods.map((m) => ({
                   code: m.code,
                   label: m.label,
@@ -661,7 +661,6 @@ export default function Expenses() {
                   { code: "LBP", symbol: "LBP" },
                 ]}
                 label={t("form.cashHanded")}
-                showDiscount={false}
                 // LIRA-185: split stays off — an expense is paid with ONE
                 // method (the server refuses a handed line with a different
                 // method than paid_by_method). The bill above is now the

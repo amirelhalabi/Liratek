@@ -7,8 +7,9 @@
  * default `showDiscount`) that lowered the on-screen total, but the page
  * never booked it — nothing reached the server, which then refused the sale
  * as underpaid. Now the page:
- *   - books it (`onDiscountChange`) and caps it at the ticket's commission
- *     (`maxDiscount`, LBP) — the built-in Waive then works too;
+ *   - books it (`adjust.discount.onChange`) and caps it at the ticket's
+ *     commission (`adjust.discount.max`, LBP) — the built-in Waive then
+ *     works too;
  *   - sends it ONCE in the sell payload as `discount_lbp` (whole LBP),
  *     never when it is 0;
  *   - hides it in session-cart mode (the basket's own Waive owns that case)
@@ -22,6 +23,11 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { lotoSellSchema } from "@liratek/core";
 import type { PaymentLine } from "@liratek/ui";
+import {
+  adjustOf,
+  discountCapOf,
+  reportDiscount,
+} from "@/shared/testing/mpiAdjust";
 import { LotoPage } from "../index";
 
 const mockLotoSettingsGet = jest.fn();
@@ -75,11 +81,7 @@ jest.mock("@liratek/ui", () => {
           </button>
           <button
             type="button"
-            onClick={() =>
-              (p.onDiscountChange as ((d: number) => void) | undefined)?.(
-                20_000.4,
-              )
-            }
+            onClick={() => reportDiscount(p, 20_000.4, "LBP")}
           >
             stub-discount
           </button>
@@ -190,9 +192,10 @@ describe("LotoPage — the Discount / Waive is booked and sent (LIRA-310)", () =
   it("books the discount and caps it at the ticket's commission", () => {
     render(<LotoPage />);
     enterSale();
-    expect(typeof lastPaymentProps.onDiscountChange).toBe("function");
-    expect(lastPaymentProps.maxDiscount).toBeCloseTo(COMMISSION, 6);
-    expect(lastPaymentProps.showDiscount).not.toBe(false);
+    expect(typeof adjustOf(lastPaymentProps)?.discount?.onChange).toBe(
+      "function",
+    );
+    expect(discountCapOf(lastPaymentProps)).toBeCloseTo(COMMISSION, 6);
   });
 
   it("sends the discount once, as whole LBP, through the schema", async () => {
@@ -235,7 +238,7 @@ describe("LotoPage — the Discount / Waive is booked and sent (LIRA-310)", () =
     mockActiveSession.current = { id: 9 };
     render(<LotoPage />);
     enterSale();
-    expect(lastPaymentProps.showDiscount).toBe(false);
+    expect(adjustOf(lastPaymentProps)?.discount).toBeUndefined();
     fireEvent.click(screen.getByText("stub-pay"));
     fireEvent.click(screen.getByText("stub-discount"));
     fireEvent.click(sellButton());

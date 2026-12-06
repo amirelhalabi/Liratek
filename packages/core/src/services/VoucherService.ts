@@ -7,6 +7,10 @@
  */
 
 import {
+  paymentAdjustmentRefusal,
+  anyPositiveAmount,
+} from "./paymentAdjustmentPolicy.js";
+import {
   VoucherRepository,
   getVoucherRepository,
   type UsdLbp,
@@ -40,6 +44,9 @@ export interface CreateVoucherInput {
   transaction_time?: string;
   /** LIRA-365 — a discount on the sale, in the voucher's currency. */
   discount_amount?: number;
+  /** LIRA-412 — an Extra on top of the face value, per currency. */
+  extra_usd?: number;
+  extra_lbp?: number;
 }
 
 export interface VoucherResult {
@@ -85,6 +92,13 @@ export class VoucherService {
 
   createVoucher(input: CreateVoucherInput, createdBy: number): VoucherResult {
     try {
+      // LIRA-412 (FR-004): the owner's discount switch.
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(input.discount_amount),
+        hasExtra: anyPositiveAmount(input.extra_usd, input.extra_lbp),
+      });
+      if (adjustmentRefusal)
+        return { success: false, error: adjustmentRefusal };
       if (!input.clientId) {
         return { success: false, error: "A client is required" };
       }
@@ -118,6 +132,9 @@ export class VoucherService {
           note: input.typedNote ?? input.note ?? null,
           created_by: createdBy,
           discount_amount: input.discount_amount,
+          // LIRA-412 — the Extra (validated again in the repository).
+          extra_usd: input.extra_usd,
+          extra_lbp: input.extra_lbp,
         },
         input.payments ?? [],
         {

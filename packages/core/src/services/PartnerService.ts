@@ -5,6 +5,7 @@
  * Handles partner management, ledger recording, settlements, and statements.
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import {
   getPartnerRepository,
   type PartnerRepository,
@@ -252,6 +253,15 @@ export class PartnerService {
     exchange_rate?: number;
   }): PartnerLedgerEntry {
     try {
+      // LIRA-412 (FR-004): the owner's discount switch (settle Discount).
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(
+          data.discount?.amount_usd,
+          data.discount?.amount_lbp,
+        ),
+        hasExtra: false,
+      });
+      if (adjustmentRefusal) throw new Error(adjustmentRefusal);
       if (
         data.discount &&
         (data.discount.amount_usd || 0) > 0 &&
@@ -592,6 +602,20 @@ export class PartnerService {
     error?: string;
   } {
     try {
+      // LIRA-412 (FR-004): the owner's discount switch — Forgive is the
+      // settle Discount.
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(
+          data.per_currency.USD?.forgive?.amount,
+          data.per_currency.LBP?.forgive?.amount,
+        ),
+        // LIRA-412 (FR-011): the owner's extra switch — settle Extra.
+        hasExtra: anyPositiveAmount(
+          data.per_currency.USD?.extra,
+          data.per_currency.LBP?.extra,
+        ),
+      });
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       const result = this.settleRepo.settleDays(data);
       partnerLogger.info(
         {

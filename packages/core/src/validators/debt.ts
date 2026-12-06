@@ -6,8 +6,23 @@ import {
   transactionTimeSchema,
   typedNoteField,
   cashDrawerChoiceSchema,
+  extraChargeFields,
+  discountAndExtraNotBoth,
+  DISCOUNT_AND_EXTRA_MESSAGE,
 } from "./common.js";
 import { settleDiscountInputSchema } from "./counterparty.js";
+import { extraChargeCapRefusal } from "./discount.js";
+
+/** LIRA-412 — a repayment's bundled discount carries an amount (the ONE
+ *  "discount present" test for the discount-or-extra refusal). */
+export function anyPositiveDiscount(
+  d:
+    | { amount_usd?: number | null; amount_lbp?: number | null }
+    | null
+    | undefined,
+): boolean {
+  return (d?.amount_usd ?? 0) > 0 || (d?.amount_lbp ?? 0) > 0;
+}
 
 /**
  * Debt management validation schemas
@@ -108,6 +123,32 @@ export const addRepaymentSchema = z
     // would be routed to the system cash drawer in General. Refused by
     // DebtRepository.addRepayment when nothing would be routed.
     cashDrawer: cashDrawerChoiceSchema.optional(),
+    // LIRA-412 — an Extra the customer pays on top of what is owed, per
+    // currency: cash in (the legs cover owed + extra), the debt coverage
+    // stays the amount owed, and the extra is stamped on the DEBT_REPAYMENT
+    // row (`extra_*`, Profits → Extra charges). Never with `discount`;
+    // capped at $5 / 450,000 LBP. Consumed by DebtService.addRepayment →
+    // DebtRepository.addRepayment (which repeats both refusals).
+    ...extraChargeFields,
+  })
+  .superRefine((data, ctx) => {
+    if (
+      !discountAndExtraNotBoth(data, anyPositiveDiscount(data.discount) ? 1 : 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: DISCOUNT_AND_EXTRA_MESSAGE,
+        path: ["extra_usd"],
+      });
+    }
+    const extraRefusal = extraChargeCapRefusal(data);
+    if (extraRefusal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: extraRefusal,
+        path: ["extra_usd"],
+      });
+    }
   })
   .refine(
     (data) =>

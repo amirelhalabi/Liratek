@@ -14,6 +14,7 @@
  * rule 25: the useApi mock returns ONE stable object, never a fresh literal.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { OmtWhishAppTransferForm } from "../OmtWhishAppTransferForm";
 
@@ -33,7 +34,7 @@ jest.mock("../PaymentSheet", () => ({
   PaymentSheet: (props: {
     open: boolean;
     summary?: StubSummaryLine[];
-    onDiscountChange?: (d: number) => void;
+    adjust?: MultiPaymentAdjust;
     onPaymentChange: (lines: unknown[]) => void;
     onConfirm: () => void;
   }) =>
@@ -46,7 +47,9 @@ jest.mock("../PaymentSheet", () => ({
         ))}
         <button
           data-testid="stub-discount"
-          onClick={() => props.onDiscountChange?.(0.4)}
+          onClick={() =>
+            props.adjust?.discount?.onChange([{ amount: 0.4, currency: "USD" }])
+          }
         />
         <button
           data-testid="stub-inject-payout"

@@ -17,6 +17,7 @@ import {
   canChargeToCustomerAccount,
   type PaymentLine,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { useSellRate } from "@/hooks/useSellRate";
 import { VoucherCancelSheet } from "../../components/VoucherCancelSheet";
@@ -111,6 +112,10 @@ export function VouchersPage() {
   /** LIRA-365 — the sale's discount, in the voucher's currency (the payment
    *  box reports it already clamped to the cap). */
   const [discount, setDiscount] = useState(0);
+  /** LIRA-412 — the sale's Extra, in the voucher's currency: the customer
+   *  pays face value + extra; never together with a discount (the box keeps
+   *  the two sides exclusive, the schema refuses both). */
+  const [extra, setExtra] = useState(0);
   const [effectiveRate, setEffectiveRate] = useState<number | undefined>(
     undefined,
   );
@@ -192,6 +197,7 @@ export function VouchersPage() {
     setPaymentLines([]);
     setReturnLegs([]);
     setDiscount(0);
+    setExtra(0);
     setCurrency("USD");
     setAmount("");
     setExpiryDate("");
@@ -250,7 +256,9 @@ export function VouchersPage() {
     currency === "LBP"
       ? Math.round(discount)
       : Math.round(discount * 100) / 100;
-  const amountDue = Math.max(0, faceValue - discountGiven);
+  const extraTaken =
+    currency === "LBP" ? Math.round(extra) : Math.round(extra * 100) / 100;
+  const amountDue = Math.max(0, faceValue - discountGiven + extraTaken);
   const legsAllowed = [...paymentLines, ...returnLegs].every(
     (l) => !(l.amount > 0) || saleMethods.some((m) => m.code === l.method),
   );
@@ -300,6 +308,13 @@ export function VouchersPage() {
           // LIRA-365: the discount rides its own field; core books it as a
           // "Discount given" expense.
           ...(discountGiven > 0 ? { discount_amount: discountGiven } : {}),
+          // LIRA-412: the Extra rides the shared extra_* field in the
+          // voucher's currency (shop profit, never on the voucher itself).
+          ...(discountGiven <= 0 && extraTaken > 0
+            ? currency === "LBP"
+              ? { extra_lbp: extraTaken }
+              : { extra_usd: extraTaken }
+            : {}),
         },
         { idempotencyKey },
       );
@@ -538,11 +553,34 @@ export function VouchersPage() {
                   // LIRA-365: the voucher keeps its face value, so core
                   // books the discount as a "Discount given" expense.
                   // Capped by the shared shortfall cap.
-                  showDiscount
-                  onDiscountChange={setDiscount}
-                  maxDiscount={
-                    currency === "LBP" ? SHORTFALL_MAX.LBP : SHORTFALL_MAX.USD
-                  }
+                  adjust={{
+                    discount: {
+                      onChange: (d) => setDiscount(adjustAmount(d)),
+                      max: [
+                        {
+                          amount:
+                            currency === "LBP"
+                              ? SHORTFALL_MAX.LBP
+                              : SHORTFALL_MAX.USD,
+                          currency,
+                        },
+                      ],
+                    },
+                    // LIRA-412: the other side — face value + extra, same
+                    // $5 / 450,000 LBP cap as the server's.
+                    extra: {
+                      onChange: (e) => setExtra(adjustAmount(e)),
+                      max: [
+                        {
+                          amount:
+                            currency === "LBP"
+                              ? SHORTFALL_MAX.LBP
+                              : SHORTFALL_MAX.USD,
+                          currency,
+                        },
+                      ],
+                    },
+                  }}
                   paymentMethods={saleMethods}
                   currencies={[
                     { code: "USD", symbol: "$" },

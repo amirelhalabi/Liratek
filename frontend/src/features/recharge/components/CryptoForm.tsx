@@ -10,7 +10,10 @@ import {
   appEvents,
   type PaymentLine,
   type LinesSectionState,
+  type Money,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
 import { PaymentSheet } from "./PaymentSheet";
 import { paymentSheetClientProps } from "../utils/paymentSheetClient";
 import { PROVIDER_BRANDS } from "@/shared/brand/providerBrands";
@@ -161,6 +164,7 @@ export function CryptoForm({
   // here to size the cash-out target and forwarded to the page, which books
   // `commission = fee − discount` from the same helper.
   const [discount, setDiscount] = useState(0);
+  const { allowDiscount } = usePaymentPolicy();
   // LIRA-319 — the sheet's extra, mirrored here for the sheet's own labels
   // ("Pay $…" / "Customer Pays"); the page sends it.
   const [extra, setExtra] = useState(0);
@@ -936,20 +940,31 @@ export function CryptoForm({
           // LIRA-269: on a cash-out the discount comes off the shop's fee
           // and `payout` above already includes it (a payout sheet never
           // subtracts a discount itself).
-          showDiscount={feeDiscount.offered}
-          maxDiscount={fee}
-          onDiscountChange={(d) => {
-            setDiscount(d);
-            onDiscountChange?.(d);
+          adjust={{
+            ...(feeDiscount.offered
+              ? {
+                  discount: {
+                    onChange: (dm: Money[]) => {
+                      const d = adjustAmount(dm);
+                      setDiscount(d);
+                      onDiscountChange?.(d);
+                    },
+                    max: [{ amount: fee, currency: "USD" }],
+                  },
+                }
+              : {}),
+            ...(extraOffered
+              ? {
+                  extra: {
+                    onChange: (em: Money[]) => {
+                      const e = adjustAmount(em);
+                      setExtra(e);
+                      onExtraChange?.(e);
+                    },
+                  },
+                }
+              : {}),
           }}
-          {...(extraOffered
-            ? {
-                onExtraChange: (e: number) => {
-                  setExtra(e);
-                  onExtraChange?.(e);
-                },
-              }
-            : {})}
           // The client rules, from the ONE builder every recharge window
           // shares (rules 14/22). A cash-out is a payout: no automatic debt;
           // a send puts a shortfall on the client's account, like the other
@@ -982,7 +997,10 @@ export function CryptoForm({
                   totalAmount: customerTotal,
                   currency: "USD",
                   seedLines: customerSeedLines,
-                  maxForgive: SHORTFALL_MAX.USD,
+                  // LIRA-412 T037 — no cap = no Discount field: the
+                  // "Customer pays" Discount follows the shop's "Allow
+                  // discount" switch (as on Exchange).
+                  ...(allowDiscount ? { maxForgive: SHORTFALL_MAX.USD } : {}),
                   // USDT for the Binance line, USD/LBP for cash — this
                   // section only; the payout lines stay USD/LBP.
                   currencies: [

@@ -32,7 +32,10 @@ import {
   hasNewClientInfo,
   appEvents,
   PaymentNoteField,
+  type Money,
+  type MultiPaymentAdjust,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { buildCatalogSalePayload, catalogCartTotals } from "@liratek/core";
 import { toCamelLegs, lumpMethodOf } from "@/utils/paymentUtils";
 import { useSession } from "@/features/sessions/context/SessionContext";
@@ -1542,6 +1545,31 @@ function KatshFormInner({
     initialPaymentMethod,
   });
 
+  // LIRA-412 — the sheet's Discount / Extra line. LIRA-319: "− Discount |
+  // + Extra" (extra-only on a bills-only checkout, which has no discount).
+  // Extra on a walk-in only.
+  const sheetAdjust = (
+    discountOn: boolean,
+    discountMax: number,
+    discountCurrency: string,
+  ): MultiPaymentAdjust => ({
+    ...(discountOn
+      ? {
+          discount: {
+            onChange: (d: Money[]) => setDiscount(adjustAmount(d)),
+            max: [{ amount: discountMax, currency: discountCurrency }],
+          },
+        }
+      : {}),
+    ...(!activeSession && !forPartner
+      ? {
+          extra: {
+            onChange: (e: Money[]) => setExtraCharge(adjustAmount(e)),
+          },
+        }
+      : {}),
+  });
+
   return (
     <div className="flex flex-col gap-3">
       {/* Top Row: Search Bar + Proceed to Pay — sticky so it never scrolls away */}
@@ -1942,7 +1970,6 @@ function KatshFormInner({
         fetchClientVouchers={fetchClientVouchers}
         exchangeRate={exchangeRate}
         onExchangeRateChange={setEffectiveRate}
-        onDiscountChange={setDiscount}
         {...(isMixedBasket
           ? {
               // LIRA-326 — every provider's picks, paid once. A discount only
@@ -1959,8 +1986,11 @@ function KatshFormInner({
               totalAmount: basketSheet.totalAmount,
               totalAmountCurrency: basketSheet.currency,
               currency: basketSheet.currency,
-              showDiscount: basketSheet.singleCurrency,
-              maxDiscount: basketSheet.maxDiscount,
+              adjust: sheetAdjust(
+                basketSheet.singleCurrency,
+                basketSheet.maxDiscount,
+                basketSheet.currency,
+              ),
             }
           : {
               subtitle:
@@ -1993,14 +2023,8 @@ function KatshFormInner({
                 : totalPrice + billsLbpValue,
               totalAmountCurrency: billsCurrency,
               currency: billsCurrency,
-              showDiscount: totalItems > 0,
-              maxDiscount,
+              adjust: sheetAdjust(totalItems > 0, maxDiscount, billsCurrency),
             })}
-        // LIRA-319: "− Discount | + Extra" (extra-only on a bills-only
-        // checkout, which has no discount). Walk-in only.
-        {...(!activeSession && !forPartner
-          ? { onExtraChange: setExtraCharge }
-          : {})}
         // Client rules (account, shortfall → debt, change → account).
         {...sheetClient}
         onPaymentChange={setPaymentLines}

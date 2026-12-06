@@ -10,6 +10,10 @@
  * - Dashboard debt summaries
  */
 
+import {
+  paymentAdjustmentRefusal,
+  anyPositiveAmount,
+} from "./paymentAdjustmentPolicy.js";
 import type { OpenDebtItem } from "../utils/debtRepaymentAllocation.js";
 import type { DebtMonthRows } from "../utils/debtSettleDays.js";
 import type { CashDrawerChoice } from "../constants/cashDrawerChoice.js";
@@ -50,6 +54,11 @@ export interface RepaymentData {
    *  on the repayment transaction, never part of the debt reduction. */
   keptChangeUSD?: number;
   keptChangeLBP?: number;
+  /** LIRA-412 — an Extra on top of what is owed, per currency (see
+   *  DebtRepository.CreateRepaymentData `extra_usd`). Never part of the debt
+   *  reduction. */
+  extra_usd?: number;
+  extra_lbp?: number;
   transaction_time?: string;
   /** CQ-10: a forgiven remainder bundled with this repayment ("owed X, paid
    *  Y, discount Z"). Posts its own 'Debt Discount' ledger row + a signed
@@ -245,6 +254,8 @@ export class DebtService {
       payments,
       keptChangeUSD,
       keptChangeLBP,
+      extra_usd,
+      extra_lbp,
       transaction_time,
       discount,
       tender_exchange_rate,
@@ -259,6 +270,16 @@ export class DebtService {
     if (!clientId) {
       return { success: false, error: "Client ID is required" };
     }
+    // LIRA-412 (FR-004): the owner's discount switch (the settle Discount,
+    // formerly "Forgive").
+    const adjustmentRefusal = paymentAdjustmentRefusal({
+      hasDiscount: anyPositiveAmount(
+        discount?.amount_usd,
+        discount?.amount_lbp,
+      ),
+      hasExtra: anyPositiveAmount(extra_usd, extra_lbp),
+    });
+    if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
 
     if (transaction_time) {
       const txTime = new Date(transaction_time);
@@ -307,10 +328,12 @@ export class DebtService {
     let resolvedAmountUSD = amountUSD;
     let resolvedAmountLBP = amountLBP;
     if (!callerProvidedAmounts && hasLegs) {
+      // LIRA-412 — the Extra is shop profit, never debt reduction: netted
+      // off the legs exactly like kept change.
       const derived = legsOnlyReduction({
         payments,
-        keptChangeUSD,
-        keptChangeLBP,
+        keptChangeUSD: (keptChangeUSD ?? 0) + (extra_usd ?? 0),
+        keptChangeLBP: (keptChangeLBP ?? 0) + (extra_lbp ?? 0),
         tenderExchangeRate: tender_exchange_rate,
       });
       if ("error" in derived) {
@@ -333,6 +356,9 @@ export class DebtService {
         payments,
         kept_change_usd: keptChangeUSD,
         kept_change_lbp: keptChangeLBP,
+        // LIRA-412 — the Extra (refusals repeated in the repository).
+        ...(extra_usd ? { extra_usd } : {}),
+        ...(extra_lbp ? { extra_lbp } : {}),
         transaction_time,
         discount,
         tender_exchange_rate,

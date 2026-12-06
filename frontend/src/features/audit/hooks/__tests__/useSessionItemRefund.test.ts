@@ -15,6 +15,7 @@ import { renderHook, act } from "@testing-library/react";
 import {
   type SessionItemRefundInput,
   refundAddedChangeSchema,
+  refundAdjustSchema,
   refundKeptChangeSchema,
   sessionItemRefundSchema,
   type RefundAddedChangeInput,
@@ -268,6 +269,52 @@ describe("useSessionItemRefund.keptChange", () => {
           { method: "CASH", currencyCode: "LBP", amount: 250_000 },
         ],
       });
+    });
+
+    // LIRA-412 T042 — written before the hook took the 6th argument (rule
+    // 17; recorded failure in the change report).
+    it("refund Discount / Extra ride as the schema's FLAT keys on the same payload", async () => {
+      mockGetPreview.mockResolvedValue({
+        success: true,
+        itemAmountUsd: 20,
+        itemAmountLbp: 0,
+        accountReductionUsd: 0,
+        accountReductionLbp: 0,
+        remainderUsd: 20,
+        remainderLbp: 0,
+        defaultLegs: [],
+        bookedRate: 89000,
+        bookedRateSource: "sale",
+      });
+      mockRefund.mockResolvedValue({ success: true });
+      const { result } = renderHook(() => useSessionItemRefund(jest.fn()));
+      await act(async () => {
+        await result.current.open({
+          sessionId: 1,
+          transactionId: 55,
+          saleItemId: 9,
+          quantity: 1,
+          transactionType: "SALE",
+        });
+      });
+      const adjust = refundAdjustSchema.parse({
+        refundDiscount: { usd: 2, lbp: 0 },
+      });
+      await act(async () => {
+        await result.current.confirm(
+          [{ method: "CASH", currencyCode: "USD" as const, amount: 18 }],
+          undefined,
+          89000,
+          undefined,
+          undefined,
+          adjust,
+        );
+      });
+      const payload = mockRefund.mock.calls[0][0] as Record<string, unknown>;
+      expect(sessionItemRefundSchema.parse(payload)).toMatchObject({
+        refundDiscount: { usd: 2, lbp: 0 },
+      });
+      expect(payload).not.toHaveProperty("refundExtra");
     });
   });
 });

@@ -21,6 +21,7 @@ import type {
   SessionItemRefundPreviewInput,
   SessionItemRefundPreview,
   RefundAddedChangeInput,
+  RefundAdjustInput,
   RefundKeptChangeInput,
 } from "@liratek/core";
 import type { BookedRateSource } from "@/api/backendApi";
@@ -303,6 +304,7 @@ export function useSessionItemRefund(
       exchangeRate?: number,
       keptChange?: RefundKeptChangeInput,
       addedChange?: RefundAddedChangeInput,
+      adjust?: RefundAdjustInput,
     ) => {
       if (!preview) return;
       setSubmitting(true);
@@ -350,6 +352,14 @@ export function useSessionItemRefund(
           if (addedChange.customerPayments) {
             payload.customerPayments = addedChange.customerPayments;
           }
+        }
+        // LIRA-412 — refund Discount / Extra: the schema's own flat keys
+        // (`refundAdjustFields`) on the SAME payload (rule 22).
+        if (adjust?.refundDiscount) {
+          payload.refundDiscount = adjust.refundDiscount;
+        }
+        if (adjust?.refundExtra) {
+          payload.refundExtra = adjust.refundExtra;
         }
         const res = await apiRef.current.refundSessionBasketItem(
           payload,

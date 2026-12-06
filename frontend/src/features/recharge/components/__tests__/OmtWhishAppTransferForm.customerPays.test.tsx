@@ -19,10 +19,12 @@
  * seeds change (in an effect keyed on the seeds — never in render).
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { useEffect } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import { OmtWhishAppTransferForm } from "../OmtWhishAppTransferForm";
+import { PaymentPolicyProvider } from "@liratek/ui/payment/PaymentPolicyProvider";
 
 interface StubLine {
   method: string;
@@ -55,7 +57,7 @@ interface StubSheetProps {
   onConfirm: () => void;
   confirmDisabled?: boolean;
   onPaymentChange: (lines: unknown[]) => void;
-  onDiscountChange?: (n: number) => void;
+  adjust?: MultiPaymentAdjust;
   totalAmount: number;
   counterFlow?: StubCounterFlow;
 }
@@ -110,7 +112,11 @@ function StubPaymentSheet(props: StubSheetProps) {
       />
       <button
         data-testid="stub-discount"
-        onClick={() => props.onDiscountChange?.(globalThis.__cpDiscount)}
+        onClick={() =>
+          props.adjust?.discount?.onChange([
+            { amount: globalThis.__cpDiscount, currency: "USD" },
+          ])
+        }
       />
       <button data-testid="stub-close" onClick={props.onClose} />
       <button data-testid="stub-confirm" onClick={props.onConfirm} />
@@ -499,5 +505,31 @@ describe("OmtWhishAppTransferForm — Customer pays (LIRA-321 US3)", () => {
     expect(screen.getByTestId("stub-confirm-disabled")).toHaveTextContent(
       "false",
     );
+  });
+
+  // LIRA-412 T037 — the "Customer pays" Discount on a wallet cash-out obeys
+  // the shop's "Allow discount" switch (no cap = no Discount field), like
+  // the Exchange customer-pays box. Wallet receives keep the LIRA-269
+  // booking otherwise (no payout_adjustment).
+  it("Allow discount off: the Customer pays section offers no Discount", async () => {
+    render(
+      <PaymentPolicyProvider value={{ allowDiscount: false, allowExtra: true }}>
+        <OmtWhishAppTransferForm
+          activeProvider="WHISH_APP"
+          transactions={[]}
+          loadFinancialData={jest.fn()}
+          formatAmount={formatAmount}
+        />
+      </PaymentPolicyProvider>,
+    );
+    switchToReceive();
+    typeAmount("100");
+    typeFee("5");
+    await openSheet();
+    const cf = globalThis.__cpCounterFlow;
+    expect(cf).toBeDefined();
+    expect(cf!.maxForgive).toBeUndefined();
+    const payload = await confirmAndCapture();
+    expect("payout_adjustment" in payload).toBe(false);
   });
 });

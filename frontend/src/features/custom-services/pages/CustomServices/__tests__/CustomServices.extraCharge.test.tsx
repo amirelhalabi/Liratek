@@ -3,8 +3,8 @@
 /**
  * LIRA-319 T048 (Custom Services) — the payment sheet's "+ Extra" side.
  *
- * The page turns on MultiPaymentInput's extra mode (`onExtraChange`,
- * `maxExtra` = the selling price) and sends the extra as its own
+ * The page turns on MultiPaymentInput's extra mode (`adjust.extra`, its
+ * `max` = the selling price) and sends the extra as its own
  * `extra_usd` / `extra_lbp` — the price stays the selling price, never
  * price + extra. A discount is sent as `discount_usd` / `discount_lbp` so
  * the server can refuse both together. No extra on a partner service, a
@@ -16,6 +16,7 @@
  * Not proven failing-first: written after the page wiring.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import CustomServices from "../index";
 import { createCustomServiceSchema } from "@liratek/core";
@@ -153,33 +154,49 @@ jest.mock("@liratek/ui", () => ({
   ),
   MultiPaymentInput: ({
     totals,
-    maxExtra,
-    onDiscountChange,
-    onExtraChange,
+    adjust,
   }: {
     totals?: { amount: number; currency: string }[];
-    maxExtra?: number;
-    onDiscountChange?: (discount: number) => void;
-    onExtraChange?: (extra: number) => void;
+    adjust?: MultiPaymentAdjust;
   }) => (
     <div data-testid="multi-payment-input">
       <div data-testid="mpi-props">
         {JSON.stringify({
           totals,
-          extraMode: !!onExtraChange,
-          maxExtra: maxExtra ?? null,
+          extraMode: !!adjust?.extra,
+          maxExtra: adjust?.extra?.max
+            ? adjust.extra.max.reduce((s, m) => s + m.amount, 0)
+            : null,
         })}
       </div>
       {/* The real MPI reports the extra (in extra mode) through
-          onExtraChange, normalized to the total's currency, and its
-          discount as 0 meanwhile — one or the other. */}
-      <button type="button" data-testid="stub-extra-1" onClick={() => onExtraChange?.(1)}>
+          adjust.extra.onChange, per currency, and its discount as []
+          meanwhile — one or the other. */}
+      <button
+        type="button"
+        data-testid="stub-extra-1"
+        onClick={() =>
+          adjust?.extra?.onChange([{ amount: 1, currency: "USD" }])
+        }
+      >
         e1
       </button>
-      <button type="button" data-testid="stub-extra-100000" onClick={() => onExtraChange?.(100_000)}>
+      <button
+        type="button"
+        data-testid="stub-extra-100000"
+        onClick={() =>
+          adjust?.extra?.onChange([{ amount: 100_000, currency: "LBP" }])
+        }
+      >
         e100000
       </button>
-      <button type="button" data-testid="stub-discount-2" onClick={() => onDiscountChange?.(2)}>
+      <button
+        type="button"
+        data-testid="stub-discount-2"
+        onClick={() =>
+          adjust?.discount?.onChange([{ amount: 2, currency: "USD" }])
+        }
+      >
         d2
       </button>
     </div>
@@ -309,8 +326,6 @@ jest.mock("@/shared/components/SaveAsClientCheckbox", () => ({
   SaveAsClientCheckbox: () => null,
 }));
 
-
-
 function fillUsd(cost: string, price: string) {
   const usdInputs = screen.getAllByPlaceholderText("0.00");
   fireEvent.change(usdInputs[0], { target: { value: cost } });
@@ -380,7 +395,9 @@ describe("LIRA-319 — Custom Services extra charge", () => {
     fillUsd("0.5", "0.9");
     fireEvent.click(screen.getByTestId("stub-extra-1"));
     const p = await submitted();
-    expect(p).toEqual(expect.objectContaining({ price_usd: 0.9, extra_usd: 0.9 }));
+    expect(p).toEqual(
+      expect.objectContaining({ price_usd: 0.9, extra_usd: 0.9 }),
+    );
   });
 
   it("a discount is sent as discount_usd, the price net of it, no extra", async () => {
@@ -388,7 +405,9 @@ describe("LIRA-319 — Custom Services extra charge", () => {
     fillUsd("20", "30");
     fireEvent.click(screen.getByTestId("stub-discount-2"));
     const p = await submitted();
-    expect(p).toEqual(expect.objectContaining({ price_usd: 28, discount_usd: 2 }));
+    expect(p).toEqual(
+      expect.objectContaining({ price_usd: 28, discount_usd: 2 }),
+    );
     expect(p).not.toHaveProperty("extra_usd");
   });
 

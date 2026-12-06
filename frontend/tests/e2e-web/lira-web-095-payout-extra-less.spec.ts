@@ -1,21 +1,31 @@
 /**
- * lira-web-095 — LIRA-382: the "− Less | + Extra" line on a payout, typed on
- * the real web screen (specs/382-payout-extra-less, SC-002).
+ * lira-web-095 — LIRA-382 → LIRA-412: rounding a fee payout UP by a few
+ * cents, typed on the real web screen (specs/382-payout-extra-less, SC-002;
+ * specs/412-discount-extra-everywhere T037).
+ *
+ * Rule 24 rewrite (2026-12-06): on a FEE payout (OMT / Whish cash receive,
+ * Exchange payout) LIRA-412 replaced the LIRA-382 "− Less | + Extra" line
+ * with the shared "− Discount | + Extra" line (`payout-adjust-line`). Handing
+ * out more is now the Discount side. The old premise is kept as a guard:
+ * `payout-extra-less` is NOT drawn on this screen.
  *
  * An OMT system RECEIVE of $102.90 paid out in cash. The cashier types 0.10
- * in "+ Extra": the payment line becomes $103.00 and the receive is saved.
- *   1. the request carries `rounding_given_usd: 0.1` and a $103.00 cash leg;
+ * in "− Discount": the payment line becomes $103.00 and the receive is saved.
+ *   1. the request carries `rounding_given_usd: 0.1`, `payout_adjustment:
+ *      true` and a $103.00 cash leg;
  *   2. the cash leg's drawer moved by −$103.00 (delta, rule 15);
- *   3. one new "Change rounding" expense of $0.10 exists, and the Expenses
+ *   3. one new "Discount given" expense of $0.10 exists, and the Expenses
  *      page shows it.
- * Also saves the What's new screenshot of the line on the receive sheet
- * (rule 30), 1400×900.
+ * No screenshot any more: the 1.35.0 What's new picture of the old line is a
+ * released image and stays as it shipped (the new line's picture is saved by
+ * lira-web-111).
+ *
+ * The no-fee payouts (Hold pickup, session payout, Top-up) keep the
+ * LIRA-382 line; this file never covered them.
  *
  * Rows are found by identity (the receive's reference, the expense id that
  * did not exist before), never by position (rule 15).
  */
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { test, expect } from "./fixtures";
 import {
   drawers,
@@ -31,12 +41,6 @@ import {
   waitPost,
 } from "./shopDayHelpers";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SCREENSHOT = path.join(
-  __dirname,
-  "../../public/whats-new/1.35.0/payout-extra-less.png",
-);
-
 interface ExpenseRow {
   id: number;
   category: string;
@@ -45,7 +49,7 @@ interface ExpenseRow {
   status?: string;
 }
 
-async function roundingExpenses(
+async function discountExpenses(
   day: Awaited<ReturnType<typeof openShopDay>>,
 ): Promise<ExpenseRow[]> {
   const r = await getJson<{ success: boolean; expenses?: ExpenseRow[] }>(
@@ -55,14 +59,14 @@ async function roundingExpenses(
   expect(r.success, JSON.stringify(r)).toBeTruthy();
   return (r.expenses ?? []).filter(
     (e) =>
-      e.category === "Change rounding" &&
+      e.category === "Discount given" &&
       Math.abs(e.amount_usd - 0.1) < 0.001 &&
       !e.is_refunded &&
       (e.status ?? "active") === "active",
   );
 }
 
-test("LIRA-382 payout '+ Extra' 0.10 on an OMT receive of $102.90: pays $103.00, books Change rounding 0.10", async ({
+test("LIRA-382/412 payout '− Discount' 0.10 on an OMT receive of $102.90: pays $103.00, books Discount given 0.10 (no LIRA-382 line on a fee payout)", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -81,40 +85,36 @@ test("LIRA-382 payout '+ Extra' 0.10 on an OMT receive of $102.90: pays $103.00,
   await page.getByPlaceholder("Optional").first().fill(ref);
   await payMethod(page, 0).selectOption("CASH");
 
-  // The line sits under the total, empty by default.
-  const line = page.getByTestId("payout-extra-less");
+  // The shared line sits under the total, empty by default; the LIRA-382
+  // line is not drawn on this fee payout (rule 24 guard).
+  const line = page.getByTestId("payout-adjust-line");
   await expect(line).toBeVisible();
-  const field = line.getByTestId("payout-extra-less-input");
+  await expect(page.getByTestId("payout-extra-less")).toHaveCount(0);
+  const field = line.locator('input[inputmode="decimal"]');
   await expect(field).toHaveValue("");
 
   const before = await lastTxnId(day);
   const d0 = await drawers(day);
-  const expBefore = new Set((await roundingExpenses(day)).map((e) => e.id));
+  const expBefore = new Set((await discountExpenses(day)).map((e) => e.id));
 
-  const extra = line.getByTestId("discount-mode-extra");
-  if ((await extra.getAttribute("aria-pressed")) !== "true") {
-    await extra.click();
+  const discount = line.getByTestId("discount-mode-discount");
+  if (
+    (await discount.count()) > 0 &&
+    (await discount.getAttribute("aria-pressed")) !== "true"
+  ) {
+    await discount.click();
   }
   await field.fill("0.10");
   await field.blur();
   await expect(payAmount(page, 0)).toHaveValue(/^103(\.00?)?$/);
-  await expect(page.getByTestId("payout-you-pay")).toContainText("103.00");
-  await expect(page.getByTestId("payout-roundup-summary")).toBeVisible();
-
-  // What's new screenshot (rule 30): the real receive screen, landscape.
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await expect(field).toHaveValue("0.10");
-  await page
-    .getByTestId("multi-payment-input")
-    .first()
-    .evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await page.screenshot({ path: SCREENSHOT });
 
   const res = waitPost(page, "/api/services/transactions");
   await page.getByRole("button", { name: "Record Receive" }).click();
   const { body, request } = await res;
   expect(body.success, JSON.stringify(body)).toBeTruthy();
   expect(request.rounding_given_usd, JSON.stringify(request)).toBe(0.1);
+  expect(request.payout_adjustment, JSON.stringify(request)).toBe(true);
+  expect(request.kept_change_usd, JSON.stringify(request)).toBeUndefined();
   expect(request.payments, JSON.stringify(request)).toEqual([
     expect.objectContaining({
       method: "CASH",
@@ -139,11 +139,11 @@ test("LIRA-382 payout '+ Extra' 0.10 on an OMT receive of $102.90: pays $103.00,
     103,
     -1,
   );
-  // Exactly −103.00 — the rounding expense is not a second drawer move.
+  // Exactly −103.00 — the discount expense is not a second drawer move.
   expectMoved(await drawers(day), d0, drawer, "USD", -103);
 
-  // One new $0.10 "Change rounding" expense, by identity.
-  const added = (await roundingExpenses(day)).filter(
+  // One new $0.10 "Discount given" expense, by identity.
+  const added = (await discountExpenses(day)).filter(
     (e) => !expBefore.has(e.id),
   );
   expect(added, JSON.stringify(added)).toHaveLength(1);
@@ -153,7 +153,7 @@ test("LIRA-382 payout '+ Extra' 0.10 on an OMT receive of $102.90: pays $103.00,
   await page.getByRole("button", { name: "History" }).click();
   await expect(
     page
-      .locator("tr", { hasText: "Change rounding" })
+      .locator("tr", { hasText: "Discount given" })
       .filter({ hasText: "0.10" })
       .first(),
   ).toBeVisible({ timeout: 20_000 });

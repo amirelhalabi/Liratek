@@ -36,6 +36,8 @@ const refund: OfflineBinding = {
       refundUnitExtras: p.unitExtras,
       exchangeRate: p.exchangeRate,
       keptChange: keptChange(p.keptChange),
+      refundDiscount: p.refundDiscount,
+      refundExtra: p.refundExtra,
     });
     return { success: true, refundId };
   },
@@ -55,6 +57,8 @@ const refundItem: OfflineBinding = {
       unitExtras: p.unitExtras,
       exchangeRate: p.exchangeRate,
       keptChange: keptChange(p.keptChange),
+      refundDiscount: p.refundDiscount,
+      refundExtra: p.refundExtra,
       userId: ctx.actorUserId,
     }) as unknown as BindingResult;
   },

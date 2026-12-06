@@ -1,3 +1,4 @@
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import { isOfflineReplay } from "../db/replayGuard.js";
 import {
   MAINTENANCE_ALREADY_PAID_ERROR,
@@ -348,6 +349,17 @@ export class MaintenanceService {
         // is unaffected.
         if (params.id && wantsToCharge && this.repo.isJobCharged(params.id)) {
           throw new Error(MAINTENANCE_ALREADY_PAID_ERROR);
+        }
+        // LIRA-412 (FR-004): the owner's discount / extra switches — only on
+        // the save that books the charge, so a status / notes edit of a job
+        // saved with a discount stays possible (a switch never changes past
+        // bookings). Thrown inside the transaction: nothing above commits.
+        if (wantsToCharge) {
+          const adjustmentRefusal = paymentAdjustmentRefusal({
+            hasDiscount: anyPositiveAmount(maintenanceDiscountOf(params)),
+            hasExtra: anyPositiveAmount(params.extra_usd, params.extra_lbp),
+          });
+          if (adjustmentRefusal) throw new Error(adjustmentRefusal);
         }
         // LIRA-296: a job opened by a live warranty claim is free for the
         // customer — its cost is the warranty's (WARRANTY_COST), never a

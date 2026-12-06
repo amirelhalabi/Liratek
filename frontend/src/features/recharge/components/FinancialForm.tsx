@@ -11,7 +11,10 @@ import {
   Select,
   ConfirmModal,
   PaymentNoteField,
+  type Money,
+  type MultiPaymentAdjust,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { PaymentSheet, type PaymentSheetItem } from "./PaymentSheet";
 import { PROVIDER_BRANDS } from "@/shared/brand/providerBrands";
 import { fetchClientVouchers } from "@/shared/utils/clientVouchers";
@@ -1168,6 +1171,32 @@ export function FinancialForm({
     initialPaymentMethod,
   });
 
+  // LIRA-412 — the sheet's Discount / Extra line. Discount on a one-currency
+  // basket or a single sale, capped at the profit; "+ Extra" on a walk-in
+  // sale only (a session or a partner order never opens this sheet; a
+  // RECEIVE is the shop paying out, never an extra).
+  const sheetAdjust = (
+    discountOn: boolean,
+    discountMax: number,
+    discountCurrency: string,
+  ): MultiPaymentAdjust => ({
+    ...(discountOn
+      ? {
+          discount: {
+            onChange: (d: Money[]) => setDiscount(adjustAmount(d)),
+            max: [{ amount: discountMax, currency: discountCurrency }],
+          },
+        }
+      : {}),
+    ...(!activeSession && !forPartner && (serviceType || "SEND") === "SEND"
+      ? {
+          extra: {
+            onChange: (e: Money[]) => setExtraCharge(adjustAmount(e)),
+          },
+        }
+      : {}),
+  });
+
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -1706,8 +1735,11 @@ export function FinancialForm({
                 totalAmount: basketSheet.totalAmount,
                 totalAmountCurrency: basketSheet.currency,
                 currency: basketSheet.currency,
-                showDiscount: basketSheet.singleCurrency,
-                maxDiscount: basketSheet.maxDiscount,
+                adjust: sheetAdjust(
+                  basketSheet.singleCurrency,
+                  basketSheet.maxDiscount,
+                  basketSheet.currency,
+                ),
               }
             : {
                 subtitle: t("financial.itemsSubtitle", {
@@ -1718,8 +1750,7 @@ export function FinancialForm({
                 totalAmount: totalPrice,
                 totalAmountCurrency: currency,
                 currency,
-                showDiscount: true,
-                maxDiscount,
+                adjust: sheetAdjust(true, maxDiscount, currency),
               })}
           onKeptChange={setKeptChange}
           onReturnChange={setReturnLegs}
@@ -1735,15 +1766,6 @@ export function FinancialForm({
           // enough for an automatic debt row, so `autoDebtRemainder` stays
           // the builder's.
           hasClient={sheetClient.hasClient || !!activeSession?.customer_name}
-          onDiscountChange={setDiscount}
-          // LIRA-319: "− Discount | + Extra" on a walk-in sale only (a
-          // session or a partner order never opens this sheet; a RECEIVE is
-          // the shop paying out, never an extra).
-          {...(!activeSession &&
-          !forPartner &&
-          (serviceType || "SEND") === "SEND"
-            ? { onExtraChange: setExtraCharge }
-            : {})}
           onPaymentChange={setPaymentLines}
         >
           <div className="space-y-2">

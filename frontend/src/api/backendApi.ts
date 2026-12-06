@@ -271,6 +271,7 @@ import type {
   RefundKeptChangeInput,
   // LIRA-342 — the customer gives change back during a refund (rule 21).
   RefundAddedChangeInput,
+  RefundAdjustInput,
   // LIRA-232 phase 2 (SESSION_ITEM_REFUND_PLAN.md §7) — session-basket
   // single-item refund payload (derived from the core schema, rule 21) +
   // result/preview shapes (derived from the repository, rule 21).
@@ -1687,7 +1688,43 @@ export async function refundSale(
    *  `saleRefundSchema`, rule 21); rides only when present. */
   addedChange?: SaleRefundPayload["addedChange"],
   opts?: WriteOptions,
+  /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`): the IPC
+   *  channel's 7th / 8th positional arguments, or the REST body's
+   *  `refundDiscount` / `refundExtra` keys. Rides only when present. */
+  adjust?: RefundAdjustInput,
 ): Promise<{ success: boolean; refundId?: number; error?: string }> {
+  if (adjust !== undefined) {
+    return ipcOrHttp(
+      async () =>
+        getElectronApi().sales.refund(
+          saleId,
+          refundLegs,
+          unitExtras,
+          exchangeRate,
+          keptChange,
+          addedChange,
+          adjust.refundDiscount ?? undefined,
+          adjust.refundExtra ?? undefined,
+        ),
+      async () =>
+        requestJson<{ success: boolean; refundId?: number; error?: string }>(
+          `/api/sales/${saleId}/refund`,
+          {
+            method: "POST",
+            idempotencyKey: opts?.idempotencyKey,
+            body: {
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+              keptChange,
+              addedChange,
+              refundDiscount: adjust.refundDiscount ?? undefined,
+              refundExtra: adjust.refundExtra ?? undefined,
+            },
+          },
+        ),
+    );
+  }
   return ipcOrHttp(
     async () =>
       addedChange !== undefined
@@ -1767,7 +1804,44 @@ export async function refundSaleItem(
    *  existing call is unchanged. */
   keptChange?: SaleRefundItemPayload["keptChange"],
   opts?: WriteOptions,
+  /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`); rides only
+   *  when present. */
+  adjust?: RefundAdjustInput,
 ): Promise<{ success: boolean; refundId?: number; error?: string }> {
+  if (adjust !== undefined) {
+    return ipcOrHttp(
+      async () =>
+        getElectronApi().sales.refundItem(
+          saleId,
+          saleItemId,
+          refundQuantity,
+          refundLegs,
+          unitExtras,
+          exchangeRate,
+          keptChange,
+          adjust.refundDiscount ?? undefined,
+          adjust.refundExtra ?? undefined,
+        ),
+      async () =>
+        requestJson<{ success: boolean; refundId?: number; error?: string }>(
+          `/api/sales/${saleId}/refund-item`,
+          {
+            method: "POST",
+            idempotencyKey: opts?.idempotencyKey,
+            body: {
+              saleItemId,
+              refundQuantity,
+              refundLegs,
+              unitExtras,
+              exchangeRate,
+              ...(keptChange !== undefined ? { keptChange } : {}),
+              refundDiscount: adjust.refundDiscount ?? undefined,
+              refundExtra: adjust.refundExtra ?? undefined,
+            },
+          },
+        ),
+    );
+  }
   return ipcOrHttp(
     async () =>
       keptChange !== undefined
@@ -5123,7 +5197,43 @@ export async function refundTransaction(
    *  schema, `refundAddedChangeSchema`). Rides only when present. */
   addedChange?: RefundAddedChangeInput,
   opts?: WriteOptions,
+  /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`): the IPC
+   *  channel's 7th / 8th positional arguments, or the REST body's
+   *  `refundDiscount` / `refundExtra` keys. Rides only when present. */
+  adjust?: RefundAdjustInput,
 ) {
+  if (adjust !== undefined) {
+    return ipcOrHttp(
+      async () =>
+        getElectronApi().transactions.refund(
+          id,
+          refundLegs,
+          unitExtras,
+          exchangeRate,
+          keptChange,
+          addedChange,
+          adjust.refundDiscount ?? undefined,
+          adjust.refundExtra ?? undefined,
+        ),
+      async () =>
+        requestJson<{ success: boolean; refundId?: number; error?: string }>(
+          `/api/transactions/${id}/refund`,
+          {
+            method: "POST",
+            idempotencyKey: opts?.idempotencyKey,
+            body: {
+              refundLegs,
+              refundUnitExtras: unitExtras,
+              exchangeRate,
+              keptChange,
+              ...(addedChange !== undefined ? { addedChange } : {}),
+              refundDiscount: adjust.refundDiscount ?? undefined,
+              refundExtra: adjust.refundExtra ?? undefined,
+            },
+          },
+        ),
+    );
+  }
   if (isElectron()) {
     return addedChange !== undefined
       ? (window as any).api.transactions.refund(

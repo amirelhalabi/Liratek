@@ -21,6 +21,7 @@
  * Rule 17: run against the pre-change form first — see the task report.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { useState } from "react";
 import { render, act } from "@testing-library/react";
 import type { PaymentLine } from "@liratek/ui";
@@ -28,9 +29,7 @@ import { CryptoForm } from "../CryptoForm";
 
 interface SheetProps {
   totalAmount?: number;
-  showDiscount?: boolean;
-  maxDiscount?: number;
-  onDiscountChange?: (d: number) => void;
+  adjust?: MultiPaymentAdjust;
   counterFlow?: {
     totalAmount: number;
     seedLines?: Array<{ method: string; currencyCode: string; amount: number }>;
@@ -191,17 +190,25 @@ describe("CryptoForm — a walk-in cash-out has no fee Discount (LIRA-365)", () 
 
   it("fee on top: 100 USDT + $2 fee — no fee Discount; a stray one keeps the payout at $100", () => {
     render(<Harness />);
-    expect(mockSheetProps.last?.showDiscount).toBe(false);
+    expect(mockSheetProps.last?.adjust?.discount).toBeUndefined();
     expect(mockSheetProps.last?.totalAmount).toBe(100);
-    act(() => mockSheetProps.last?.onDiscountChange?.(0.5));
+    act(() =>
+      mockSheetProps.last?.adjust?.discount?.onChange([
+        { amount: 0.5, currency: "USD" },
+      ]),
+    );
     expect(mockSheetProps.last?.totalAmount).toBe(100);
   });
 
   it("customer pays the fee separately: the fee line stays $2 (the Discount is in Customer pays)", () => {
     render(<Harness separately />);
-    expect(mockSheetProps.last?.showDiscount).toBe(false);
+    expect(mockSheetProps.last?.adjust?.discount).toBeUndefined();
     expect(mockSheetProps.last?.counterFlow?.totalAmount).toBe(102);
-    act(() => mockSheetProps.last?.onDiscountChange?.(0.5));
+    act(() =>
+      mockSheetProps.last?.adjust?.discount?.onChange([
+        { amount: 0.5, currency: "USD" },
+      ]),
+    );
     expect(mockSheetProps.last?.totalAmount).toBe(100);
     expect(mockSheetProps.last?.counterFlow?.totalAmount).toBe(102);
     expect(mockSheetProps.last?.counterFlow?.seedLines).toEqual([
@@ -213,6 +220,6 @@ describe("CryptoForm — a walk-in cash-out has no fee Discount (LIRA-365)", () 
   it("inside a customer session the cash-out sheet offers no discount (the basket books none)", () => {
     mockActiveSession = { id: 1 };
     render(<Harness />);
-    expect(mockSheetProps.last?.showDiscount).toBe(false);
+    expect(mockSheetProps.last?.adjust?.discount).toBeUndefined();
   });
 });

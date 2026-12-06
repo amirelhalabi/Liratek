@@ -148,10 +148,14 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
    * LIRA-310 (T009) — Waive on the Debts "Process Repayment" modal, REWRITTEN
    * for LIRA-372 (owner 2026-11-05, rule 24): no settle screen shows Waive
    * any more; the cashier types the discount in the shared Discount line and
-   * the payment follows it. These cases are now guards that Waive is NOT
-   * offered for a short payment (mixed currency, picker, typed discount, and
-   * cash-out), and that a short payment is sent as typed, with no discount
-   * invented for the gap.
+   * the payment follows it.
+   *
+   * LIRA-412 (FR-007, owner 2026-12-06) brings Waive BACK, as a button inside
+   * the payment box's own Discount side: it adds each currency's gap to that
+   * currency's Discount. These cases now check Waive is offered for a small
+   * short payment (mixed currency, picker, after a typed discount) and never
+   * on a cash-out, and that a short payment NOT waived is still sent as
+   * typed, with no discount invented for the gap.
    *
    * Rendered with the REAL repayment modal and payment sheet. Payload field
    * names are read through addRepaymentSchema (rule 24); the useApi() mock
@@ -234,7 +238,7 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
   const sent = () =>
     addRepaymentSchema.parse(mockAddRepayment.mock.calls[0][0]);
 
-  it("$1.50 + 30,000 LBP left: no Waive; the short payment is sent as typed, no discount", async () => {
+  it("$1.50 + 30,000 LBP left: Waive is offered, but unclicked the short payment is sent as typed, no discount", async () => {
     setDebt([], 11.5, 120_000);
     render(<Debts />);
     fireEvent.click(await screen.findByText("Settle Debt"));
@@ -243,7 +247,7 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
     typeAmount("10", 0);
     typeAmount("90000", 1);
     await screen.findByTestId("remaining-row");
-    expect(waive()).not.toBeInTheDocument();
+    expect(waive()).toBeInTheDocument();
     expect(discountBox("Amount (USD)").value).toBe("");
     fireEvent.click(confirm());
     await waitFor(() => expect(mockAddRepayment).toHaveBeenCalledTimes(1));
@@ -253,7 +257,7 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
     expect(p.amountLBP).toBeCloseTo(90_000, 0);
   });
 
-  it("a typed discount moves the payment; a later short payment shows no Waive", async () => {
+  it("a typed discount moves the payment; Waive on a later short payment adds the gap to it", async () => {
     setDebt([], 20, 0);
     render(<Debts />);
     fireEvent.click(await screen.findByText("Settle Debt"));
@@ -262,10 +266,11 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
     await waitFor(() => expect(amountValue()).toBe("19"));
     typeAmount("17");
     await screen.findByTestId("remaining-row");
-    expect(waive()).not.toBeInTheDocument();
+    fireEvent.click(waive()!);
+    await waitFor(() => expect(discountBox("Amount (USD)").value).toBe("3"));
   });
 
-  it("LIRA-308 picker kept: a short payment on a ticked item shows no Waive", async () => {
+  it("LIRA-308 picker kept: a short payment on a ticked item offers Waive", async () => {
     setDebt([OMT], 135, 0);
     render(<Debts />);
     fireEvent.click(await screen.findByText("Settle Debt"));
@@ -273,7 +278,7 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
     await waitFor(() => expect(amountValue()).toBe("135"));
     typeAmount("133.5");
     await screen.findByTestId("remaining-row");
-    expect(waive()).not.toBeInTheDocument();
+    expect(waive()).toBeInTheDocument();
   });
 
   it("no Waive on a cash-out (payout)", async () => {
@@ -295,7 +300,7 @@ describe("Debts.lira310WaiveTicked (LIRA-310)", () => {
    * LIRA-310 follow-up (owner decision 2026-10-12) — Waive covered ONLY the
    * ticked items. REWRITTEN for LIRA-372 (owner 2026-11-05, rule 24): Waive
    * is gone from every settle screen. The "$1.50 on ticked" remaining row
-   * stays (it is driven by `waiveTotals`), but it carries no Waive button;
+   * stays (it is driven by `adjust.waive.totals`), but it carries no Waive button;
    * the cashier types a discount instead, and the payment follows it.
    *
    * Owner example kept: the client owes a $14 sale (unticked) and a $20 Loto
@@ -415,13 +420,13 @@ describe("Debts.lira310WaiveTicked (LIRA-310)", () => {
     expect(box(SALE).checked).toBe(false);
   }
 
-  it('owner example: $18.50 paid on the ticked $20 Loto ticket → "$1.50 on ticked" with no Waive; a $1.50 discount settles it', async () => {
+  it('owner example: $18.50 paid on the ticked $20 Loto ticket → "$1.50 on ticked" with Waive (LIRA-412); a $1.50 discount settles it', async () => {
     await openWithLotoTicked();
     typeAmount("18.5");
     await waitFor(() => expect(tickedRow()).toBeInTheDocument());
     expect(tickedRow()!.textContent).toContain("on ticked");
     expect(tickedRow()!.textContent).toContain("1.50");
-    expect(waive()).not.toBeInTheDocument();
+    expect(waive()).toBeInTheDocument();
     // The cashier types the discount; the payment follows to 18.50.
     fireEvent.change(discountBox("Amount (USD)"), { target: { value: "1.5" } });
     await waitFor(() => expect(amountValue()).toBe("18.5"));
@@ -573,7 +578,8 @@ describe("Debts.lira318Forgive (LIRA-318)", () => {
     expect(screen.queryByText("Forgive (no cash)")).toBeNull();
     expect(screen.getByTestId("settle-discount-line")).toBeInTheDocument();
     expect(screen.getByTestId("settle-discount-usd")).toBeInTheDocument();
-    expect(screen.getByTestId("settle-discount-lbp")).toBeInTheDocument();
+    // LIRA-412 — one field per currency OWED: a USD-only debt has no LBP one.
+    expect(screen.queryByTestId("settle-discount-lbp")).toBeNull();
   });
 
   it("typing more than the $5 cap shows the cap note; within it the note goes away", async () => {
@@ -771,13 +777,13 @@ describe("Debts.lira372Discount (LIRA-372)", () => {
     await waitFor(() => expect(amountValue()).toBe("412.5"));
   }
 
-  it("the line is labelled Discount, with a USD and an LBP field", async () => {
+  it("the line is labelled Discount, with a field per currency owed (LIRA-412)", async () => {
     await openSettle(100);
     const line = screen.getByTestId("settle-discount-line");
     expect(line.textContent).toContain("Discount");
     expect(screen.queryByText("Forgive (no cash)")).toBeNull();
     expect(discountUsd()).toBeInTheDocument();
-    expect(discountLbp()).toBeInTheDocument();
+    expect(screen.queryByTestId("settle-discount-lbp")).toBeNull();
   });
 
   it("typed 20 on a $100 due is capped at $5 with the note, and 5 is sent", async () => {
@@ -830,11 +836,12 @@ describe("Debts.lira372Discount (LIRA-372)", () => {
     expect(confirm().disabled).toBe(false);
   });
 
-  it("no Waive button on a payment $2 short", async () => {
+  it("LIRA-412 — Waive inside the Discount closes a payment $2 short", async () => {
     await openSettle(100);
     typeAmount("98");
     await screen.findByTestId("remaining-row");
-    expect(screen.queryByTestId("waive-remaining")).toBeNull();
+    fireEvent.click(screen.getByTestId("waive-remaining"));
+    await waitFor(() => expect(discountUsd().value).toBe("2"));
   });
 
   it("two-currency due ($11.50 + 120,000 LBP): a USD discount lowers only the USD line", async () => {

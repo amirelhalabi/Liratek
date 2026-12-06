@@ -56,6 +56,9 @@ export default function ShopConfig() {
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
   const [voiceBotEnabled, setVoiceBotEnabled] = useState(true);
   const [allowOutOfStockSales, setAllowOutOfStockSales] = useState(false);
+  // LIRA-412: shop-wide Discount / Extra switches; missing = on.
+  const [allowPaymentDiscount, setAllowPaymentDiscount] = useState(true);
+  const [allowPaymentExtra, setAllowPaymentExtra] = useState(true);
 
   // Print settings
   const [printers, setPrinters] = useState<
@@ -106,6 +109,8 @@ export default function ShopConfig() {
       setCustomerSessions(map.get("feature_customer_sessions") !== "disabled");
       setAutoCheckUpdates(map.get("auto_check_updates") !== "0");
       setAllowOutOfStockSales(map.get("allow_out_of_stock_sales") === "1");
+      setAllowPaymentDiscount(map.get("allow_payment_discount") !== "disabled");
+      setAllowPaymentExtra(map.get("allow_payment_extra") !== "disabled");
       setReceiptPrinter((map.get("receipt_printer") as string) || "");
       setBarcodePrinter((map.get("barcode_printer") as string) || "");
       setAlfaCreditCost((map.get("alfa_credit_cost_lbp") as string) || "85000");
@@ -214,6 +219,14 @@ export default function ShopConfig() {
         api.updateSetting(
           "allow_out_of_stock_sales",
           allowOutOfStockSales ? "1" : "0",
+        ),
+        api.updateSetting(
+          "allow_payment_discount",
+          allowPaymentDiscount ? "enabled" : "disabled",
+        ),
+        api.updateSetting(
+          "allow_payment_extra",
+          allowPaymentExtra ? "enabled" : "disabled",
         ),
         api.updateSetting("receipt_printer", receiptPrinter),
         api.updateSetting("barcode_printer", barcodePrinter),
@@ -732,6 +745,58 @@ export default function ShopConfig() {
               className={clsx(
                 "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform",
                 allowOutOfStockSales ? "translate-x-5" : "translate-x-0.5",
+              )}
+            />
+          </div>
+        </label>
+        <label className="flex items-center justify-between cursor-pointer group">
+          <div className="flex items-center gap-3">
+            <div>
+              <span className="text-sm text-white">{t("shop.allowDiscount")}</span>
+              <p className="text-xs text-slate-500">{t("shop.allowDiscountHint")}</p>
+            </div>
+          </div>
+          <div
+            role="switch"
+            aria-checked={allowPaymentDiscount}
+            aria-label={t("shop.allowDiscount")}
+            data-testid="shop-allow-discount"
+            className={clsx(
+              "relative w-10 h-5 rounded-full transition-colors",
+              allowPaymentDiscount ? "bg-violet-600" : "bg-slate-600",
+            )}
+            onClick={() => setAllowPaymentDiscount(!allowPaymentDiscount)}
+          >
+            <div
+              className={clsx(
+                "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform",
+                allowPaymentDiscount ? "translate-x-5" : "translate-x-0.5",
+              )}
+            />
+          </div>
+        </label>
+        <label className="flex items-center justify-between cursor-pointer group">
+          <div className="flex items-center gap-3">
+            <div>
+              <span className="text-sm text-white">{t("shop.allowExtra")}</span>
+              <p className="text-xs text-slate-500">{t("shop.allowExtraHint")}</p>
+            </div>
+          </div>
+          <div
+            role="switch"
+            aria-checked={allowPaymentExtra}
+            aria-label={t("shop.allowExtra")}
+            data-testid="shop-allow-extra"
+            className={clsx(
+              "relative w-10 h-5 rounded-full transition-colors",
+              allowPaymentExtra ? "bg-violet-600" : "bg-slate-600",
+            )}
+            onClick={() => setAllowPaymentExtra(!allowPaymentExtra)}
+          >
+            <div
+              className={clsx(
+                "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform",
+                allowPaymentExtra ? "translate-x-5" : "translate-x-0.5",
               )}
             />
           </div>

@@ -48,7 +48,12 @@ import {
 } from "../db/systemSuppliers.js";
 import { financialLogger } from "../utils/logger.js";
 import { shopDayLabel } from "../utils/calendarDate.js";
-import { buildCounterpartyMetadata } from "../validators/counterparty.js";
+import {
+  buildCounterpartyMetadata,
+  settleExtraCapError,
+  SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
+} from "../validators/counterparty.js";
+import { bookSettleExtraPaidExpense } from "./settleExtraExpense.js";
 import { isWithinShortfallMax, SHORTFALL_MAX } from "../validators/exchange.js";
 import { allocateFifo } from "../utils/fifoCoverage.js";
 import { allocateProportional } from "../utils/largestRemainder.js";
@@ -1279,6 +1284,11 @@ export interface SettleAccountCurrencySectionData {
   payments: NonNullable<SettleAccountData["payments"]>;
   commission?: number;
   waive?: number;
+  /** LIRA-412 (FR-011) — Extra: the payer pays this much MORE than owed, in
+   *  this section's currency. Rows close at what was owed; COLLECT books it
+   *  as income (`extra_*` on the settlement), PAY as a books-only "Extra
+   *  paid" expense. Never with `waive`, never with `sms_amount`. */
+  extra?: number;
   /** LIRA-370 — OMT's SMS figure for this currency, OMT's sign (+ the shop
    *  pays, − OMT pays). The server derives the commission from it. */
   sms_amount?: number;
@@ -1366,6 +1376,9 @@ interface AmountFirstCurrencyMeta {
   waive: number;
   /** In flow terms: + paid / collected beyond what was owed. */
   extra: number;
+  /** LIRA-412 — the settle Extra (magnitude), present only when entered.
+   *  Not `extra` above: that is the LIRA-315 overpay on the account. */
+  settle_extra?: number;
   /** LIRA-343: account credit this section actually used (magnitude);
    *  present only when account rows were in scope or credit was asked for. */
   account_credit_applied?: number;
@@ -1419,6 +1432,8 @@ interface AmountFirstSectionPlan {
   meta: AmountFirstCurrencyMeta;
   /** +1 PAY (the shop pays OMT in this currency), −1 COLLECT. */
   dirSign: 1 | -1;
+  /** LIRA-412 — the settle Extra in this currency (magnitude, 0 = none). */
+  settleExtra: number;
   /** LIRA-370 — owed shares this settlement collects (profit now). */
   sharesToClear?: AccountOwedShare[];
   /** LIRA-370 — shares this settlement leaves owed by OMT (no profit). */
@@ -7664,6 +7679,17 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
       };
       const perCurrency: Record<string, AmountFirstCurrencyMeta> = {};
       for (const p of plans) perCurrency[p.currency] = p.meta;
+      // LIRA-412 — the settle Extra by who paid it: COLLECT = income on
+      // this transaction, PAY = a books-only expense (step 10b).
+      const extraOf = (dir: 1 | -1, c: "USD" | "LBP") =>
+        plans
+          .filter((p) => p.dirSign === dir && p.currency === c)
+          .reduce((s, p) => s + p.settleExtra, 0);
+      const settleExtraIncome = {
+        usd: extraOf(-1, "USD"),
+        lbp: extraOf(-1, "LBP"),
+      };
+      const settleExtraPaid = { usd: extraOf(1, "USD"), lbp: extraOf(1, "LBP") };
       // LIRA-370 — the commission the server worked out from the SMS (the
       // client may not have sent one) is what the summary shows.
       const summarySections: NonNullable<SettleAccountRequest["per_currency"]> =
@@ -7686,6 +7712,15 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
         amount_lbp: applied.lbp,
         profit_usd: commission.usd + cashout.usd,
         profit_lbp: commission.lbp + cashout.lbp,
+        // LIRA-412 (FR-011) — the supplier paid an Extra: shop income,
+        // counted by `extraChargeProfit` (never also in profit_*). Leaves
+        // with the ACTIVE row on void; the REFUND row negates it.
+        ...(settleExtraIncome.usd > 0 || settleExtraIncome.lbp > 0
+          ? {
+              extra_usd: settleExtraIncome.usd,
+              extra_lbp: settleExtraIncome.lbp,
+            }
+          : {}),
         ...cashierRateStamp(data.exchange_rate),
         summary,
         // LIRA-329: the note as TYPED (not the default wording above), the
@@ -7984,6 +8019,23 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
         );
       }
 
+      // ── 10b. LIRA-412 — the shop paid an Extra: a books-only "Extra
+      //        paid" expense linked to this settlement's anchor (the legs
+      //        already moved the drawer). Reversal owner: the settlement's
+      //        void / refund → `_cascadeExpenseSiblingVoid` (rule 20). ──────
+      bookSettleExtraPaidExpense({
+        parentSourceTable: "supplier_ledger",
+        parentSourceId: anchorLedgerId,
+        counterpartyName: parent.name,
+        amount: settleExtraPaid,
+        userId: data.created_by,
+        transactionTime: customAt,
+        extraMetadata: {
+          account_supplier_id: accountId,
+          settlement_transaction_id: txnId,
+        },
+      });
+
       // ── 11. Extra goes on the account (LIRA-315), per currency, each
       //       row with its own LEDGER sign (so a PAY section's change in
       //       the other currency, or a COLLECT section's extra, lands right
@@ -8234,6 +8286,26 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
     const dirSign = section.direction === "PAY" ? 1 : -1;
     let commission = section.commission ?? 0;
     const waive = section.waive ?? 0;
+    // LIRA-412 (FR-011) — the settle Extra: taken off the money before the
+    // allocator sees it, so the rows close at what was owed and no LIRA-315
+    // overpay credit is booked for it.
+    const settleExtra = roundMoney(Math.abs(section.extra ?? 0), currency);
+    if (settleExtra > eps) {
+      const capError = settleExtraCapError(settleExtra, currency);
+      if (capError) throw new DatabaseError(capError);
+      if (waive > 0) {
+        throw new DatabaseError(
+          `${SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE} (Account settlement: ${label} ` +
+            "extra with waive)",
+        );
+      }
+      if (section.sms_amount !== undefined) {
+        throw new DatabaseError(
+          "An extra can't be added when settling from OMT's SMS amount. " +
+            `(Account settlement: ${label} extra with sms_amount)`,
+        );
+      }
+    }
 
     const inCurrency = (list: AccountUnsettledRow[]) =>
       list.filter((r) => Math.abs(rowRemaining(r, currency)) > eps);
@@ -8392,7 +8464,15 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
       if (isReturnLeg(leg)) outSame += Math.abs(leg.amount);
       else inSame += Math.abs(leg.amount);
     }
-    const paid = dirSign * (inSame - outSame);
+    if (settleExtra > eps && inSame - outSame < settleExtra - eps) {
+      throw new DatabaseError(
+        `The payment is less than the extra. Pay what is owed plus the extra ` +
+          `of ${fmt(settleExtra)}. (Account settlement: ${label} paid ` +
+          `${inSame - outSame} with extra ${settleExtra})`,
+      );
+    }
+    const paid =
+      dirSign * (inSame - outSame - (settleExtra > eps ? settleExtra : 0));
 
     const alloc = allocateAccountSettlement({
       currency,
@@ -8466,6 +8546,26 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
     // read; profit with no transfer to attach it to would desync them).
     // LIRA-384: refused (or spread over the other currency's transfers)
     // after every section is planned — `_spreadCrossCurrencyCommission`.
+    // LIRA-412 — an Extra is paid on top of the WHOLE amount owed: the
+    // picked rows close exactly (no part payment, no overpay credit too).
+    if (settleExtra > eps) {
+      if (Math.abs(owedNet) <= eps) {
+        throw new DatabaseError(
+          "There is nothing owed to add an extra to. (Account settlement: " +
+            `nothing owed in ${label})`,
+        );
+      }
+      if (
+        Math.abs(alloc.remaining_after) > eps ||
+        Math.abs(alloc.extra) > eps
+      ) {
+        throw new DatabaseError(
+          `With an extra, pay exactly what is owed plus the extra of ` +
+            `${fmt(settleExtra)}. (Account settlement: ${label} extra with ` +
+            `remaining ${alloc.remaining_after}, overpay ${alloc.extra})`,
+        );
+      }
+    }
     if (waive > 0) {
       if (Math.abs(alloc.extra) > eps) {
         throw new DatabaseError(
@@ -8515,11 +8615,13 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
       sumBy("PAYMENT") + (covers && dirSign < 0 ? commission : 0);
     const flowExtra = dirSign * alloc.extra;
     if (section.payments.length > 0) {
+      // LIRA-412 — the settle Extra is part of what the legs must pay.
+      const legsOwe = moneyApplied + (settleExtra > eps ? settleExtra : 0);
       const legs = this._resolveSettlementLegs(
         boxLegs,
         currency === "USD"
-          ? { usd: moneyApplied, lbp: 0 }
-          : { usd: 0, lbp: moneyApplied },
+          ? { usd: legsOwe, lbp: 0 }
+          : { usd: 0, lbp: legsOwe },
         {
           context: "Account settlement",
           rate,
@@ -8550,12 +8652,14 @@ export class SupplierRepository extends BaseRepository<SupplierEntity> {
       commissionMembers: commission > 0 ? commissionMembers : [],
       waiveMembers,
       dirSign,
+      settleExtra: settleExtra > eps ? settleExtra : 0,
       meta: {
         direction: section.direction,
         paid: roundMoney(inSame - outSame, currency),
         commission,
         waive,
         extra: roundMoney(flowExtra, currency),
+        ...(settleExtra > eps ? { settle_extra: settleExtra } : {}),
         ...(scope.accountRows.length > 0 || creditUsed > 0
           ? {
               account_credit_applied: roundMoney(

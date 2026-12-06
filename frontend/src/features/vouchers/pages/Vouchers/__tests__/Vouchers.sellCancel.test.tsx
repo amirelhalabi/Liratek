@@ -266,6 +266,118 @@ describe("LIRA-365 US3 — a discount on the voucher sale", () => {
   });
 });
 
+describe("LIRA-412 T033 — an Extra on the voucher sale", () => {
+  it("$50 voucher, $2 Extra, $52 paid: extra_usd 2, no discount_amount", async () => {
+    const { container } = render(<VouchersPage />);
+    await pickAliAndAmount(container, "50");
+    payByCash(container);
+    fireEvent.click(screen.getByTestId("discount-mode-extra"));
+    fireEvent.change(screen.getByLabelText("Extra"), {
+      target: { value: "2" },
+    });
+    setPaymentAmount(container, "52");
+    const submit = screen.getByTestId("voucher-create-submit");
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0];
+    expectSchemaKeys(payload, CREATE_SHAPE);
+    expect(payload).not.toHaveProperty("discount_amount");
+    const parsed = voucherCreateSchema.parse(payload);
+    // The voucher keeps its face value; the customer pays face + extra.
+    expect(parsed.amount).toBe(50);
+    expect(parsed.extra_usd).toBe(2);
+    expect(parsed.payments).toEqual([
+      { method: "CASH", currency_code: "USD", amount: 52 },
+    ]);
+  });
+
+  // The box remounts (fresh, empty Extra) when the amount or currency
+  // changes; the page must not keep sending the old Extra.
+  it("changing the amount after typing an Extra drops the old Extra", async () => {
+    const { container } = render(<VouchersPage />);
+    await pickAliAndAmount(container, "50");
+    payByCash(container);
+    fireEvent.click(screen.getByTestId("discount-mode-extra"));
+    fireEvent.change(screen.getByLabelText("Extra"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(screen.getByTestId("voucher-amount"), {
+      target: { value: "60" },
+    });
+    await screen.findByTestId("multi-payment-input");
+    payByCash(container);
+    setPaymentAmount(container, "60");
+    const submit = screen.getByTestId("voucher-create-submit");
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("extra_usd");
+    expect(payload).not.toHaveProperty("extra_lbp");
+    expect(voucherCreateSchema.parse(payload).payments).toEqual([
+      { method: "CASH", currency_code: "USD", amount: 60 },
+    ]);
+  });
+
+  it("switching currency after typing an Extra drops the old Extra", async () => {
+    const { container } = render(<VouchersPage />);
+    await pickAliAndAmount(container, "50");
+    payByCash(container);
+    fireEvent.click(screen.getByTestId("discount-mode-extra"));
+    fireEvent.change(screen.getByLabelText("Extra"), {
+      target: { value: "2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "LBP" }));
+    fireEvent.change(screen.getByTestId("voucher-amount"), {
+      target: { value: "1000000" },
+    });
+    await screen.findByTestId("multi-payment-input");
+    payByCash(container);
+    setPaymentAmount(container, "1000000");
+    const submit = screen.getByTestId("voucher-create-submit");
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("extra_usd");
+    expect(payload).not.toHaveProperty("extra_lbp");
+  });
+
+  // Variant (rule 28d) — the LBP path; written after the fix, not
+  // failing-first.
+  it("1,000,000 LBP voucher, 100,000 Extra: extra_lbp only, legs 1,100,000", async () => {
+    const { container } = render(<VouchersPage />);
+    await pickAliAndAmount(container, "50");
+    fireEvent.click(screen.getByRole("button", { name: "LBP" }));
+    fireEvent.change(screen.getByTestId("voucher-amount"), {
+      target: { value: "1000000" },
+    });
+    await screen.findByTestId("multi-payment-input");
+    payByCash(container);
+    fireEvent.click(screen.getByTestId("discount-mode-extra"));
+    fireEvent.change(screen.getByLabelText("Extra"), {
+      target: { value: "100000" },
+    });
+    setPaymentAmount(container, "1100000");
+    const submit = screen.getByTestId("voucher-create-submit");
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0];
+    expectSchemaKeys(payload, CREATE_SHAPE);
+    expect(payload).not.toHaveProperty("discount_amount");
+    expect(payload).not.toHaveProperty("extra_usd");
+    const parsed = voucherCreateSchema.parse(payload);
+    expect(parsed.currency).toBe("LBP");
+    expect(parsed.amount).toBe(1_000_000);
+    expect(parsed.extra_lbp).toBe(100_000);
+    expect(parsed.payments).toEqual([
+      { method: "CASH", currency_code: "LBP", amount: 1_100_000 },
+    ]);
+  });
+});
+
 describe("LIRA-366 — the typed note", () => {
   it("the note box sends `typedNote`, not `note`", async () => {
     const { container } = render(<VouchersPage />);

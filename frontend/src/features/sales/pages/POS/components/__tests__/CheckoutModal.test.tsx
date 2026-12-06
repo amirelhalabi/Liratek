@@ -207,7 +207,7 @@ describe("CheckoutModal.discountInPaymentBox (LIRA-318)", () => {
    *
    * Owner 2026-10-13: the POS / Maintenance checkout discount moves out of the
    * "Order Summary" panel and into the payment box, under "Total Amount",
-   * through MultiPaymentInput's `discountRow` slot. The modal still owns the
+   * through MultiPaymentInput's `adjust.pageLine` slot. The modal still owns the
    * value, the `maxDiscount` cap and the payload (`discount`, `final_amount`);
    * typing above the cap now says so ("Capped to max (…)") instead of clamping
    * silently. A partner sale has no payment box, so its discount field stays

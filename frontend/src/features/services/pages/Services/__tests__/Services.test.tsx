@@ -20,11 +20,12 @@ import {
 } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import Services from "../index";
+import { within } from "@testing-library/react";
+import { payoutLegAmounts } from "@/shared/testing/payoutExtraLess";
 import {
-  setPayoutLine,
-  payoutLegAmounts,
-  type PayoutLineSide,
-} from "@/shared/testing/payoutExtraLess";
+  PaymentPolicyProvider,
+  type PaymentPolicy,
+} from "@liratek/ui/payment/PaymentPolicyProvider";
 
 const mockAddOMTTransaction = jest
   .fn()
@@ -281,18 +282,23 @@ describe("Services.addedChangeRealBox (LIRA-336)", () => {
   });
 });
 
-describe("Services.payoutExtraLess (LIRA-382)", () => {
+describe("Services.payoutAdjust (LIRA-412 T037, was LIRA-382)", () => {
   beforeAll(resetBetweenFiles);
 
   /**
-   * Services page (OMT / Whish system RECEIVE) — the "− Less | + Extra" line
-   * on the payout, with the REAL payment box (LIRA-382). Table-driven, the same
-   * cases as every other payout screen: the cashier types in the line, the
-   * payment line follows, and the ONE payload carries the existing
-   * `rounding_given_*` / `kept_change_*` fields, read off the payload after
-   * `createFinancialServiceSchema` parses it (rule 24). Stable `useApi` mock
-   * (rule 25). Rule 17: run against the box without the line first — see the
-   * task report.
+   * Services page (OMT / Whish system RECEIVE) — the payout's
+   * "− Discount | + Extra" line, with the REAL payment box (LIRA-412 T037,
+   * owner 2026-12-06). On this fee payout it REPLACES the LIRA-382
+   * "− Less | + Extra" line: a Discount hands out more (booked "Discount
+   * given"), an Extra hands out less (profit). The ONE payload carries
+   * `payout_adjustment: true` with `rounding_given_*` / `kept_change_*`,
+   * read off the payload after `createFinancialServiceSchema` parses it
+   * (rule 24). Plain note rounding without the line sends no marker.
+   * Rewritten from the LIRA-382 block (rule 24: the old line is now guarded
+   * as absent). Stable `useApi` mock (rule 25).
+   * Rule 17: recorded run on the page before T037 (2026-12-06): "3 failed,
+   * 1 passed" — the box still drew `payout-extra-less` and no
+   * `payout-adjust-line`; the plain-rounding case (no marker) passed.
    */
 
   function receiveButton(): HTMLElement {
@@ -307,24 +313,73 @@ describe("Services.payoutExtraLess (LIRA-382)", () => {
     return b;
   }
 
+  async function openReceive(
+    currency: "USD" | "LBP",
+    owed: string,
+    policy?: PaymentPolicy,
+  ) {
+    render(
+      policy ? (
+        <PaymentPolicyProvider value={policy}>
+          <Services />
+        </PaymentPolicyProvider>
+      ) : (
+        <Services />
+      ),
+    );
+    await waitFor(() => expect(mockGetOMTHistory).toHaveBeenCalled());
+    fireEvent.click(receiveButton());
+    fireEvent.click(screen.getByTestId(`service-currency-${currency}`));
+    fireEvent.change(
+      document.getElementById("service-amount") as HTMLInputElement,
+      { target: { value: owed } },
+    );
+    await screen.findByTestId("payment-summary");
+  }
+
+  /** Type `value` into the fee line's `side`, as the cashier does. */
+  function setAdjust(side: "discount" | "extra", value: string) {
+    const line = screen.getByTestId("payout-adjust-line");
+    const button = within(line).queryByTestId(`discount-mode-${side}`);
+    if (button && button.getAttribute("aria-pressed") !== "true") {
+      fireEvent.click(button);
+    }
+    const input = line.querySelector<HTMLInputElement>(
+      'input[inputmode="decimal"]',
+    )!;
+    fireEvent.change(input, { target: { value } });
+  }
+
+  async function recordAndParse() {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Record Receive/i }));
+    await waitFor(() => expect(mockAddOMTTransaction).toHaveBeenCalledTimes(1));
+    return createFinancialServiceSchema.parse(
+      mockAddOMTTransaction.mock.calls[0][0],
+    );
+  }
+
   type Parsed = ReturnType<typeof createFinancialServiceSchema.parse>;
   const CASES: {
     name: string;
     currency: "USD" | "LBP";
     owed: string;
-    side: PayoutLineSide;
+    side: "discount" | "extra";
     typed: string;
     leg: number;
     check: (p: Parsed) => void;
   }[] = [
     {
-      name: "+ Extra 0.10 on $102.90 → pays $103.00, rounding_given_usd 0.1",
+      name: "Discount 0.10 on $102.90 → hands out $103.00, marker + rounding_given_usd 0.1",
       currency: "USD",
       owed: "102.90",
-      side: "extra",
+      side: "discount",
       typed: "0.10",
       leg: 103,
       check: (p) => {
+        expect(p.payout_adjustment).toBe(true);
         expect(p.rounding_given_usd).toBe(0.1);
         expect(p.rounding_given_lbp ?? 0).toBe(0);
         expect(p.kept_change_usd).toBeUndefined();
@@ -332,13 +387,14 @@ describe("Services.payoutExtraLess (LIRA-382)", () => {
       },
     },
     {
-      name: "− Less 5,000 on 1,345,000 LBP → pays 1,340,000, kept_change_lbp 5000",
+      name: "Extra 5,000 on 1,345,000 LBP → hands out 1,340,000, marker + kept_change_lbp 5000",
       currency: "LBP",
       owed: "1345000",
-      side: "less",
+      side: "extra",
       typed: "5000",
       leg: 1_340_000,
       check: (p) => {
+        expect(p.payout_adjustment).toBe(true);
         expect(p.kept_change_lbp).toBe(5_000);
         expect(p.kept_change_usd ?? 0).toBe(0);
         expect(p.rounding_given_usd).toBeUndefined();
@@ -352,30 +408,17 @@ describe("Services.payoutExtraLess (LIRA-382)", () => {
     mockGetOMTHistory.mockClear();
   });
 
-  describe("Services page — payout '− Less | + Extra' line, real box (LIRA-382)", () => {
+  describe("Services page — payout '− Discount | + Extra' line, real box (LIRA-412)", () => {
     it.each(CASES)("OMT RECEIVE: $name", async (c) => {
-      render(<Services />);
-      await waitFor(() => expect(mockGetOMTHistory).toHaveBeenCalled());
-      fireEvent.click(receiveButton());
-      fireEvent.click(screen.getByTestId(`service-currency-${c.currency}`));
-      fireEvent.change(
-        document.getElementById("service-amount") as HTMLInputElement,
-        { target: { value: c.owed } },
-      );
-      await screen.findByTestId("payout-extra-less");
-      setPayoutLine(c.side, c.typed);
+      await openReceive(c.currency, c.owed);
+      // The LIRA-382 line is replaced on this fee payout.
+      expect(screen.queryByTestId("payout-extra-less")).toBeNull();
+      setAdjust(c.side, c.typed);
       await act(async () => {
         await new Promise((r) => setTimeout(r, 50));
       });
       expect(payoutLegAmounts()).toEqual([c.leg]);
-
-      fireEvent.click(screen.getByRole("button", { name: /Record Receive/i }));
-      await waitFor(() =>
-        expect(mockAddOMTTransaction).toHaveBeenCalledTimes(1),
-      );
-      const p = createFinancialServiceSchema.parse(
-        mockAddOMTTransaction.mock.calls[0][0],
-      );
+      const p = await recordAndParse();
       expect(p.serviceType).toBe("RECEIVE");
       expect(p.payments).toEqual([
         expect.objectContaining({
@@ -385,6 +428,26 @@ describe("Services.payoutExtraLess (LIRA-382)", () => {
         }),
       ]);
       c.check(p);
+    });
+
+    it("OMT RECEIVE: plain note rounding without the line still sends NO marker", async () => {
+      await openReceive("LBP", "1345000");
+      const leg = document.querySelector<HTMLInputElement>(
+        'input[data-testid^="payment-amount-"]',
+      )!;
+      fireEvent.change(leg, { target: { value: "1340000" } });
+      const p = await recordAndParse();
+      expect(p.kept_change_lbp).toBe(5_000);
+      expect(p.payout_adjustment).toBeUndefined();
+    });
+
+    it("OMT RECEIVE: both shop switches off → no line (neither new nor LIRA-382)", async () => {
+      await openReceive("USD", "102.90", {
+        allowDiscount: false,
+        allowExtra: false,
+      });
+      expect(screen.queryByTestId("payout-adjust-line")).toBeNull();
+      expect(screen.queryByTestId("payout-extra-less")).toBeNull();
     });
   });
 });

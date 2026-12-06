@@ -1,3 +1,4 @@
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import type { OmtCoveredType } from "../utils/omtCoveredTypes.js";
 import type {
   SupplierArchiveInput,
@@ -281,6 +282,9 @@ export class SupplierService {
     try {
       if (!data.supplier_id)
         return { success: false, error: "supplier_id is required" };
+      // LIRA-412 (FR-004): the owner's discount switch (settle Discount).
+      const adjustmentRefusal = settleDiscountRefusal(data.discount);
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (!data.financial_service_ids?.length)
         return {
           success: false,
@@ -308,6 +312,23 @@ export class SupplierService {
     try {
       if (!data.account_supplier_id)
         return { success: false, error: "account_supplier_id is required" };
+      // LIRA-412 (FR-004): the owner's discount switch — the whole-row
+      // Discount and every per-currency Waive.
+      const adjustmentRefusal =
+        settleDiscountRefusal(
+          data.discount,
+          data.per_currency?.USD?.waive,
+          data.per_currency?.LBP?.waive,
+        ) ??
+        // LIRA-412 (FR-011): the owner's extra switch — settle Extra.
+        paymentAdjustmentRefusal({
+          hasDiscount: false,
+          hasExtra: anyPositiveAmount(
+            data.per_currency?.USD?.extra,
+            data.per_currency?.LBP?.extra,
+          ),
+        });
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       // LIRA-322 — the amount-first path (per_currency): the repository
       // decides what the money covers, inside its own write transaction;
       // the selections/amount checks below belong to the legacy path only.
@@ -431,6 +452,9 @@ export class SupplierService {
     try {
       if (!data.supplier_id)
         return { success: false, error: "supplier_id is required" };
+      // LIRA-412 (FR-004): the owner's discount switch (bundled Discount).
+      const adjustmentRefusal = settleDiscountRefusal(data.discount);
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       // LIRA-351: Loto is paid only from Settle Account (tied to its days);
       // its old Pay / Receive and the cash side of Add Credit / Debt go.
       if (this.repo.findById(data.supplier_id)?.provider === "LOTO")
@@ -455,6 +479,22 @@ export class SupplierService {
   // branch → postSupplierBundledDiscount) is the only supported forgive-a-payable
   // path now. See BUILD_CONTRACT.md handoffs for every caller that still
   // references the removed method.
+}
+
+/** LIRA-412 — a supplier settle carries a discount when its bundled
+ *  `discount` or any per-currency `waive` is positive. */
+function settleDiscountRefusal(
+  discount: { amount_usd?: number; amount_lbp?: number } | null | undefined,
+  ...waives: Array<number | undefined>
+): string | null {
+  return paymentAdjustmentRefusal({
+    hasDiscount: anyPositiveAmount(
+      discount?.amount_usd,
+      discount?.amount_lbp,
+      ...waives,
+    ),
+    hasExtra: false,
+  });
 }
 
 /** "Set custom time" — the ONE check every supplier form shares (rule 14):

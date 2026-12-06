@@ -49,6 +49,7 @@ import type { CartItem } from "../types/cart";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { formatNumber } from "@liratek/ui/i18n/format";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { Ltr } from "@liratek/ui/components/ui/Ltr";
 
 /** W1.b — snapshot taken BEFORE clearCart()/session-close so the Print
@@ -1546,12 +1547,6 @@ export function SessionCheckoutModal({
                         // the owner's "40$ + 10,000 LBP" example seeds itself.
                         smartSplit: true,
                       }}
-                      // LIRA-319 / LIRA-341: no Waive while an extra or a
-                      // discount is set. waiveDisabled also stops the
-                      // input's built-in waive (it would grow the discount).
-                      {...(extraUSD > 0 || discountUSD > 0
-                        ? { waiveDisabled: true }
-                        : { onWaiveRemaining: handleWaiveRemaining })}
                       // The customer pays the shop: change kept = profit.
                       payer="customer"
                       client={{
@@ -1574,8 +1569,23 @@ export function SessionCheckoutModal({
                       // switch. It adjusts its own total and reports each;
                       // the discount's cap (the basket's profit) is checked
                       // by the server, whose message shows the limit.
-                      onDiscountChange={handleDiscountChange}
-                      onExtraChange={handleExtraChange}
+                      // LIRA-319 / LIRA-341: no Waive while an extra or a
+                      // discount is set (`waive: false` also stops the
+                      // input's built-in waive, which would grow the
+                      // discount); otherwise the page books it as `waived`.
+                      adjust={{
+                        discount: {
+                          onChange: (d) =>
+                            handleDiscountChange(adjustAmount(d)),
+                        },
+                        extra: {
+                          onChange: (e) => handleExtraChange(adjustAmount(e)),
+                        },
+                        waive:
+                          extraUSD > 0 || discountUSD > 0
+                            ? false
+                            : { onWaive: handleWaiveRemaining },
+                      }}
                       label={t("checkout.payment")}
                     />
                   </div>

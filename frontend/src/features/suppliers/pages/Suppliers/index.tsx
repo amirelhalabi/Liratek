@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
 import type { TFunction } from "i18next";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import { Ltr } from "@liratek/ui/components/ui/Ltr";
@@ -11,9 +12,10 @@ import {
   balanceTextColor,
   CounterpartySettleModal,
   PageHeader,
-  SettleDiscountLine,
+  type Money,
   type PaymentLine,
 } from "@liratek/ui";
+import { adjustByCurrency } from "@liratek/ui/payment/adjust";
 import { Plus, ArrowUpRight, ArrowDownLeft, RefreshCw } from "lucide-react";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { useSellRate } from "@/hooks/useSellRate";
@@ -63,7 +65,7 @@ import {
   settleBoxConvertsCurrency,
   isOmtRowCovered,
   settlesByDay,
-  clampSettleDiscount,
+  settleDiscountRoom,
   settleDiscountOverpaid,
   primaryCashDrawerName,
   systemCashDrawerChoiceApplies,
@@ -900,8 +902,15 @@ export default function SuppliersPage() {
   // CQ-10 / LIRA-372: bundled discount on the Pay/Receive form, in
   // payCurrency (the totals here are ALWAYS single-currency — the
   // mixed-balance case already collapses to one net USD figure).
-  // LIRA-372 — the shared Discount line (typed text), both directions.
-  const [cashflowDiscountRaw, setCashflowDiscountRaw] = useState("");
+  // LIRA-372 — the shared Discount, both directions. LIRA-412 (T031): it
+  // lives in the payment box (labelled "Discount", Waive inside); this holds
+  // what the box reports. No Extra here: core's cashflow schema has none.
+  const [cashflowDiscountReport, setCashflowDiscountReport] = useState<
+    Money[]
+  >([]);
+  // LIRA-412 (FR-003) — the shop's "Allow discount" switch: while it is off
+  // the settle Discount lines are not drawn and apply nothing.
+  const { allowDiscount: settleDiscountAllowed } = usePaymentPolicy();
   const [cashflowDiscountReason, setCashflowDiscountReason] = useState("");
   // Owner decision 2026-10-07: the rate the cashier actually used on the
   // Pay/Receive payment input (hand-edited or not — MultiPaymentInput
@@ -912,7 +921,7 @@ export default function SuppliersPage() {
 
   // SUPPLIER_STOCK_INTAKE_PLAN.md owner decision D8: the standalone
   // "Write off" modal (CQ-10) is REMOVED — the bundled Pay-form discount
-  // (cashflowDiscountRaw above, the shared Discount line) is now the
+  // (cashflowDiscountReport above, the box's Discount) is now the
   // ONLY forgiveness path. Do not resurrect a standalone write-off UI here.
 
   // LIRA-080: "Add Credit / Debt" modal (admin+staff). CREDIT = shop owes the
@@ -996,9 +1005,13 @@ export default function SuppliersPage() {
   // LIRA-371 — drawer choice on the batch Settle confirm; SYSTEM per open.
   const [settleCashDrawer, setSettleCashDrawer] =
     useState<CashDrawerChoiceValue>("SYSTEM");
-  // LIRA-372 — the batch Settle's Discount line (shop pays only): typed
-  // text + optional reason, in `settleNetPayCurrency`.
-  const [settleDiscountRaw, setSettleDiscountRaw] = useState("");
+  // LIRA-372 — the batch Settle's Discount (shop pays only) + optional
+  // reason, in `settleNetPayCurrency`. LIRA-412 (T031): it lives in the
+  // payment box (Waive inside); this holds what the box reports. No Extra:
+  // core's batch-settle schema has none.
+  const [settleDiscountReport, setSettleDiscountReport] = useState<Money[]>(
+    [],
+  );
   const [settleDiscountReason, setSettleDiscountReason] = useState("");
   const [settleSubmitting, setSettleSubmitting] = useState(false);
   const [settleKey, setSettleKey] = useState(0);
@@ -1430,12 +1443,14 @@ export default function SuppliersPage() {
   // LIRA-372 — the Discount line on Pay AND Receive: capped at $5 / 450,000
   // LBP and at what is owed in this direction (measured before the
   // payment); the payment line follows it.
-  const cashflowDiscountClamp = clampSettleDiscount(
-    payCurrency,
-    parseFloat(cashflowDiscountRaw) || 0,
-    cashflowOwed,
-  );
-  const cashflowDiscount = cashflowDiscountClamp.applied;
+  // LIRA-412 — the box caps it (`adjust.discount.max`); the server re-checks.
+  const cashflowDiscountRoom = settleDiscountRoom(payCurrency, cashflowOwed);
+  const cashflowDiscount = settleDiscountAllowed
+    ? Math.min(
+        adjustByCurrency(cashflowDiscountReport, payCurrency),
+        cashflowDiscountRoom,
+      )
+    : 0;
 
   // SUPPLIER_STOCK_INTAKE_PLAN.md (D9) — the old FIFO "payment coverage"
   // math (itemsWithCoverage) assumed the balance was RECOMPUTED from live
@@ -1501,7 +1516,7 @@ export default function SuppliersPage() {
   // post-submit, so a stale discount never survives into a different
   // supplier/direction.
   useEffect(() => {
-    setCashflowDiscountRaw("");
+    setCashflowDiscountReport([]);
     setCashflowDiscountReason("");
   }, [cashflowDirection, cashflowKey]);
 
@@ -1941,14 +1956,21 @@ export default function SuppliersPage() {
   // bills-only batch has nothing owed to discount, R7). Capped at $5 /
   // 450,000 LBP and at the net pay; the legs then pay net pay − discount
   // (the server reconciles the same `amount − waive`).
-  const settleDiscount =
-    !isBillsOnlyBatch && settleOwesCash
-      ? clampSettleDiscount(
-          settleNetPayCurrency,
-          parseFloat(settleDiscountRaw) || 0,
-          settleNetPayAmount,
+  // LIRA-412 — the box caps it at `room` (`adjust.discount.max`).
+  const settleDiscountOffered =
+    !isBillsOnlyBatch && settleOwesCash && settleDiscountAllowed;
+  const settleDiscountRoomNow = settleOwesCash
+    ? settleDiscountRoom(settleNetPayCurrency, settleNetPayAmount)
+    : 0;
+  const settleDiscount = {
+    applied: settleDiscountOffered
+      ? Math.min(
+          adjustByCurrency(settleDiscountReport, settleNetPayCurrency),
+          settleDiscountRoomNow,
         )
-      : { applied: 0, capped: false, room: 0 };
+      : 0,
+    room: settleDiscountRoomNow,
+  };
   const settleDiscountUsd =
     settleNetPayCurrency === "USD" ? settleDiscount.applied : 0;
   const settleDiscountLbp =
@@ -2071,7 +2093,7 @@ export default function SuppliersPage() {
   const handleOpenSettleConfirm = () => {
     setSettlePaymentLines([]);
     setSettleNote("");
-    setSettleDiscountRaw("");
+    setSettleDiscountReport([]);
     setSettleDiscountReason("");
     setSettleKey((k) => k + 1);
     // D8 — pre-select the entry mode/rate from the supplier's preference;
@@ -3136,12 +3158,9 @@ export default function SuppliersPage() {
                       // supplier who already owes us (or collecting from one we
                       // owe) owes nothing, so the whole amount is extra and
                       // goes to the account.
-                      totals: [
-                        {
-                          amount: Math.max(0, cashflowOwed - cashflowDiscount),
-                          currency: payCurrency,
-                        },
-                      ],
+                      // LIRA-412 — the GROSS owed: the box takes its own
+                      // Discount off.
+                      totals: [{ amount: cashflowOwed, currency: payCurrency }],
                       totalAmountCurrency: payCurrency,
                       currency: payCurrency,
                       onChange: setCashflowLines,
@@ -3157,7 +3176,6 @@ export default function SuppliersPage() {
                       // LIRA-372 — the shared Discount line, Pay and Receive;
                       // the payment follows it (owner option B: `fill.key`
                       // re-fills even a typed amount).
-                      showDiscount: false,
                       fill: {
                         totals: [
                           {
@@ -3170,29 +3188,31 @@ export default function SuppliersPage() {
                         ],
                         key: `discount:${cashflowDiscount}`,
                       },
-                      ...(cashflowOwed > 0
-                        ? {
-                            totalBeforeDiscount: [
-                              { amount: cashflowOwed, currency: payCurrency },
-                            ],
-                            discountRow: (
-                              <SettleDiscountLine
-                                currencies={[payCurrency]}
-                                values={{ [payCurrency]: cashflowDiscountRaw }}
-                                onChange={(_c, raw) =>
-                                  setCashflowDiscountRaw(raw)
-                                }
-                                room={{
-                                  [payCurrency]: cashflowDiscountClamp.room,
-                                }}
-                                reason={{
+                      // LIRA-412 (T031) — the Discount in the box, labelled
+                      // "Discount", Waive inside (replaces the 2026-10-12
+                      // "no Waive" decision), capped at min($5 / 450,000
+                      // LBP, owed). No Extra: the cashflow schema has none
+                      // (an overpay already goes to the account).
+                      adjust:
+                        cashflowOwed > 0
+                          ? {
+                              perCurrency: true,
+                              discount: {
+                                onChange: setCashflowDiscountReport,
+                                max: [
+                                  {
+                                    amount: cashflowDiscountRoom,
+                                    currency: payCurrency,
+                                  },
+                                ],
+                                reason: {
                                   value: cashflowDiscountReason,
                                   onChange: setCashflowDiscountReason,
-                                }}
-                              />
-                            ),
-                          }
-                        : {}),
+                                  testId: "settle-discount-reason",
+                                },
+                              },
+                            }
+                          : { waive: false },
                       paymentMethods: methods,
                       currencies: [
                         { code: "USD", symbol: "$" },
@@ -3206,10 +3226,6 @@ export default function SuppliersPage() {
                       // "kept → cost" rule never applies here — change not
                       // handed back stays on the supplier's account (LIRA-313).
                       payer: cashflowDirection === "PAY" ? "shop" : "customer",
-                      // Owner decision 2026-10-12 — no Waive anywhere on the
-                      // Suppliers page: a gap the supplier forgives is typed
-                      // into the Discount field above by hand.
-                      waiveDisabled: true,
                     }}
                     onConfirm={handleCashflow}
                     confirmLabel={
@@ -4263,15 +4279,15 @@ export default function SuppliersPage() {
                     totalAmountCurrency: settleEnteredCommissionCurrency,
                     currency: settleEnteredCommissionCurrency,
                     onChange: setSettlePaymentLines,
-                    showDiscount: false,
                     paymentMethods: methods,
                     currencies: [
                       { code: "USD", symbol: "$" },
                       { code: "LBP", symbol: "LBP" },
                     ],
                     rate: { value: exchangeRate, onChange: setSettleRate },
-                    // Owner decision 2026-10-12 — no Waive on this page.
-                    waiveDisabled: true,
+                    // A bills-only batch has nothing owed to discount (R7):
+                    // no Discount, so no Waive.
+                    adjust: { waive: false },
                   }
                 : null
               : {
@@ -4279,18 +4295,17 @@ export default function SuppliersPage() {
                   // leg currency now follow settleNetPayCurrency instead of
                   // being hardcoded to USD, so a Katsh-style LBP commission
                   // settlement defaults to LBP the way the owner expects.
+                  // LIRA-412 — the GROSS net pay: the box takes its own
+                  // Discount off.
                   totals: [
                     {
-                      amount: Math.max(
-                        0,
-                        settleNetPayAmount - settleDiscount.applied,
-                      ),
+                      amount: Math.max(0, settleNetPayAmount),
                       currency: settleNetPayCurrency,
                     },
                   ],
-                  // LIRA-372 (owner 2026-11-05, option B) — the Discount
-                  // line; the payment follows it (fill.key re-fills even a
-                  // typed amount).
+                  // LIRA-372 (owner 2026-11-05, option B) — the payment
+                  // follows the Discount (fill.key re-fills even a typed
+                  // amount).
                   fill: {
                     totals: [
                       {
@@ -4303,32 +4318,31 @@ export default function SuppliersPage() {
                     ],
                     key: `discount:${settleDiscount.applied}`,
                   },
-                  ...(settleOwesCash
-                    ? {
-                        totalBeforeDiscount: [
-                          {
-                            amount: settleNetPayAmount,
-                            currency: settleNetPayCurrency,
-                          },
-                        ],
-                        discountRow: (
-                          <SettleDiscountLine
-                            currencies={[settleNetPayCurrency]}
-                            values={{
-                              [settleNetPayCurrency]: settleDiscountRaw,
-                            }}
-                            onChange={(_c, raw) => setSettleDiscountRaw(raw)}
-                            room={{
-                              [settleNetPayCurrency]: settleDiscount.room,
-                            }}
-                            reason={{
+                  // LIRA-412 (T031) — the Discount in the box when the shop
+                  // pays, labelled "Discount", Waive inside (replaces the
+                  // 2026-10-12 "no Waive" decision), capped at min($5 /
+                  // 450,000 LBP, net pay). No Extra: the batch-settle
+                  // schema has none.
+                  adjust:
+                    settleOwesCash && !isBillsOnlyBatch
+                      ? {
+                          perCurrency: true,
+                          discount: {
+                            onChange: setSettleDiscountReport,
+                            max: [
+                              {
+                                amount: settleDiscount.room,
+                                currency: settleNetPayCurrency,
+                              },
+                            ],
+                            reason: {
                               value: settleDiscountReason,
                               onChange: setSettleDiscountReason,
-                            }}
-                          />
-                        ),
-                      }
-                    : {}),
+                              testId: "settle-discount-reason",
+                            },
+                          },
+                        }
+                      : { waive: false },
                   totalAmountCurrency: settleNetPayCurrency,
                   currency: settleNetPayCurrency,
                   onChange: setSettlePaymentLines,
@@ -4338,7 +4352,6 @@ export default function SuppliersPage() {
                   change: { onReturn: setSettleReturnLegs, cashOnly: true },
                   unreturnedChangeTo: "ACCOUNT_BALANCE",
                   labels: { account: t("cashflow.accountLabel") },
-                  showDiscount: false,
                   paymentMethods: methods,
                   currencies: [
                     { code: "USD", symbol: "$" },
@@ -4347,9 +4360,6 @@ export default function SuppliersPage() {
                   rate: { value: exchangeRate, onChange: setSettleRate },
                   // The shop pays the supplier: "Remaining to pay".
                   payer: "shop",
-                  // Owner decision 2026-10-12 — no Waive anywhere on the
-                  // Suppliers page.
-                  waiveDisabled: true,
                 }
           }
         >

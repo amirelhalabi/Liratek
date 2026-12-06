@@ -79,6 +79,7 @@ jest.mock("@liratek/core", () => ({
 }));
 
 import Exchange from "../index";
+import { PaymentPolicyProvider } from "@liratek/ui";
 // Rule 24: field names come from the core schema (direct module path —
 // @liratek/core itself is stubbed above).
 import { exchangeSubmitSchema } from "../../../../../../../packages/core/src/validators/exchange";
@@ -685,6 +686,25 @@ describe("Exchange page — Customer pays (LIRA-321)", () => {
     ]);
     expect(parsed.customer_waived_amount).toBe(2);
     expect(parsed.clientId).toBeUndefined();
+  });
+
+  // LIRA-412 T033 — the Discount on the exchange's own lines (the
+  // "Customer pays" side) obeys the shop's "Allow discount" switch.
+  const NO_DISCOUNT = { allowDiscount: false, allowExtra: true };
+  it("shop switch off: the Customer pays side offers no Discount", async () => {
+    render(
+      <PaymentPolicyProvider value={NO_DISCOUNT}>
+        <Exchange />
+      </PaymentPolicyProvider>,
+    );
+    await waitFor(() => expect(mockGetRates).toHaveBeenCalled());
+    fireEvent.change(screen.getByTestId("amount-in"), {
+      target: { value: "100" },
+    });
+    await openSheet();
+    const cf = sheetCounterFlow();
+    expect(cf).toBeDefined();
+    expect(cf!.maxForgive).toBeUndefined();
   });
 
   it("For-Partner: no customer section, and nothing new in the payload", async () => {

@@ -57,6 +57,17 @@ import {
 } from "./moneyPosting.js";
 import { legFeeOf, priceOnlyLegRow } from "../utils/legFee.js";
 import { resolveKeptChange } from "./keptChange.js";
+import {
+  REFUND_DISCOUNT_META,
+  type RefundAdjustInput,
+} from "../validators/transaction.js";
+import {
+  applyRefundAdjust,
+  bookRefundExtraExpense,
+  claimsRefundAdjust,
+  refundDiscountOf,
+  type ResolvedRefundAdjust,
+} from "./refundAdjust.js";
 import { bookChangeRoundingExpense } from "./changeRoundingExpense.js";
 import {
   DISCOUNT_AND_EXTRA_MESSAGE,
@@ -2580,6 +2591,9 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
     exchangeRate?: number;
     /** Owner decision 2026-10-07 — refund kept change (see below). */
     keptChange?: KeptChange;
+    /** LIRA-412 — refund Discount / Extra (`refundAdjust.ts`). */
+    refundDiscount?: RefundAdjustInput["refundDiscount"];
+    refundExtra?: RefundAdjustInput["refundExtra"];
     /** LIRA-296 — `false` for a warranty REFUND claim: the money is
      *  refunded exactly as today, but the faulty unit goes to the defective
      *  holding — no `stock_quantity +=`, no FIFO batch restore, and a tracked
@@ -2718,7 +2732,15 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
       (params.keptChange?.usd ?? 0) > 0 || (params.keptChange?.lbp ?? 0) > 0;
     let itemNetByCurrency: Record<string, number> | undefined;
     let kept = { usd: 0, lbp: 0 };
-    if (hasLegs || claimsKept) {
+    // LIRA-412 US4 — refund Discount / Extra on this item (`refundAdjust.ts`).
+    const adjustInput = {
+      refundDiscount: params.refundDiscount,
+      refundExtra: params.refundExtra,
+    };
+    const claims = claimsRefundAdjust(adjustInput);
+    let adjust: ResolvedRefundAdjust | null = null;
+    let adjustRate: number | undefined;
+    if (hasLegs || claimsKept || claims.hasDiscount || claims.hasExtra) {
       const originalPaymentRows = txnRepo.getPaymentsByTransactionId(
         originalTxn.id,
       );
@@ -2727,6 +2749,17 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
       const itemNet = overridableNetByCurrency(
         this._itemRefundLegRows(originalPaymentRows, shareBefore, shareAfter),
       );
+      // Checked first, so its own "not with kept change" refusal wins.
+      const adjustResolved = txnRepo.resolvePartialRefundAdjust({
+        originalTxnId: originalTxn.id,
+        owedNet: itemNet,
+        hasRefundLegs: hasLegs,
+        adjust: adjustInput,
+        keptClaimed: params.keptChange,
+        exchangeRate: params.exchangeRate,
+      });
+      adjust = adjustResolved.adjust;
+      adjustRate = adjustResolved.rate;
       const resolved = txnRepo.resolvePartialRefundKeptChange({
         originalTxnId: originalTxn.id,
         owedNet: itemNet,
@@ -2740,14 +2773,15 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
         // true item net; only the amount check uses the net after kept.
         itemNetByCurrency = itemNet;
         validateRefundLegOverrideAmounts(
-          resolved.owedNetAfterKept,
+          applyRefundAdjust(resolved.owedNetAfterKept, adjust),
           refundLegs!,
           params.saleItemId,
-          params.exchangeRate,
+          adjust ? adjustRate : params.exchangeRate,
         );
       }
     }
     const hasKept = kept.usd > 0 || kept.lbp > 0;
+    const discount = refundDiscountOf(adjust);
 
     // 2026-09-26: validate the operator's chosen unit extras (if any) BEFORE
     // any row is written — every unit_id must belong to THIS ITEM's own
@@ -2809,8 +2843,9 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
         // Kept change (checked above) is ADDED to the negated item profit,
         // per currency — the same −original + kept stamp the whole-sale
         // refund writes, so "Undo refund" negates it with everything else.
-        profit_usd: -refundProfitUsd + kept.usd,
-        profit_lbp: kept.lbp,
+        // LIRA-412: + the refund Discount, same way (0 when none).
+        profit_usd: -refundProfitUsd + kept.usd + (discount?.usd ?? 0),
+        profit_lbp: kept.lbp + (discount?.lbp ?? 0),
         exchange_rate: originalTxn.exchange_rate,
         client_id: originalTxn.client_id,
         // LIRA-329 (T038): the sale's own client name and phone.
@@ -2834,6 +2869,13 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
           ...(hasKept
             ? { kept_change_usd: kept.usd, kept_change_lbp: kept.lbp }
             : {}),
+          // LIRA-412 — the refund Discount (`REFUND_DISCOUNT_META`).
+          ...(discount
+            ? {
+                [REFUND_DISCOUNT_META.usd]: discount.usd,
+                [REFUND_DISCOUNT_META.lbp]: discount.lbp,
+              }
+            : {}),
           // LIRA-296 — a warranty REFUND claim: never restocked, owned by
           // its claim (only voidClaim may undo it).
           ...(restock ? {} : { restock: false }),
@@ -2855,6 +2897,19 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
           }),
         device_id: originalTxn.device_id ?? undefined,
       });
+
+      // LIRA-412 — the refund Extra: a books-only expense linked to this
+      // REFUND row (the return lines move the drawer). Reversal owner:
+      // `undoSaleItemRefund`.
+      if (adjust) {
+        bookRefundExtraExpense({
+          refundTxnId,
+          extraUsd: adjust.extraUsd,
+          extraLbp: adjust.extraLbp,
+          exchangeRate: adjustRate ?? originalTxn.exchange_rate ?? 0,
+          userId: params.userId,
+        });
+      }
 
       // 7. ITEM side (stock/batches/units/refunded_quantity/own-debt/sale
       // status) — shared with `refundSessionBasketItem` (rule 14), which
@@ -3424,6 +3479,14 @@ export class SalesRepository extends BaseRepository<SaleEntity> {
         },
         device_id: refundTxn.device_id ?? undefined,
       });
+
+      // LIRA-412 (rule 20) — the refund's "Refund extra" expense belongs to
+      // the refund: undoing it voids the expense. No-op when there is none.
+      txnRepo.voidLinkedExpenses(
+        "transactions",
+        params.refundTransactionId,
+        params.userId,
+      );
 
       // 2-4. sale_items.refunded_quantity, products.stock_quantity, FIFO
       // batches, product_units — shared with `undoSessionBasketItemRefund`

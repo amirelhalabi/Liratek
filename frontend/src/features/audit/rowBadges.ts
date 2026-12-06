@@ -10,11 +10,16 @@
  */
 import { formatNumber } from "@liratek/ui/i18n/format";
 import type { TransactionRow } from "./hooks/useTransactionRows";
+import {
+  rowAdjustment,
+  rowAdjustmentText,
+  type RowAdjustmentInput,
+} from "./rowAdjustment";
 
 export type RowStatus = "VOIDED" | "REFUNDED" | "PARTLY_REFUNDED" | "ACTIVE";
 
 export interface RowBadge {
-  key: "status" | "reverses" | "credits";
+  key: "status" | "reverses" | "credits" | "adjust";
   /** English text. The screen shows it in the displayed language from the
    *  row itself (`rowStatus`, `signedCreditsText`) — LIRA-331. */
   label: string;
@@ -104,12 +109,16 @@ export function reversedTransactionId(
   return row.reverses_id ?? row.item_refund_of_id ?? null;
 }
 
-/** The row's tags, in order: status, reversal, credits. Empty for a normal
- *  active row. */
+const DISCOUNT_CLASS = `bg-emerald-900/40 text-emerald-300 ${TAG}`;
+const EXTRA_CLASS = `bg-amber-900/40 text-amber-300 ${TAG}`;
+
+/** The row's tags, in order: status, reversal, credits, then the Discount /
+ *  Extra the row carried (LIRA-412 FR-015). Empty for a normal active row. */
 export function rowBadges(
   row: Parameters<typeof rowStatus>[0] &
     Parameters<typeof reversedTransactionId>[0] &
-    Pick<TransactionRow, "returned_credits_usd">,
+    Pick<TransactionRow, "returned_credits_usd"> &
+    RowAdjustmentInput,
 ): RowBadge[] {
   const badges: RowBadge[] = [];
   const status = rowStatus(row);
@@ -134,6 +143,16 @@ export function rowBadges(
       // i18n-exempt: English text; SummaryCell shows audit:badges.creditsBack
       label: `${signedCreditsText(row.returned_credits_usd)} credits back`,
       className: CHIP_CLASS,
+    });
+  }
+  const adjust = rowAdjustment(row);
+  if (adjust) {
+    badges.push({
+      key: "adjust",
+      // i18n-exempt: English text; SummaryCell shows audit:badges.discount /
+      // audit:badges.extra
+      label: `${adjust.kind === "discount" ? "Discount" : "Extra"} ${rowAdjustmentText(adjust)}`,
+      className: adjust.kind === "discount" ? DISCOUNT_CLASS : EXTRA_CLASS,
     });
   }
   return badges;

@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import { adjustAmount } from "@liratek/ui/payment/adjust";
 import { render, screen, fireEvent, within, act } from "@testing-library/react";
 import {
   MultiPaymentInput,
@@ -20,6 +21,7 @@ import {
   type MultiPaymentPayer,
   type PaymentMethod,
   type Currency,
+  type Money,
 } from "@liratek/ui";
 import { type ComponentProps, useState, StrictMode } from "react";
 import { PaymentSheet } from "@/features/recharge/components/PaymentSheet";
@@ -97,7 +99,6 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
           onRoundUp: o.onRoundUpChange ?? jest.fn(),
           ...(o.onAddedChange ? { onAddedChange: o.onAddedChange } : {}),
         }}
-        showDiscount={false}
         onChange={o.onMainChange ?? jest.fn()}
         payer="payout"
         counterFlow={{
@@ -299,7 +300,6 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
           paymentMethods={CASH_ONLY}
           currencies={CURRENCIES}
           rate={{ value: 89_500 }}
-          showDiscount={false}
           onChange={jest.fn()}
           payer="payout"
         />,
@@ -327,7 +327,6 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
           rate={{ value: 89_500 }}
           change={{ onKept: jest.fn() }}
           payout={{ onRoundUp: jest.fn(), onAddedChange: onAddedChange }}
-          showDiscount={false}
           onChange={onMainChange}
           payer="payout"
           counterFlow={{
@@ -429,7 +428,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
    * spec User Story 3).
    *
    * Owner example: a sale totals $102.90, the customer hands over $103 and says
-   * keep the change. With `onExtraChange` (Extra allowed), the built-in line
+   * keep the change. With `adjust.extra` (Extra allowed), the built-in line
    * switches to "+ Extra" with 0.10 filled in, so the total matches what was
    * paid and no change box opens. Clearing it (or switching back to
    * Discount) opens the change box as today and does not refill it until the
@@ -462,9 +461,11 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
         rate={{ value: 89_000 }}
         change={{ onReturn: onReturn }}
         onChange={onLines}
-        onDiscountChange={jest.fn()}
-        onExtraChange={onExtra}
         {...props}
+        adjust={{
+          discount: { onChange: () => {} },
+          extra: { onChange: (e: Money[]) => onExtra(adjustAmount(e)) },
+        }}
       />,
     );
     return { onExtra, onLines, onReturn };
@@ -497,7 +498,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
   const HINT = "Rounded up — clear it to give change";
 
   describe("MultiPaymentInput — round-up autofill of the built-in Extra (LIRA-334)", () => {
-    it("$103 on $102.90 → the line switches to Extra 0.10, onExtraChange(0.1), no change box", () => {
+    it("$103 on $102.90 → the line switches to Extra 0.10, the extra is reported (0.1), no change box", () => {
       const { onExtra, onLines, onReturn } = renderBox();
       pay("103");
       expect(lastReturnLegs(onReturn)).toEqual([]);
@@ -553,11 +554,14 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
         currencies: CURRENCIES,
         rate: { value: 89_000 },
         onChange: jest.fn(),
-        onDiscountChange: jest.fn(),
       };
       const onExtra = jest.fn<void, [number]>();
+      const adjust = {
+        discount: { onChange: () => {} },
+        extra: { onChange: (e: Money[]) => onExtra(adjustAmount(e)) },
+      };
       const { rerender } = render(
-        <MultiPaymentInput {...props} onExtraChange={onExtra} />,
+        <MultiPaymentInput {...props} adjust={adjust} />,
       );
       pay("103");
       fireEvent.change(field("Extra"), { target: { value: "" } });
@@ -566,7 +570,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
         <MultiPaymentInput
           {...props}
           totals={[{ amount: 102.8, currency: "USD" }]}
-          onExtraChange={onExtra}
+          adjust={adjust}
         />,
       );
       expect(field("Extra").value).toBe("");
@@ -630,7 +634,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
       expect(onExtra).not.toHaveBeenCalledWith(0.1);
     });
 
-    it("without onExtraChange nothing is filled (today's change box)", () => {
+    it("without adjust.extra nothing is filled (today's change box)", () => {
       render(
         <MultiPaymentInput
           totals={[{ amount: 102.9, currency: "USD" }]}
@@ -640,7 +644,9 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
           currencies={CURRENCIES}
           rate={{ value: 89_000 }}
           onChange={jest.fn()}
-          onDiscountChange={jest.fn()}
+          adjust={{
+            discount: { onChange: () => {} },
+          }}
         />,
       );
       pay("103");
@@ -736,7 +742,6 @@ describe("MultiPaymentInput.autoKeepChange", () => {
           ...(opts.onReturnChange ? { onReturn: opts.onReturnChange } : {}),
           ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
       />,
     );
@@ -792,7 +797,6 @@ describe("MultiPaymentInput.autoKeepChange", () => {
           currencies={CURRENCIES}
           rate={{ value: 89_000 }}
           change={{ onReturn: onReturnChange, onKept: onKeptChange }}
-          showDiscount={false}
           onChange={jest.fn()}
         />,
       );
@@ -869,7 +873,6 @@ describe("MultiPaymentInput.autoKeepChange", () => {
             currencies={CURRENCIES}
             rate={{ value: 89_000 }}
             change={{ smartSplit: smart, onKept: onKeptChange }}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -918,7 +921,6 @@ describe("MultiPaymentInput.autoKeepChange", () => {
           payer="payout"
           rate={{ value: 89_000 }}
           change={{ cashOnly: true, onKept: onKeptChange }}
-          showDiscount={false}
           onChange={jest.fn()}
         />,
       );
@@ -1031,7 +1033,6 @@ describe("MultiPaymentInput.changeAutofill (LIRA-264)", () => {
           ...(opts.onReturnChange ? { onReturn: opts.onReturnChange } : {}),
           ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
       />,
     );
@@ -1314,7 +1315,6 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           ...(o.onKeptChange ? { onKept: o.onKeptChange } : {}),
         }}
         client={{ known: o.hasClient }}
-        showDiscount={false}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
       />
@@ -1422,7 +1422,6 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           currencies={CURRENCIES}
           rate={{ value: RATE }}
           client={{ known: true }}
-          showDiscount={false}
           onChange={jest.fn()}
         />,
       );
@@ -1445,7 +1444,6 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           currencies={CURRENCIES}
           rate={{ value: RATE }}
           client={{ known: true }}
-          showDiscount={false}
           onChange={jest.fn()}
         />,
       );
@@ -1467,7 +1465,6 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           currencies={CURRENCIES}
           rate={{ value: 89_000 }}
           change={{ cashOnly: true, onKept: onKeptChange }}
-          showDiscount={false}
           payer="payout"
           onChange={jest.fn()}
         />,
@@ -1497,7 +1494,6 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           prefill={{
             lines: [{ method: "WHISH", currencyCode: "USD", amount: 100 }],
           }}
-          showDiscount={false}
           onChange={jest.fn()}
         />,
       );
@@ -1519,9 +1515,9 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
    * MultiPaymentInput — LIRA-318 (owner 2026-10-13): one Discount / Forgive
    * line in the same place on every page.
    *
-   *  - `discountRow`: the page's own discount line, rendered under
+   *  - `adjust.pageLine.node`: the page's own discount line, rendered under
    *    "Total Amount" inside the summary; the built-in Discount is not drawn;
-   *  - `totalBeforeDiscount` + `afterDiscountLabel`: Total Amount shows the
+   *  - `adjust.pageLine.grossTotals`: Total Amount shows the
    *    gross, an "After …" row shows the net `totals`;
    *  - `discountMovesPayment={false}`: the single line fills to the gross and a
    *    discount never moves it (default true: the line follows the total);
@@ -1579,12 +1575,11 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
     </DiscountLine>
   );
 
-  describe("MultiPaymentInput — discountRow slot (LIRA-318)", () => {
+  describe("MultiPaymentInput — pageLine slot (LIRA-318)", () => {
     it("renders the page's line inside the summary, under Total Amount, and drops the built-in Discount", () => {
       render(
         element(jest.fn(), {
-          showDiscount: false,
-          discountRow: pageForgiveRow,
+          adjust: { pageLine: { node: pageForgiveRow, grossTotals: [] } },
         }),
       );
       const summary = screen.getByTestId("payment-summary");
@@ -1599,21 +1594,23 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
       expect(screen.queryByText("After Discount")).toBeNull();
     });
 
-    it("built-in Discount is absent even with showDiscount left on when discountRow is given", () => {
-      render(element(jest.fn(), { discountRow: pageForgiveRow }));
+    it("built-in Discount is absent when the page brings its own line (pageLine)", () => {
+      render(
+        element(jest.fn(), {
+          adjust: { pageLine: { node: pageForgiveRow, grossTotals: [] } },
+        }),
+      );
       expect(screen.getByTestId("page-forgive")).toBeTruthy();
       expect(screen.queryByLabelText("Discount")).toBeNull();
     });
 
     // The `afterDiscountLabel` prop was removed (never passed by a screen):
     // the After row always reads the default "After Discount".
-    it("Total Amount shows totalBeforeDiscount; the After row shows the net totals", () => {
+    it("Total Amount shows pageLine.grossTotals; the After row shows the net totals", () => {
       render(
         element(jest.fn(), {
-          showDiscount: false,
-          discountRow: pageForgiveRow,
+          adjust: { pageLine: { node: pageForgiveRow, grossTotals: usd(50) } },
           totals: usd(34),
-          totalBeforeDiscount: usd(50),
         }),
       );
       const summary = screen.getByTestId("payment-summary");
@@ -1627,10 +1624,8 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
     it("no After row when the page's discount is 0 (gross equals net)", () => {
       render(
         element(jest.fn(), {
-          showDiscount: false,
-          discountRow: pageForgiveRow,
+          adjust: { pageLine: { node: pageForgiveRow, grossTotals: usd(50) } },
           totals: usd(50),
-          totalBeforeDiscount: usd(50),
         }),
       );
       expect(screen.queryByTestId("after-page-discount")).toBeNull();
@@ -1643,9 +1638,7 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
     it("default (true): the single line follows the net total", () => {
       const onChange = jest.fn<void, [PaymentLine[]]>();
       const props: Partial<MpiProps> = {
-        showDiscount: false,
-        discountRow: pageForgiveRow,
-        totalBeforeDiscount: usd(50),
+        adjust: { pageLine: { node: pageForgiveRow, grossTotals: usd(50) } },
       };
       const { rerender } = render(
         element(onChange, { ...props, totals: usd(50) }),
@@ -1660,7 +1653,6 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
 
   describe("MultiPaymentInput — owedLabel (LIRA-318)", () => {
     const base: Partial<MpiProps> = {
-      showDiscount: false,
       labels: { owed: "Client will owe" },
     };
 
@@ -1705,7 +1697,7 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
     });
 
     it("without owedLabel the old 'Remaining (Debt)' wording and no owed-after row", () => {
-      render(element(jest.fn(), { showDiscount: false }));
+      render(element(jest.fn(), {}));
       fireEvent.change(amountInput(), { target: { value: "16" } });
       expect(screen.getByTestId("remaining-row").textContent).toContain(
         "Remaining (Debt)",
@@ -1750,8 +1742,12 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
       expect(screen.getByLabelText("Forgive (no cash) reason")).toBeTruthy();
     });
 
-    it("built-in Discount above maxDiscount shows 'Capped to max' via the shared note", () => {
-      render(element(jest.fn(), { maxDiscount: 5 }));
+    it("built-in Discount above discount.max shows 'Capped to max' via the shared note", () => {
+      render(
+        element(jest.fn(), {
+          adjust: { discount: { onChange: () => {}, max: usd(5) } },
+        }),
+      );
       const input = screen.getByLabelText("Discount");
       fireEvent.change(input, { target: { value: "10" } });
       const note = screen.getByTestId("discount-cap-note");
@@ -1796,9 +1792,16 @@ describe("MultiPaymentInput.extraCurrencyLabel", () => {
           ],
         }}
         onChange={jest.fn()}
-        onDiscountChange={jest.fn()}
-        onExtraChange={jest.fn()}
-        showDiscount={showDiscount}
+        adjust={{
+          ...(showDiscount
+            ? {
+                discount: {
+                  onChange: () => {},
+                },
+              }
+            : {}),
+          extra: { onChange: () => {} },
+        }}
       />,
     );
   }
@@ -1830,7 +1833,7 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
    * MultiPaymentInput — built-in "− Discount | + Extra" line (LIRA-319).
    *
    * Owner 2026-10-13: the payment box's Discount line can instead ADD a small
-   * extra charge. With `onExtraChange` the line gets a switch; in extra mode
+   * extra charge. With `adjust.extra` the line gets a switch; in extra mode
    * the amount is added to what is owed, the row below reads "After Extra",
    * the payment line follows the new total, and the extra is capped to the
    * total before it ("Capped to max (…)"). A payout never offers it.
@@ -1856,6 +1859,7 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
   function renderBox(
     props: Partial<ComponentProps<typeof MultiPaymentInput>> = {},
     withExtra = true,
+    side: { discount?: boolean; extraMax?: number } = {},
   ) {
     const onExtra = jest.fn<void, [number]>();
     const onDiscount = jest.fn<void, [number]>();
@@ -1869,9 +1873,26 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
         currencies={CURRENCIES}
         rate={{ value: 89_000 }}
         onChange={onLines}
-        onDiscountChange={onDiscount}
-        {...(withExtra ? { onExtraChange: onExtra } : {})}
         {...props}
+        adjust={{
+          ...(side.discount === false
+            ? {}
+            : {
+                discount: {
+                  onChange: (d: Money[]) => onDiscount(adjustAmount(d)),
+                },
+              }),
+          ...(withExtra
+            ? {
+                extra: {
+                  onChange: (e: Money[]) => onExtra(adjustAmount(e)),
+                  ...(side.extraMax !== undefined
+                    ? { max: [{ amount: side.extraMax, currency: "USD" }] }
+                    : {}),
+                },
+              }
+            : {}),
+        }}
       />,
     );
     return { onExtra, onDiscount, onLines };
@@ -1936,8 +1957,8 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
       expect(lineAmount()).toBe(28);
     });
 
-    it("maxExtra overrides the default cap", () => {
-      const { onExtra } = renderBox({ maxExtra: 3 });
+    it("extra.max overrides the default cap", () => {
+      const { onExtra } = renderBox({}, true, { extraMax: 3 });
       fireEvent.click(screen.getByTestId("discount-mode-extra"));
       fireEvent.change(field("Extra"), { target: { value: "5" } });
       expect(screen.getByText("Capped to max ($3.00)")).toBeInTheDocument();
@@ -1945,7 +1966,7 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
     });
 
     it("with the discount hidden the line is extra-only (no switch)", () => {
-      const { onExtra } = renderBox({ showDiscount: false });
+      const { onExtra } = renderBox({}, true, { discount: false });
       expect(
         screen.queryByTestId("discount-mode-extra"),
       ).not.toBeInTheDocument();
@@ -1964,7 +1985,7 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("without onExtraChange the line is today's plain Discount (no switch)", () => {
+    it("without adjust.extra the line is today's plain Discount (no switch)", () => {
       renderBox({}, false);
       expect(
         screen.queryByTestId("discount-mode-discount"),
@@ -2033,7 +2054,6 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
         {...(o.fillTotals && o.fillKey !== undefined
           ? { fill: { totals: o.fillTotals, key: o.fillKey } }
           : {})}
-        showDiscount={false}
         onChange={o.onChange}
         {...(o.unreturnedToAccount
           ? { unreturnedChangeTo: "CUSTOMER_ACCOUNT" as const }
@@ -2258,7 +2278,6 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          showDiscount={false}
           unreturnedChangeTo="CUSTOMER_ACCOUNT"
           onChange={onChange}
         />,
@@ -2327,7 +2346,6 @@ describe("MultiPaymentInput.keepAccountReset (LIRA-318)", () => {
         rate={{ value: 90_000 }}
         change={{ onReturn: onReturnChange, onKept: onKeptChange }}
         client={{ known: hasClient }}
-        showDiscount={false}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
       />
@@ -2410,7 +2428,6 @@ describe("MultiPaymentInput.keepOrAccount", () => {
           ...(o.onKeptChange ? { onKept: o.onKeptChange } : {}),
         }}
         client={{ known: true }}
-        showDiscount={false}
         onChange={jest.fn()}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
       />
@@ -2544,7 +2561,6 @@ describe("MultiPaymentInput.lira308OwnerAnswers (LIRA-308)", () => {
         client={{ known: true }}
         fill={{ totals: o.fillTotals, key: o.fillKey }}
         {...(o.initialLines ? { prefill: { lines: o.initialLines } } : {})}
-        showDiscount={false}
         onChange={o.onChange}
         {...(o.unreturned ? { unreturnedChangeTo: "CUSTOMER_ACCOUNT" } : {})}
       />
@@ -2880,7 +2896,6 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           rate={{ value: RATE }}
           change={{ onReturn: onReturnChange, cashOnly: true }}
           labels={{ account: "the supplier's account" }}
-          showDiscount={false}
           onChange={jest.fn()}
           unreturnedChangeTo="ACCOUNT_BALANCE"
           payer="shop"
@@ -2967,7 +2982,6 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           rate={{ value: RATE }}
           change={{ onReturn: onReturnChange, cashOnly: true }}
           labels={{ account: "the supplier's account" }}
-          showDiscount={false}
           onChange={jest.fn()}
           unreturnedChangeTo="ACCOUNT_BALANCE"
           payer="shop"
@@ -2999,7 +3013,6 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
             currencies: ["USD"],
             smartSplit: true,
           }}
-          showDiscount={false}
           onChange={jest.fn()}
           unreturnedChangeTo="ACCOUNT_BALANCE"
         />,
@@ -3025,7 +3038,6 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           rate={{ value: RATE }}
           payout={{ excessToAccount: excess }}
           labels={{ account: "the client's credit" }}
-          showDiscount={false}
           onChange={jest.fn()}
           payer="payout"
         />
@@ -3090,7 +3102,6 @@ describe("MultiPaymentInput.lira372PerCurrencyFollow (LIRA-372)", () => {
         client={{ known: false }}
         fill={{ totals: fillTotals, key: fillKey }}
         prefill={{ lines: SEED }}
-        showDiscount={false}
         payer="shop"
         onChange={onChange}
       />
@@ -3189,7 +3200,6 @@ describe("MultiPaymentInput.paidToneAndChangeCopy", () => {
           cashOnly: true,
           ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
         {...(opts.payer ? { payer: opts.payer } : {})}
       />,
@@ -3414,7 +3424,6 @@ describe("MultiPaymentInput.payer", () => {
           onReturn: opts.onReturnChange,
           onKept: opts.onKeptChange,
         }}
-        showDiscount={false}
         onChange={jest.fn()}
         {...(opts.payer ? { payer: opts.payer } : {})}
       />,
@@ -3673,7 +3682,6 @@ describe("MultiPaymentInput.payerSwitch", () => {
           onReturn: opts.onReturnChange ?? jest.fn(),
           onKept: opts.onKeptChange,
         }}
-        showDiscount={false}
         onChange={jest.fn()}
         {...(opts.payer ? { payer: opts.payer } : {})}
       />
@@ -3795,7 +3803,7 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
    * shared with the server — `walletReceiveAmounts` in @liratek/core) and
    * passes it as the total. The input therefore REPORTS the discount on a
    * payout but never subtracts it from the total itself; and with nobody
-   * listening (`onDiscountChange` absent) it hides the field, since a discount
+   * listening (no `adjust.discount`) it hides the field, since a discount
    * nobody books would only move the target.
    *
    * Customer-paid sheets are unchanged: the discount still lowers the total.
@@ -3842,11 +3850,16 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
         rate={{ value: 89_000 }}
         change={{ onKept: props.onKept }}
         payer="payout"
-        maxDiscount={2}
         onChange={props.onLines}
-        onDiscountChange={(d) => {
-          props.onDiscount(d);
-          setDiscount(d);
+        adjust={{
+          discount: {
+            onChange: (d: Money[]) =>
+              ((d) => {
+                props.onDiscount(d);
+                setDiscount(d);
+              })(adjustAmount(d)),
+            max: [{ amount: 2, currency: "USD" }],
+          },
         }}
       />
     );
@@ -3893,7 +3906,7 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
       expect(onKept).toHaveBeenLastCalledWith(null);
     });
 
-    it("hides the discount on a payout nobody books it for (no onDiscountChange)", () => {
+    it("hides the discount on a payout nobody books it for (no adjust.discount)", () => {
       render(
         <MultiPaymentInput
           totals={[{ amount: 100, currency: "USD" }]}
@@ -3918,9 +3931,13 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
           rate={{ value: 89_000 }}
-          maxDiscount={10}
           onChange={jest.fn()}
-          onDiscountChange={jest.fn()}
+          adjust={{
+            discount: {
+              onChange: () => {},
+              max: [{ amount: 10, currency: "USD" }],
+            },
+          }}
         />,
       );
       fireEvent.change(discountInput()!, { target: { value: "5" } });
@@ -3979,7 +3996,6 @@ describe("MultiPaymentInput.payoutExtraLess (LIRA-382)", () => {
           ...(opts.onRoundUpChange ? { onRoundUp: opts.onRoundUpChange } : {}),
           ...(opts.payoutExcessToAccount ? { excessToAccount: true } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
         payer="payout"
       />
@@ -4229,7 +4245,6 @@ describe("MultiPaymentInput.payoutKeepChange", () => {
           cashOnly: true,
           ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
       />,
     );
@@ -4541,7 +4556,6 @@ describe("MultiPaymentInput.payoutRoundUp (LIRA-334)", () => {
           ...(opts.onRoundUpChange ? { onRoundUp: opts.onRoundUpChange } : {}),
           ...(opts.payoutExcessToAccount ? { excessToAccount: true } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
         payer={opts.payer ?? "payout"}
       />
@@ -4737,11 +4751,10 @@ describe("MultiPaymentInput.perCurrencyTotals (LIRA-322)", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        showDiscount={false}
-        waiveDisabled
         unreturnedChangeTo="ACCOUNT_BALANCE"
         payer="shop"
         onChange={jest.fn()}
+        adjust={{ waive: false }}
       />,
     );
   }
@@ -4988,7 +5001,6 @@ describe("MultiPaymentInput", () => {
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
         // Hide the discount field so the summary stays focused on totals.
-        showDiscount={false}
         onChange={onChange}
       />,
     );
@@ -5415,7 +5427,7 @@ describe("MultiPaymentInput", () => {
     });
 
     describe("waive-remaining button (opt-in)", () => {
-      it("does not render a Waive button when onWaiveRemaining is not provided", () => {
+      it("does not render a Waive button when adjust.waive.onWaive is not provided", () => {
         renderMpi({ totalAmount: 100 });
 
         fireEvent.click(screen.getByTestId("split-toggle"));
@@ -5439,9 +5451,11 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
-            onWaiveRemaining={onWaiveRemaining}
+            adjust={{
+              discount: { onChange: () => {} },
+              waive: { onWaive: onWaiveRemaining },
+            }}
           />,
         );
 
@@ -5470,9 +5484,11 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
-            onWaiveRemaining={onWaiveRemaining}
+            adjust={{
+              discount: { onChange: () => {} },
+              waive: { onWaive: onWaiveRemaining },
+            }}
           />,
         );
 
@@ -5498,7 +5514,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -5528,7 +5543,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -5657,7 +5671,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />
         );
@@ -5738,7 +5751,6 @@ describe("MultiPaymentInput", () => {
             prefill={{ lines: [{ currencyCode: "LBP", amount: 600_000 }] }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -5815,7 +5827,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -5973,7 +5984,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -6047,7 +6057,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -6169,7 +6178,6 @@ describe("MultiPaymentInput", () => {
               client={{ known: false, requiredForDebt: true }}
               paymentMethods={PAYMENT_METHODS}
               currencies={CURRENCIES}
-              showDiscount={false}
               onChange={jest.fn()}
             />
           </StrictMode>,
@@ -6223,7 +6231,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: true, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={jest.fn()}
           />,
         );
@@ -6269,7 +6276,6 @@ describe("MultiPaymentInput", () => {
             totalAmountCurrency="EUR"
             paymentMethods={PAYMENT_METHODS}
             currencies={[...CURRENCIES, { code: "EUR", symbol: "€" }]}
-            showDiscount={false}
             onChange={jest.fn()}
           />
         );
@@ -6379,7 +6385,6 @@ describe("MultiPaymentInput", () => {
               { code: "OMT", label: "OMT" },
             ]}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={onChange}
           />,
         );
@@ -6572,7 +6577,6 @@ describe("MultiPaymentInput", () => {
             }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={onChange}
           />
         );
@@ -6614,7 +6618,6 @@ describe("MultiPaymentInput", () => {
             }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={onChange}
           />
         );
@@ -6673,7 +6676,6 @@ describe("MultiPaymentInput", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={false}
             onChange={mainOnChange}
             {...(opts.payer ? { payer: opts.payer } : {})}
             {...(opts.label !== undefined ? { label: opts.label } : {})}
@@ -7829,7 +7831,6 @@ describe("MultiPaymentInput.underReturnKept (LIRA-259)", () => {
           onReturn: opts.onReturnChange,
           ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
         }}
-        showDiscount={false}
         onChange={jest.fn()}
       />,
     );
@@ -8029,12 +8030,12 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
    * - Waive follows Remaining: it lives in the Remaining row, so whenever that
    *   row is hidden (paid, overpaid, payout keep, auto-debt line) Waive is too.
    * - Never on a payout (automatic kept change covers that).
-   * - External path (`onWaiveRemaining`): the page decides what waiving means;
+   * - External path (`adjust.waive.onWaive`, needs a Discount side or page line): the page decides what waiving means;
    *   it receives the shortfall rounded to the total's currency plus the
    *   per-currency remainder.
-   * - Built-in path (no `onWaiveRemaining`): the gap is added to the
+   * - Built-in path (no `adjust.waive.onWaive`): the gap is added to the
    *   component's own discount — only when that discount is shown, lowers the
-   *   total, is booked by the page (`onDiscountChange`) and fits `maxDiscount`.
+   *   total, is offered (`adjust.discount`) and fits `adjust.discount.max`.
    */
 
   const PAYMENT_METHODS = [
@@ -8063,7 +8064,6 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
         client={{ known: false, requiredForDebt: true }}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        showDiscount={false}
         onChange={jest.fn()}
         {...extra}
       />,
@@ -8082,10 +8082,15 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
   const waive = () => screen.queryByTestId("waive-remaining");
 
   describe("MultiPaymentInput — Waive (LIRA-310)", () => {
-    describe("external path (onWaiveRemaining)", () => {
+    describe("external path (adjust.waive.onWaive)", () => {
       it("shows for a $0.50 gap and calls back with the rounded amount and the per-currency remainder", () => {
         const onWaive = jest.fn();
-        renderMpi(16.5, "USD", { onWaiveRemaining: onWaive });
+        renderMpi(16.5, "USD", {
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: onWaive },
+          },
+        });
         pay("16");
         fireEvent.click(waive()!);
         expect(onWaive).toHaveBeenCalledTimes(1);
@@ -8096,7 +8101,12 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
       it("rounds the amount to cents on a USD total", () => {
         const onWaive = jest.fn();
-        renderMpi(10.333, "USD", { onWaiveRemaining: onWaive });
+        renderMpi(10.333, "USD", {
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: onWaive },
+          },
+        });
         pay("10");
         fireEvent.click(waive()!);
         expect(onWaive.mock.calls[0][0]).toBe(0.33);
@@ -8104,32 +8114,50 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
       it("USD total: shows at exactly $5.00, hides at $5.01", () => {
         const { unmount } = renderMpi(105, "USD", {
-          onWaiveRemaining: jest.fn(),
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
         });
         pay("100");
         expect(waive()).toBeInTheDocument();
         unmount();
-        renderMpi(105.01, "USD", { onWaiveRemaining: jest.fn() });
+        renderMpi(105.01, "USD", {
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
+        });
         pay("100");
         expect(waive()).not.toBeInTheDocument();
       });
 
       it("LBP total: shows at exactly 450,000, hides at 450,001", () => {
         const { unmount } = renderMpi(1_450_000, "LBP", {
-          onWaiveRemaining: jest.fn(),
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
         });
         pay("1000000");
         expect(waive()).toBeInTheDocument();
         unmount();
-        renderMpi(1_450_001, "LBP", { onWaiveRemaining: jest.fn() });
+        renderMpi(1_450_001, "LBP", {
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
+        });
         pay("1000000");
         expect(waive()).not.toBeInTheDocument();
       });
 
-      it("hides when the gap is more than the room left (waiveRemainingMax)", () => {
+      it("hides when the gap is more than the room left (adjust.waive.max)", () => {
         renderMpi(16.5, "USD", {
-          onWaiveRemaining: jest.fn(),
-          waiveRemainingMax: 0.3,
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn(), max: 0.3 },
+          },
         });
         pay("16");
         expect(waive()).not.toBeInTheDocument();
@@ -8137,7 +8165,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
       it("never shows on a payout", () => {
         renderMpi(100.5, "USD", {
-          onWaiveRemaining: jest.fn(),
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
           payer: "payout",
         });
         pay("100");
@@ -8146,7 +8177,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
       it("follows Remaining: hidden when an automatic account line covers the gap", () => {
         renderMpi(16.5, "USD", {
-          onWaiveRemaining: jest.fn(),
+          adjust: {
+            discount: { onChange: () => {} },
+            waive: { onWaive: jest.fn() },
+          },
           client: {
             known: true,
             requiredForDebt: true,
@@ -8163,9 +8197,12 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
       it("adds the gap to the discount and clears Remaining", () => {
         const onDiscount = jest.fn<void, [number]>();
         renderMpi(16.5, "USD", {
-          showDiscount: true,
-          maxDiscount: 2,
-          onDiscountChange: onDiscount,
+          adjust: {
+            discount: {
+              onChange: (d: Money[]) => onDiscount(adjustAmount(d)),
+              max: [{ amount: 2, currency: "USD" }],
+            },
+          },
         });
         pay("16");
         fireEvent.click(waive()!);
@@ -8173,18 +8210,21 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
         expect(screen.queryByTestId("remaining-row")).not.toBeInTheDocument();
       });
 
-      it("hides when discount + gap would go over maxDiscount", () => {
+      it("hides when discount + gap would go over discount.max", () => {
         renderMpi(16.5, "USD", {
-          showDiscount: true,
-          maxDiscount: 0.3,
-          onDiscountChange: jest.fn(),
+          adjust: {
+            discount: {
+              onChange: (d: Money[]) => jest.fn()(adjustAmount(d)),
+              max: [{ amount: 0.3, currency: "USD" }],
+            },
+          },
         });
         pay("16");
         expect(waive()).not.toBeInTheDocument();
       });
 
-      it("hides when the page does not book the discount (no onDiscountChange)", () => {
-        renderMpi(16.5, "USD", { showDiscount: true });
+      it("hides when the page offers no discount side (no adjust.discount)", () => {
+        renderMpi(16.5, "USD", {});
         pay("16");
         expect(waive()).not.toBeInTheDocument();
       });
@@ -8200,10 +8240,13 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
             client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            showDiscount={true}
-            maxDiscount={100_000}
-            onDiscountChange={onDiscount}
             onChange={jest.fn()}
+            adjust={{
+              discount: {
+                onChange: (d: Money[]) => onDiscount(adjustAmount(d)),
+                max: [{ amount: 100_000, currency: "LBP" }],
+              },
+            }}
           />,
         );
         pay("11"); // 990,000 LBP — 10,000 LBP short
@@ -8215,11 +8258,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
       });
     });
 
-    describe("waiveDisabled (owner decision 2026-10-12: no Waive on the Suppliers page)", () => {
+    describe("waive: false (owner decision 2026-10-12: no Waive on the Suppliers page)", () => {
       it("hides the external Waive", () => {
         renderMpi(16.5, "USD", {
-          onWaiveRemaining: jest.fn(),
-          waiveDisabled: true,
+          adjust: { discount: { onChange: () => {} }, waive: false },
         });
         pay("16");
         expect(screen.getByTestId("remaining-row")).toBeInTheDocument();
@@ -8228,10 +8270,13 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
       it("hides the built-in Waive but keeps the Discount field", () => {
         renderMpi(16.5, "USD", {
-          showDiscount: true,
-          maxDiscount: 2,
-          onDiscountChange: jest.fn(),
-          waiveDisabled: true,
+          adjust: {
+            discount: {
+              onChange: (d: Money[]) => jest.fn()(adjustAmount(d)),
+              max: [{ amount: 2, currency: "USD" }],
+            },
+            waive: false,
+          },
         });
         pay("16");
         expect(waive()).not.toBeInTheDocument();
@@ -8241,7 +8286,7 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
   });
 
   /**
-   * Owner decision 2026-10-12 (LIRA-310 follow-up) — `waiveTotals`: Waive
+   * Owner decision 2026-10-12 (LIRA-310 follow-up) — `adjust.waive.totals`: Waive
    * measures the gap against these totals (the Debts sheet passes the TICKED
    * items' sum, net of its discount) instead of the whole amount owed. The
    * gap is shown with its Waive, and the whole-debt figure is shown without one.
@@ -8254,7 +8299,7 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
    * the total (`remaining-amount` + "total"). Updated after the fix: not
    * proven failing-first (rule 17).
    */
-  describe("MultiPaymentInput — Waive against waiveTotals (ticked items only)", () => {
+  describe("MultiPaymentInput — Waive against adjust.waive.totals (ticked items only)", () => {
     const ticked = (amount: number, currency: "USD" | "LBP" = "USD") => [
       { amount, currency },
     ];
@@ -8263,8 +8308,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
     it("owner example: gap measured against the ticked $20, Waive only in that line", () => {
       const onWaive = jest.fn();
       renderMpi(34, "USD", {
-        onWaiveRemaining: onWaive,
-        waiveTotals: ticked(20),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: onWaive, totals: ticked(20) },
+        },
       });
       pay("18.5");
       // ONE Remaining row holds both figures: $1.50 on ticked [Waive] and
@@ -8297,8 +8344,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
     it("ticked items fully paid: no Waive even though the whole debt is short by $1", () => {
       renderMpi(21, "USD", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(20),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(20) },
+        },
       });
       pay("20");
       expect(screen.getByTestId("remaining-row")).toBeInTheDocument();
@@ -8308,15 +8357,19 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
     it("cap is applied to the ticked gap: Waive at exactly $5.00, not at $5.01", () => {
       const { unmount } = renderMpi(100, "USD", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(20),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(20) },
+        },
       });
       pay("15");
       expect(waive()).toBeInTheDocument();
       unmount();
       renderMpi(100, "USD", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(20.01),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(20.01) },
+        },
       });
       pay("15");
       expect(tickedRow()).toBeInTheDocument();
@@ -8325,15 +8378,19 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
     it("LBP cap on the ticked gap: 450,000 waivable, 450,001 not", () => {
       const { unmount } = renderMpi(5_000_000, "LBP", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(1_450_000, "LBP"),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(1_450_000, "LBP") },
+        },
       });
       pay("1000000");
       expect(waive()).toBeInTheDocument();
       unmount();
       renderMpi(5_000_000, "LBP", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(1_450_001, "LBP"),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(1_450_001, "LBP") },
+        },
       });
       pay("1000000");
       expect(waive()).not.toBeInTheDocument();
@@ -8341,8 +8398,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
 
     it("never on a payout", () => {
       renderMpi(34, "USD", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(20),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: jest.fn(), totals: ticked(20) },
+        },
         payer: "payout",
       });
       pay("18.5");
@@ -8350,11 +8409,9 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
       expect(waive()).not.toBeInTheDocument();
     });
 
-    it("waiveDisabled hides it", () => {
+    it("waive: false hides it", () => {
       renderMpi(34, "USD", {
-        onWaiveRemaining: jest.fn(),
-        waiveTotals: ticked(20),
-        waiveDisabled: true,
+        adjust: { discount: { onChange: () => {} }, waive: false },
       });
       pay("18.5");
       expect(waive()).not.toBeInTheDocument();
@@ -8363,8 +8420,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
     it("everything ticked (ticked gap = whole gap): one Remaining row with Waive, no duplicate line", () => {
       const onWaive = jest.fn();
       renderMpi(20, "USD", {
-        onWaiveRemaining: onWaive,
-        waiveTotals: ticked(20),
+        adjust: {
+          discount: { onChange: () => {} },
+          waive: { onWaive: onWaive, totals: ticked(20) },
+        },
       });
       pay("18.5");
       expect(tickedRow()).not.toBeInTheDocument();

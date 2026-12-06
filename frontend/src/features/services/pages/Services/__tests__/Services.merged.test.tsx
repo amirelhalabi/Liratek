@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import Services from "../index";
@@ -35,8 +36,7 @@ const mockApi = {
 };
 
 const mockSeen: {
-  onExtraChange?: ((extra: number) => void) | undefined;
-  showDiscount?: boolean | undefined;
+  adjust?: MultiPaymentAdjust | undefined;
   payer?: string | undefined;
 } = {};
 
@@ -46,19 +46,17 @@ jest.mock("@liratek/ui", () => ({
   useApi: () => mockApi,
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
-    onExtraChange?: (extra: number) => void;
-    showDiscount?: boolean;
+    adjust?: MultiPaymentAdjust;
     payer?: string;
   }) => {
-    mockSeen.onExtraChange = props.onExtraChange;
-    mockSeen.showDiscount = props.showDiscount;
+    mockSeen.adjust = props.adjust;
     mockSeen.payer = props.payer;
     return (
       <div data-testid="stub-multi-payment-input">
         <button
           data-testid="mpi-extra-1"
           onClick={() => {
-            props.onExtraChange?.(1);
+            props.adjust?.extra?.onChange([{ amount: 1, currency: "USD" }]);
             props.onChange([
               { id: "L1", method: "CASH", currencyCode: "USD", amount: 102 },
             ]);
@@ -245,7 +243,7 @@ describe("Services.lira366Note (LIRA-366)", () => {
 
   beforeEach(() => {
     mockAddOMTTransaction.mockClear();
-    delete mockSeen.onExtraChange;
+    delete mockSeen.adjust;
   });
 
   async function recordSend(note?: string) {
@@ -303,7 +301,7 @@ describe("Services.transactionDetailsPayload (LIRA-329)", () => {
 
   beforeEach(() => {
     mockAddOMTTransaction.mockClear();
-    delete mockSeen.onExtraChange;
+    delete mockSeen.adjust;
   });
 
   describe("Services page — the payload carries every details field (LIRA-329)", () => {

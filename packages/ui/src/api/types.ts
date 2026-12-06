@@ -169,6 +169,7 @@ import type {
   RefundKeptChangeInput,
   // LIRA-342 — the customer gives change back during a refund (rule 21).
   RefundAddedChangeInput,
+  RefundAdjustInput,
   // LIRA-252 wave 2 — carrier-line manual-drawer-adjustment read shape,
   // imported directly (rule 21) instead of a hand-typed object literal.
   CarrierLineAdjustmentRecord,
@@ -1687,6 +1688,9 @@ export type ApiAdapter = {
     /** LIRA-342 — the customer gave change back. */
     addedChange?: SaleRefundPayload["addedChange"],
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`); after
+     *  `opts` so every existing positional call is unchanged. */
+    adjust?: RefundAdjustInput,
   ) => Promise<{ success: boolean; refundId?: number; error?: string }>;
   /** Refund a specific line item off a sale, by quantity (admin only).
    *  LIRA-231: same optional `refundLegs` override, validated against THIS
@@ -1703,6 +1707,9 @@ export type ApiAdapter = {
     /** Owner decision 2026-10-07 — refund kept change. */
     keptChange?: SaleRefundItemPayload["keptChange"],
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`); after
+     *  `opts` so every existing positional call is unchanged. */
+    adjust?: RefundAdjustInput,
   ) => Promise<{ success: boolean; refundId?: number; error?: string }>;
   /** LIRA-147 — admin-only "Undo refund" for a standalone per-item refund.
    *  `refundTransactionId` is the REFUND row's own transaction id —
@@ -3242,6 +3249,9 @@ export type ApiAdapter = {
      *  override in one currency; the server checks it). */
     addedChange?: RefundAddedChangeInput,
     opts?: WriteOptions,
+    /** LIRA-412 — refund Discount / Extra (`refundAdjustSchema`); after
+     *  `opts` so every existing positional call is unchanged. */
+    adjust?: RefundAdjustInput,
   ) => Promise<ApiResult & { refundId?: number }>;
   /** LIRA-236 — the Transactions-page refund modal's `bookedRate`/
    *  `bookedRateSource` default (the transaction's own recorded rate, else

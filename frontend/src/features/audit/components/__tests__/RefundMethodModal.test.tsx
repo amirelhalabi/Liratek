@@ -11,8 +11,13 @@
  * depends on state left by the block above it.
  */
 
+import type { ComponentProps } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { refundAddedChangeSchema, refundKeptChangeSchema } from "@liratek/core";
+import {
+  refundAddedChangeSchema,
+  refundAdjustSchema,
+  refundKeptChangeSchema,
+} from "@liratek/core";
 import { RefundMethodModal } from "../RefundMethodModal";
 import { type TransactionPaymentLeg } from "../../cashFlow";
 
@@ -1344,5 +1349,125 @@ describe("RefundMethodModal (LIRA-078)", () => {
         "No rate was recorded for this sale — using today's rate.",
       );
     });
+  });
+});
+
+describe("RefundMethodModal.refundAdjust (LIRA-412 T042)", () => {
+  beforeAll(resetBetweenFiles);
+
+  /**
+   * LIRA-412 — a refund may hand back less (Discount: the shop keeps it as
+   * profit) or more (Extra: booked as an expense). The cashier types it in
+   * the box's own Discount / Extra line; the hand-back line follows, and
+   * onConfirm's SIXTH argument carries it under the core schema's own keys
+   * (`refundAdjustSchema`, rule 24). Offered only by a caller that opts in.
+   *
+   * Rule 17: written before the modal took `allowRefundDiscount` /
+   * `allowRefundExtra`; the recorded failure is in the change report.
+   */
+
+  const cashLeg = (amount: number): TransactionPaymentLeg => ({
+    direction: "in",
+    amount,
+    signed_amount: amount,
+    currency_code: "USD",
+    method: "CASH",
+  });
+
+  const adjustLine = (): HTMLInputElement | null =>
+    screen
+      .getByTestId("payment-summary")
+      .querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+
+  function renderModal(
+    props: Partial<ComponentProps<typeof RefundMethodModal>> = {},
+  ) {
+    const onConfirm = jest.fn();
+    render(
+      <RefundMethodModal
+        legs={[cashLeg(50)]}
+        paymentMethods={[{ code: "CASH", label: "Cash" }]}
+        exchangeRate={90_000}
+        onCancel={jest.fn()}
+        onConfirm={onConfirm}
+        {...props}
+      />,
+    );
+    return onConfirm;
+  }
+
+  it("no opt-in: no Discount / Extra line (every other caller unchanged)", () => {
+    renderModal();
+    expect(adjustLine()).toBeNull();
+  });
+
+  it("Discount $2 on a $50 refund: hands back $48, sends refundDiscount", () => {
+    const onConfirm = renderModal({
+      allowRefundDiscount: true,
+      allowRefundExtra: true,
+      allowKeptChange: true,
+    });
+    const line = adjustLine();
+    if (!line) throw new Error("no Discount / Extra line");
+    fireEvent.change(line, { target: { value: "2" } });
+    expect(screen.getByTestId("refund-return-summary")).toHaveTextContent(
+      "$48",
+    );
+    const confirm = screen.getByRole("button", { name: "Confirm Refund" });
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    const [legs, , rate, kept, added, adjust] = onConfirm.mock.calls[0];
+    expect(legs).toEqual([{ method: "CASH", currencyCode: "USD", amount: 48 }]);
+    expect(rate).toBe(90_000);
+    expect(kept).toBeUndefined();
+    expect(added).toBeUndefined();
+    const parsed = refundAdjustSchema.parse(adjust);
+    expect(parsed).toEqual(adjust);
+    expect(parsed).toEqual({ refundDiscount: { usd: 2, lbp: 0 } });
+  });
+
+  it("Extra $3 on a $50 refund: hands back $53, sends refundExtra", () => {
+    const onConfirm = renderModal({
+      allowRefundDiscount: true,
+      allowRefundExtra: true,
+    });
+    fireEvent.click(screen.getByTestId("discount-mode-extra"));
+    const line = adjustLine();
+    if (!line) throw new Error("no Discount / Extra line");
+    fireEvent.change(line, { target: { value: "3" } });
+    expect(screen.getByTestId("refund-return-summary")).toHaveTextContent(
+      "$53",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
+    const [legs, , , kept, added, adjust] = onConfirm.mock.calls[0];
+    expect(legs).toEqual([{ method: "CASH", currencyCode: "USD", amount: 53 }]);
+    expect(kept).toBeUndefined();
+    expect(added).toBeUndefined();
+    expect(refundAdjustSchema.parse(adjust)).toEqual({
+      refundExtra: { usd: 3, lbp: 0 },
+    });
+  });
+
+  it("Extra only (discount not allowed for this type): no switch, still sends refundExtra", () => {
+    const onConfirm = renderModal({ allowRefundExtra: true });
+    expect(screen.queryByTestId("discount-mode-discount")).toBeNull();
+    const line = adjustLine();
+    if (!line) throw new Error("no Extra line");
+    fireEvent.change(line, { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
+    const adjust = onConfirm.mock.calls[0][5];
+    expect(refundAdjustSchema.parse(adjust)).toEqual({
+      refundExtra: { usd: 1, lbp: 0 },
+    });
+  });
+
+  it("no amount typed: the call shape is unchanged (no sixth argument)", () => {
+    const onConfirm = renderModal({
+      allowRefundDiscount: true,
+      allowRefundExtra: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Refund" }));
+    expect(onConfirm.mock.calls[0]).toEqual([undefined]);
   });
 });

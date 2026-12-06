@@ -10,7 +10,10 @@
  * Pure: type imports and pure siblings only (safe in browser.ts and on the phone).
  */
 import type { TransactionPaymentLeg } from "../repositories/TransactionRepository.js";
-import { REFUND_KEPT_CHANGE_META } from "../validators/transaction.js";
+import {
+  REFUND_DISCOUNT_META,
+  REFUND_KEPT_CHANGE_META,
+} from "../validators/transaction.js";
 import { extraCurrencyLegs, isSupplierCredit } from "./cashFlow.js";
 import { formatCashMoney } from "./transactionText.js";
 
@@ -175,6 +178,28 @@ function refundKeptChange(
 }
 
 
+/** LIRA-412 — the refund Discount a REFUND row booked (handed back less;
+ *  the shop keeps it as profit). Only refunds write `REFUND_DISCOUNT_META`,
+ *  so a copied original's metadata never carries it. */
+function refundDiscountText(
+  metaJson: string | null,
+  money: MoneyFormatter,
+): string | null {
+  if (!metaJson) return null;
+  try {
+    const m = JSON.parse(metaJson) as Record<string, unknown>;
+    const parts: string[] = [];
+    const usd = m[REFUND_DISCOUNT_META.usd];
+    const lbp = m[REFUND_DISCOUNT_META.lbp];
+    if (typeof usd === "number" && usd > 0) parts.push(money(usd, "USD"));
+    if (typeof lbp === "number" && lbp > 0) parts.push(money(lbp, "LBP"));
+    return parts.length ? parts.join(" + ") : null;
+  } catch {
+    return null;
+  }
+}
+
+
 /**
  * The cash that moved, in words, for the line under a SALE, a sale's void,
  * or a REFUND — the rows whose cash differs from their amount because of
@@ -203,6 +228,8 @@ export function cashMovementLine(
     parts = describeLegs(legs, CASH_WORDS.refund, ["out", "in"], money);
     const kept = refundKeptChange(row.metadata_json, money);
     if (kept) parts.push(`kept ${kept}`);
+    const discount = refundDiscountText(row.metadata_json, money);
+    if (discount) parts.push(`discount ${discount}`);
   } else {
     return null;
   }

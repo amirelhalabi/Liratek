@@ -216,6 +216,42 @@ export const REFUND_KEPT_CHANGE_META = {
 } as const;
 export type RefundKeptChangeInput = z.input<typeof refundKeptChangeSchema>;
 
+/**
+ * LIRA-412 (US4, FR-013) — the cashier adjusts a refund. ONE shape (rule 14)
+ * every refund payload carries flat, under the same two names:
+ *   - `refundDiscount {usd, lbp}`: hand back LESS — the shop keeps it as
+ *     profit, booked on the REFUND row's own stamp (like refund kept change)
+ *     and recorded under {@link REFUND_DISCOUNT_META};
+ *   - `refundExtra {usd, lbp}`: hand back MORE — booked as a books-only
+ *     "Refund extra" expense linked to `('transactions', refundId)`.
+ * The money handed back (`refundLegs`, required with either side) is
+ * due − discount or due + extra. Not both; not with kept/added change on the
+ * same refund; each currency capped at `SHORTFALL_MAX` ($5 / 450,000 LBP).
+ * Zod only shapes it (optional, no `.default()` — offline replay); the
+ * repository checks it (`refundAdjust.ts`), the service checks the Settings
+ * switches (`paymentAdjustmentRefusal`).
+ */
+export const refundAdjustAmountSchema = z.object({
+  usd: z.number().nonnegative().finite().optional(),
+  lbp: z.number().nonnegative().finite().optional(),
+});
+export const refundAdjustFields = {
+  refundDiscount: refundAdjustAmountSchema.nullish(),
+  refundExtra: refundAdjustAmountSchema.nullish(),
+};
+export const refundAdjustSchema = z.object(refundAdjustFields);
+export type RefundAdjustInput = z.input<typeof refundAdjustSchema>;
+/** LIRA-412 — the REFUND row's `metadata_json` keys holding the discount
+ *  that refund kept as profit. Read with the kept-change keys by the
+ *  Profits page (`refundKeptChangeAmount`), so it lands on the refund's day
+ *  on every module. */
+export const REFUND_DISCOUNT_META = {
+  usd: "refund_discount_usd",
+  lbp: "refund_discount_lbp",
+} as const;
+/** LIRA-412 — the expense category of a refund's Extra. */
+export const REFUND_EXTRA_EXPENSE_CATEGORY = "Refund extra";
+
 export type RefundUnitExtraInput = z.infer<typeof refundUnitExtraSchema>;
 export type RefundUnitExtrasInput = z.infer<typeof refundUnitExtrasSchema>;
 
@@ -263,6 +299,8 @@ export const sessionItemRefundSchema = z
     ...refundKeptChangeFields,
     // LIRA-342 — the customer gives money back during the refund.
     ...refundAddedChangeFields,
+    // LIRA-412 — refund Discount / Extra.
+    ...refundAdjustFields,
   })
   // Round-2 finding #10a (LOW) — `saleItemId` and `quantity` must be given
   // TOGETHER or BOTH omitted. Omitting BOTH is Q2 ("every remaining line, in
@@ -398,5 +436,7 @@ export const transactionRefundSchema = z.object({
   keptChange: refundKeptChangeSchema.nullish(),
   // LIRA-342 — the customer gives money back during the refund.
   addedChange: refundAddedChangeSchema.nullish(),
+  // LIRA-412 — refund Discount / Extra (7th / 8th positional on IPC).
+  ...refundAdjustFields,
 });
 export type TransactionRefundInput = z.input<typeof transactionRefundSchema>;

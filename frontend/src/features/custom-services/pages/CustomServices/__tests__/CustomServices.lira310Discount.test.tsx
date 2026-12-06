@@ -5,7 +5,7 @@
  * Before: MultiPaymentInput showed a discount field that lowered what the
  * customer paid, but the page never booked it — the server was sent the
  * full price and refused the short payment. Now the page passes
- * `onDiscountChange` + `maxDiscount = max(0, price − cost)` (active
+ * `adjust.discount` (onChange + max = max(0, price − cost)) (active
  * currency) and sends `price − discount` as the price, built once for both
  * the direct submit and the session basket (rule 22). The built-in Waive
  * then works, since it adds the gap to that discount.
@@ -15,6 +15,7 @@
  * STABLE useApi mock (rule 25).
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import CustomServices from "../index";
 
@@ -151,27 +152,49 @@ jest.mock("@liratek/ui", () => ({
   ),
   MultiPaymentInput: ({
     totals,
-    maxDiscount,
-    onDiscountChange,
+    adjust,
   }: {
     totals?: { amount: number; currency: string }[];
-    maxDiscount?: number;
-    onDiscountChange?: (discount: number) => void;
+    adjust?: MultiPaymentAdjust;
   }) => (
     <div data-testid="multi-payment-input">
       <div data-testid="mpi-props">
-        {JSON.stringify({ totals, maxDiscount: maxDiscount ?? null })}
+        {JSON.stringify({
+          totals,
+          // The cap as the box reads it: the sum of `adjust.discount.max`.
+          maxDiscount: adjust?.discount?.max
+            ? adjust.discount.max.reduce((s, m) => s + m.amount, 0)
+            : null,
+        })}
       </div>
       {/* The real MPI reports its discount (typed, or added by the built-in
-          Waive) through onDiscountChange, normalized to the total's
-          currency. */}
-      <button type="button" data-testid="stub-discount-2" onClick={() => onDiscountChange?.(2)}>
+          Waive) through adjust.discount.onChange, per currency (one entry
+          in the total's currency). */}
+      <button
+        type="button"
+        data-testid="stub-discount-2"
+        onClick={() =>
+          adjust?.discount?.onChange([{ amount: 2, currency: "USD" }])
+        }
+      >
         d2
       </button>
-      <button type="button" data-testid="stub-discount-15" onClick={() => onDiscountChange?.(15)}>
+      <button
+        type="button"
+        data-testid="stub-discount-15"
+        onClick={() =>
+          adjust?.discount?.onChange([{ amount: 15, currency: "USD" }])
+        }
+      >
         d15
       </button>
-      <button type="button" data-testid="stub-discount-50000" onClick={() => onDiscountChange?.(50_000)}>
+      <button
+        type="button"
+        data-testid="stub-discount-50000"
+        onClick={() =>
+          adjust?.discount?.onChange([{ amount: 50_000, currency: "LBP" }])
+        }
+      >
         d50000
       </button>
     </div>
@@ -300,15 +323,16 @@ jest.mock("@/shared/components/SaveAsClientCheckbox", () => ({
   SaveAsClientCheckbox: () => null,
 }));
 
-
-
 function fillUsd(cost: string, price: string) {
   const usdInputs = screen.getAllByPlaceholderText("0.00");
   fireEvent.change(usdInputs[0], { target: { value: cost } });
   fireEvent.change(usdInputs[1], { target: { value: price } });
 }
 
-function mpiProps(): { totals: { amount: number; currency: string }[]; maxDiscount: number | null } {
+function mpiProps(): {
+  totals: { amount: number; currency: string }[];
+  maxDiscount: number | null;
+} {
   return JSON.parse(screen.getByTestId("mpi-props").textContent ?? "{}");
 }
 

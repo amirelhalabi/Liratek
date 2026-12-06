@@ -2,7 +2,7 @@
  * SettleDiscountLine — the ONE Discount line on every settle screen
  * (LIRA-372, owner 2026-11-05): Debts Repay, Suppliers Pay / Receive, batch
  * Settle, Settle Account (incl. OMT), Partners by day and by amount. Rendered
- * through MultiPaymentInput's `discountRow` slot, so it sits in the same
+ * through MultiPaymentInput's `adjust.pageLine` slot, so it sits in the same
  * place everywhere: under "Total Amount", inside the payment box.
  *
  * Layout only. The page owns the typed text, the room (from core's
@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { DiscountLine, discountFieldClass } from "./DiscountLine";
 import { normalizeDigits } from "../../i18n/digits";
 import { formatNumber } from "../../i18n/format";
+import { usePaymentPolicy } from "../../payment/PaymentPolicyProvider";
 
 export type SettleDiscountCurrencyCode = "USD" | "LBP";
 
@@ -52,6 +53,9 @@ export function SettleDiscountLine({
   hint,
 }: SettleDiscountLineProps) {
   const { t } = useTranslation("ui");
+  // LIRA-412 (FR-003) — the shop's "Allow discount" switch. The page also
+  // applies nothing while it is off (it gates its own applied value).
+  const { allowDiscount } = usePaymentPolicy();
   const over = (c: SettleDiscountCurrencyCode): boolean =>
     parseTyped(values[c]) > (room[c] ?? 0) + OVER_TOLERANCE[c];
   const overParts = currencies
@@ -102,6 +106,7 @@ export function SettleDiscountLine({
     );
   };
 
+  if (!allowDiscount) return null;
   return (
     <DiscountLine
       label={t("discountLine.settleLabel")}

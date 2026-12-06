@@ -3,7 +3,7 @@
 /**
  * LIRA-319 T051 — the extra at the session basket checkout.
  *
- *  - The pooled MultiPaymentInput gets `onExtraChange` (LIRA-341 later
+ *  - The pooled MultiPaymentInput gets `adjust.extra` (LIRA-341 later
  *    added the discount side of the same switch).
  *  - The extra the input reports is owed on top of the basket: Confirm stays
  *    blocked until the payment covers items + extra.
@@ -19,6 +19,8 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { SessionCheckoutInput } from "@liratek/core";
 import { SessionCheckoutModal } from "../SessionCheckoutModal";
+import type { MultiPaymentAdjust } from "@liratek/ui";
+import { adjustOf, onWaiveOf } from "@/shared/testing/mpiAdjust";
 import type { CartItem } from "../../types/cart";
 
 // Rule 24: field names come from the shared schema's input type.
@@ -98,7 +100,9 @@ jest.mock("@liratek/ui", () => ({
           type="button"
           data-testid="extra-2"
           onClick={() =>
-            (props.onExtraChange as ((x: number) => void) | undefined)?.(2)
+            (props.adjust as MultiPaymentAdjust | undefined)?.extra?.onChange([
+              { amount: 2, currency: "USD" },
+            ])
           }
         >
           extra $2
@@ -108,13 +112,9 @@ jest.mock("@liratek/ui", () => ({
           data-testid="waive"
           onClick={() =>
             (
-              props.onWaiveRemaining as
-                | ((
-                    a: number,
-                    m: Array<{ currency: string; amount: number }>,
-                  ) => void)
-                | undefined
-            )?.(3, [{ currency: "USD", amount: 3 }])
+              (props.adjust as MultiPaymentAdjust | undefined)?.waive ||
+              undefined
+            )?.onWaive?.(3, [{ currency: "USD", amount: 3 }])
           }
         >
           waive
@@ -178,10 +178,10 @@ describe("SessionCheckoutModal — extra (LIRA-319)", () => {
     lastMpiProps = {};
   });
 
-  it("turns on the extra side of the line: onExtraChange given (LIRA-341 adds the discount side)", () => {
+  it("turns on the extra side of the line: adjust.extra given (LIRA-341 adds the discount side)", () => {
     render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
-    expect(typeof lastMpiProps.onExtraChange).toBe("function");
-    expect(lastMpiProps.showDiscount).not.toBe(false);
+    expect(typeof adjustOf(lastMpiProps)?.extra?.onChange).toBe("function");
+    expect(adjustOf(lastMpiProps)?.discount).toBeDefined();
   });
 
   it("$2 extra on a $20 basket: $20 no longer covers it, $22 does", async () => {
@@ -208,9 +208,9 @@ describe("SessionCheckoutModal — extra (LIRA-319)", () => {
 
   it("offers no Waive while an extra is set", () => {
     render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
-    expect(typeof lastMpiProps.onWaiveRemaining).toBe("function");
+    expect(typeof onWaiveOf(lastMpiProps)).toBe("function");
     fireEvent.click(screen.getByTestId("extra-2"));
-    expect(lastMpiProps.onWaiveRemaining).toBeUndefined();
+    expect(onWaiveOf(lastMpiProps)).toBeUndefined();
   });
 
   it("sends no extra key without an extra", async () => {

@@ -5,20 +5,21 @@
  * fee". A CREDIT_TRANSFER sale burns its own SMS_Transfer_Fee expense
  * (planSmsTransfer, one message per $3 of credit) on top of cost — a
  * discount at the plain margin nets the sale a loss equal to that fee. The
- * payment sheet's `maxDiscount` must shrink by the SAME amount
+ * payment sheet's discount cap (`adjust.discount.max`) must shrink by the SAME amount
  * `RechargeRepository.processRecharge` enforces server-side
  * (`RechargeRepository.discount.test.ts`), converted to LBP at the sheet's
  * own rate.
  *
  * PaymentSheet is mocked (same technique as
  * OmtWhishAppTransferForm.discountedShopProfit.test.tsx) purely to capture
- * the `maxDiscount` prop TelecomForm computes — it is not re-testing the
+ * the `adjust.discount.max` TelecomForm computes — it is not re-testing the
  * sheet's own clamp/warning UI, which belongs to MultiPaymentInput.
  *
  * Harness copied from TelecomForm.discountField.test.tsx (stable useApi
  * mock, rule 25).
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TelecomForm } from "../TelecomForm";
 import type { FinancialTransaction } from "../../types";
@@ -64,9 +65,14 @@ jest.mock("@/utils/logger", () => ({
 let capturedMaxDiscount: number | undefined;
 let capturedOpen = false;
 jest.mock("../PaymentSheet", () => ({
-  PaymentSheet: (props: { open: boolean; maxDiscount?: number }) => {
+  PaymentSheet: (props: { open: boolean; adjust?: MultiPaymentAdjust }) => {
     capturedOpen = props.open;
-    if (props.open) capturedMaxDiscount = props.maxDiscount;
+    // The cap as the box reads it: the sum of `adjust.discount.max`.
+    if (props.open)
+      capturedMaxDiscount = props.adjust?.discount?.max?.reduce(
+        (sum, m) => sum + m.amount,
+        0,
+      );
     return null;
   },
 }));

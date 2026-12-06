@@ -6,7 +6,7 @@
  * optional reason field.
  */
 import { render, fireEvent, screen } from "@testing-library/react";
-import { SettleDiscountLine } from "@liratek/ui";
+import { PaymentPolicyProvider, SettleDiscountLine } from "@liratek/ui";
 
 describe("SettleDiscountLine (LIRA-372)", () => {
   it("shows one field per currency, the label and the reason", () => {
@@ -85,5 +85,23 @@ describe("SettleDiscountLine (LIRA-372)", () => {
       target: { value: "2.5x" },
     });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // LIRA-412 (FR-003) — the line is page-owned, so MultiPaymentInput's
+  // policy check never reached it. Rule 17: run before the fix — failed (the
+  // line rendered with "Allow discount" off).
+  it("is not drawn while the shop's Allow discount switch is off", () => {
+    render(
+      <PaymentPolicyProvider value={{ allowDiscount: false, allowExtra: true }}>
+        <SettleDiscountLine
+          currencies={["USD"]}
+          values={{ USD: "2" }}
+          onChange={() => {}}
+          room={{ USD: 5 }}
+        />
+      </PaymentPolicyProvider>,
+    );
+    expect(screen.queryByTestId("settle-discount-line")).toBeNull();
+    expect(screen.queryByTestId("settle-discount-usd")).toBeNull();
   });
 });

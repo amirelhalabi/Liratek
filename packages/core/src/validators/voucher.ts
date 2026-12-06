@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { clientDayInputSchema, typedNoteField } from "./common.js";
-import { voucherDiscountRefusal } from "./discount.js";
+import {
+  clientDayInputSchema,
+  typedNoteField,
+  extraChargeFields,
+  discountAndExtraNotBoth,
+  DISCOUNT_AND_EXTRA_MESSAGE,
+} from "./common.js";
+import { voucherDiscountRefusal, extraChargeCapRefusal } from "./discount.js";
 
 /**
  * Voucher (gift-card) validation schemas.
@@ -31,7 +37,12 @@ export const VOUCHER_SALE_METHODS = [
 
 /** The cash part of a cancel is paid back with drawer methods only; the
  *  on-account part goes back to the account, never as a payout leg. */
-export const VOUCHER_REFUND_METHODS = ["CASH", "OMT", "WHISH", "BINANCE"] as const;
+export const VOUCHER_REFUND_METHODS = [
+  "CASH",
+  "OMT",
+  "WHISH",
+  "BINANCE",
+] as const;
 
 /**
  * A voucher sale leg. Same snake_case shape as every other flow's leg
@@ -57,31 +68,53 @@ export const voucherRefundLegSchema = z.object({
 export type VoucherPaymentLegInput = z.infer<typeof voucherPaymentLegSchema>;
 export type VoucherRefundLegInput = z.infer<typeof voucherRefundLegSchema>;
 
-export const voucherCreateSchema = z.object({
-  clientId: z.number().int().positive(),
-  amount: z.number().positive(),
-  currency: z.enum(["USD", "LBP"]).optional().default("USD"),
-  expiryDate: z.string().min(1).optional().nullable(),
-  note: z.string().optional().nullable(),
-  /** LIRA-366: the cashier's own note; wins over `note` (kept for old
-   *  callers). A snapshot — vouchers have no edit path. */
-  typedNote: typedNoteField,
-  /** LIRA-339: the tender legs (split, change, on account). Optional — a
-   *  caller that omits it gets one CASH leg for the face value
-   *  (VoucherRepository.sellVoucher, the Hold Money precedent). */
-  payments: z.array(voucherPaymentLegSchema).optional(),
-  /** The cashier's tender rate (LBP per USD), as on every other form. */
-  exchange_rate: z.number().positive().optional(),
-  /** Optional back-time, same rule as Hold Money. */
-  transaction_time: z.string().optional(),
-  /** LIRA-365 — a discount on the sale, in the voucher's currency. The
-   *  customer pays face value − discount; the voucher keeps its face value
-   *  and the shop books the gap as a "Discount given" expense. Capped at
-   *  $5 / 450,000 LBP and below the face value. */
-  discount_amount: z.number().nonnegative().optional(),
-})
+export const voucherCreateSchema = z
+  .object({
+    clientId: z.number().int().positive(),
+    amount: z.number().positive(),
+    currency: z.enum(["USD", "LBP"]).optional().default("USD"),
+    expiryDate: z.string().min(1).optional().nullable(),
+    note: z.string().optional().nullable(),
+    /** LIRA-366: the cashier's own note; wins over `note` (kept for old
+     *  callers). A snapshot — vouchers have no edit path. */
+    typedNote: typedNoteField,
+    /** LIRA-339: the tender legs (split, change, on account). Optional — a
+     *  caller that omits it gets one CASH leg for the face value
+     *  (VoucherRepository.sellVoucher, the Hold Money precedent). */
+    payments: z.array(voucherPaymentLegSchema).optional(),
+    /** The cashier's tender rate (LBP per USD), as on every other form. */
+    exchange_rate: z.number().positive().optional(),
+    /** Optional back-time, same rule as Hold Money. */
+    transaction_time: z.string().optional(),
+    /** LIRA-365 — a discount on the sale, in the voucher's currency. The
+     *  customer pays face value − discount; the voucher keeps its face value
+     *  and the shop books the gap as a "Discount given" expense. Capped at
+     *  $5 / 450,000 LBP and below the face value. */
+    discount_amount: z.number().nonnegative().optional(),
+    /** LIRA-412 — an Extra on top of the face value, per currency: the
+     *  customer pays face value + extra, the voucher keeps its face value and
+     *  the extra is shop profit (`transactions.extra_*`). Never with a
+     *  discount; capped at $5 / 450,000 LBP. */
+    ...extraChargeFields,
+  })
   // LIRA-365 — the repository repeats this (offline replay skips Zod).
   .superRefine((data, ctx) => {
+    // LIRA-412 — a discount or an extra, never both; the extra's cap.
+    if (!discountAndExtraNotBoth(data, data.discount_amount)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: DISCOUNT_AND_EXTRA_MESSAGE,
+        path: ["extra_usd"],
+      });
+    }
+    const extraRefusal = extraChargeCapRefusal(data);
+    if (extraRefusal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: extraRefusal,
+        path: ["extra_usd"],
+      });
+    }
     const refusal = voucherDiscountRefusal({
       discount_amount: data.discount_amount,
       faceValue: data.amount,

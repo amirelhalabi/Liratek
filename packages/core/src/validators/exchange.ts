@@ -5,6 +5,7 @@ import {
   transactionTimeSchema,
   historyAllQuerySchema,
   roundingGivenFields,
+  payoutAdjustmentField,
   addedChangeFields,
   typedNoteField,
 } from "./common.js";
@@ -71,6 +72,9 @@ const keptChangeFields = {
   kept_change_lbp: z.number().nonnegative().optional(),
   // LIRA-334 — payout round-up (handed more than owed).
   ...roundingGivenFields,
+  // LIRA-412 US3 — the round-up / kept change are the payout's fee-view
+  // Discount / Extra ("Discount given" expense; obeys the shop switches).
+  ...payoutAdjustmentField,
   // LIRA-336 — change the customer adds on top of amountIn (in toCurrency).
   ...addedChangeFields,
 };

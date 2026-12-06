@@ -205,6 +205,16 @@ export {
   resetSettingsService,
 } from "./SettingsService.js";
 export type { SettingResult } from "./SettingsService.js";
+// LIRA-412 — server-only (rule 29): never re-export from browser.ts.
+export {
+  paymentAdjustmentRefusal,
+  anyPositiveAmount,
+  DISCOUNTS_OFF_MESSAGE,
+  EXTRAS_OFF_MESSAGE,
+  ALLOW_PAYMENT_DISCOUNT_KEY,
+  ALLOW_PAYMENT_EXTRA_KEY,
+} from "./paymentAdjustmentPolicy.js";
+export type { PaymentAdjustmentClaim } from "./paymentAdjustmentPolicy.js";
 
 // Profits Access Service (Profits password gate — frozen contract)
 export {

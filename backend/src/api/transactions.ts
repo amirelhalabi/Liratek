@@ -33,6 +33,7 @@ import {
   refundKeptChangeSchema,
   // LIRA-342 — the customer gives money back during a refund.
   refundAddedChangeSchema,
+  refundAdjustSchema,
   // Rule 19c sweep — REST path-param variant of `sessionBasketReversalSchema`
   // (z.coerce, same pattern as `saleIdParamSchema`), used by
   // POST /session-basket/:sessionId/void|refund below.
@@ -560,6 +561,23 @@ router.post(
         addedChange = parsed.data;
       }
 
+      // LIRA-412 — refund Discount / Extra: the SAME core schema the IPC
+      // handler's 7th / 8th positional arguments use (rule 14); the
+      // repository checks the amounts, the service the Settings switches.
+      const adjustParsed = refundAdjustSchema.safeParse({
+        refundDiscount: req.body?.refundDiscount,
+        refundExtra: req.body?.refundExtra,
+      });
+      if (!adjustParsed.success) {
+        const firstError = adjustParsed.error.issues[0];
+        res.json({
+          success: false,
+          error: firstError?.message ?? "Invalid refund discount / extra",
+        });
+        return;
+      }
+      const { refundDiscount, refundExtra } = adjustParsed.data;
+
       const txnService = getTransactionService();
       sendIdempotent(
         req,
@@ -572,6 +590,8 @@ router.post(
             exchangeRate,
             keptChange,
             addedChange,
+            refundDiscount,
+            refundExtra,
             // LIRA-388: role derived server-side from userId (see the IPC handler).
           }),
         }),
@@ -592,6 +612,8 @@ router.post(
                 exchangeRate,
                 keptChange,
                 addedChange,
+                refundDiscount,
+                refundExtra,
               },
             });
           },
@@ -795,6 +817,9 @@ router.post(
         added_change_usd: req.body?.added_change_usd,
         added_change_lbp: req.body?.added_change_lbp,
         customerPayments: req.body?.customerPayments,
+        // LIRA-412 — refund Discount / Extra (schema keys).
+        refundDiscount: req.body?.refundDiscount,
+        refundExtra: req.body?.refundExtra,
       });
       if (!parsed.success) {
         const firstError = parsed.error.issues[0];

@@ -14,6 +14,7 @@
     "unsettledCount": "{{n}} unsettled"
   },
   "accountSettle": {
+    "extraNotExact": "With an extra, pay exactly what is owed plus the extra of {{amount}}.",
     "paidTotal": "Total",
     "title": "Settle {{name}} account",
     "intro": "Enter what you pay or receive in each currency — the oldest transfers in that currency close first.",

@@ -5,6 +5,7 @@
  * Uses 5 specialized repositories instead of the monolithic LotoRepository.
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import {
   LOTO_SETTLE_MOVED_MESSAGE,
   LOTO_PAY_MOVED_MESSAGE,
@@ -170,6 +171,12 @@ export class LotoService {
    */
   sellTicket(data: SellTicketData): LotoTicket {
     try {
+      // LIRA-412 (FR-004): the owner's discount / extra switches.
+      const adjustmentRefusal = paymentAdjustmentRefusal({
+        hasDiscount: anyPositiveAmount(data.discount_usd, data.discount_lbp),
+        hasExtra: anyPositiveAmount(data.extra_usd, data.extra_lbp),
+      });
+      if (adjustmentRefusal) throw new Error(adjustmentRefusal);
       if (data.transaction_time) {
         const txTime = new Date(data.transaction_time);
         if (isNaN(txTime.getTime())) {

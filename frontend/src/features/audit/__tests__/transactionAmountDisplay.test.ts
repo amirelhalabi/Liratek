@@ -14,7 +14,11 @@
  * (rule 24): kept change on a REFUND comes from core's own
  * `REFUND_KEPT_CHANGE_META` keys, never a hand-typed string.
  */
-import { REFUND_KEPT_CHANGE_META, extraChargeText } from "@liratek/core";
+import {
+  REFUND_DISCOUNT_META,
+  REFUND_KEPT_CHANGE_META,
+  extraChargeText,
+} from "@liratek/core";
 import type { TransactionPaymentLeg } from "../cashFlow";
 import { amountSortValue } from "../amountSort";
 import {
@@ -172,6 +176,23 @@ describe("cashMovementLine — the cash that moved, in words", () => {
         "handed back $4.00 · kept $0.25",
       );
     }
+  });
+
+  // LIRA-412 T042 — written before core read the key (rule 17; recorded
+  // failure in the change report). Key names from core (rule 24).
+  it("refund with a Discount reports what the shop kept off the hand-back", () => {
+    const discounted = row({
+      ...saleRefund,
+      payments: [leg("out", 2.25)],
+      metadata_json: JSON.stringify({
+        refundType: "item",
+        [REFUND_DISCOUNT_META.usd]: 2,
+        [REFUND_DISCOUNT_META.lbp]: 0,
+      }),
+    });
+    expect(cashMovementLine(discounted)).toBe(
+      "handed back $2.25 · discount $2.00",
+    );
   });
 
   it("mixed currencies are joined per side", () => {

@@ -25,7 +25,10 @@ import {
   getTransactionRepository,
 } from "../repositories/TransactionRepository.js";
 import type { KeptChange } from "../repositories/moneyPosting.js";
-import type { RefundAddedChange } from "../validators/transaction.js";
+import type {
+  RefundAddedChange,
+  RefundAdjustInput,
+} from "../validators/transaction.js";
 import logger from "../utils/logger.js";
 import { refundPlanOf } from "../constants/refundKinds.js";
 import { DatabaseError } from "../utils/errors.js";
@@ -34,6 +37,26 @@ import { getVoucherService } from "./VoucherService.js";
 import { getWarrantyService } from "./WarrantyService.js";
 import { getUserRepository } from "../repositories/UserRepository.js";
 import { voucherRefundLegSchema } from "../validators/voucher.js";
+import { claimsRefundAdjust } from "../repositories/refundAdjust.js";
+import { paymentAdjustmentRefusal } from "./paymentAdjustmentPolicy.js";
+
+/** LIRA-412 — refused when a refund Discount / Extra reaches a page-owned
+ *  reversal that has no place for it. */
+export const REFUND_ADJUST_OWNED_MESSAGE =
+  "A refund discount or extra is not available for this kind of entry — hand back the exact amount.";
+
+/**
+ * LIRA-412 (FR-004) — the owner's "Allow discount" / "Allow extra" switches
+ * on a refund's Discount / Extra (`paymentAdjustmentRefusal`; an offline
+ * replay is never refused). Throws before any write.
+ */
+function assertRefundAdjustAllowed(
+  input: RefundAdjustInput,
+  entityId: number,
+): void {
+  const refusal = paymentAdjustmentRefusal(claimsRefundAdjust(input));
+  if (refusal) throw new DatabaseError(refusal, { entityId });
+}
 
 export class TransactionService {
   private repo: TransactionRepository;
@@ -232,9 +255,13 @@ export class TransactionService {
       keptChange?: KeptChange;
       /** LIRA-342 — the customer gives money back, forwarded verbatim. */
       addedChange?: RefundAddedChange;
+      /** LIRA-412 — refund Discount / Extra, forwarded verbatim. */
+      refundDiscount?: RefundAdjustInput["refundDiscount"];
+      refundExtra?: RefundAdjustInput["refundExtra"];
     },
   ): number {
     try {
+      assertRefundAdjustAllowed(opts ?? {}, saleId);
       return this.repo.refundBySaleId(saleId, userId, opts);
     } catch (error) {
       logger.error(
@@ -278,12 +305,17 @@ export class TransactionService {
       /** LIRA-342 — the customer gives money back during the refund,
        *  forwarded verbatim; the repository checks it. */
       addedChange?: RefundAddedChange;
+      /** LIRA-412 — refund Discount / Extra, forwarded verbatim; the
+       *  repository checks it, the Settings switches are checked here. */
+      refundDiscount?: RefundAdjustInput["refundDiscount"];
+      refundExtra?: RefundAdjustInput["refundExtra"];
       /** LIRA-388 — the caller's role, for an owner that checks it itself
        *  (the warranty claim). Omitted → read from the user record. */
       actorRole?: string;
     },
   ): number {
     try {
+      assertRefundAdjustAllowed(opts ?? {}, id);
       return this._refundByOwner(id, userId, opts ?? {});
     } catch (error) {
       logger.error(
@@ -310,6 +342,15 @@ export class TransactionService {
     if (!original) return this.repo.refundTransaction(id, userId, opts);
     const plan = refundPlanOf(original);
     const hasLegs = (opts.refundLegs?.length ?? 0) > 0;
+    // LIRA-412 — a page-owned reversal (hold pickup, voucher, warranty)
+    // never reads a refund Discount / Extra: refuse it rather than drop it
+    // silently (rule 23).
+    if (plan.owner && plan.owner !== "generic") {
+      const claims = claimsRefundAdjust(opts);
+      if (claims.hasDiscount || claims.hasExtra) {
+        throw new DatabaseError(REFUND_ADJUST_OWNED_MESSAGE, { entityId: id });
+      }
+    }
     switch (plan.owner) {
       case undefined:
         // kind "none": let the repository give its own refusal (reversal
@@ -459,6 +500,7 @@ export class TransactionService {
     input: RefundSessionBasketItemInput,
   ): RefundSessionBasketItemResult {
     try {
+      assertRefundAdjustAllowed(input, input.transactionId);
       return this.repo.refundSessionBasketItem(input);
     } catch (error) {
       logger.error(

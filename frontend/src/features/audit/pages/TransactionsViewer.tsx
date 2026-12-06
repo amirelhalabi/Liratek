@@ -96,6 +96,7 @@ import {
   isSwapTransactionType,
   REFUND_KEPT_CHANGE_TYPES,
   type RefundAddedChangeInput,
+  type RefundAdjustInput,
   type RefundKeptChangeInput,
 } from "@liratek/core";
 import { RefundQuantityModal } from "../components/RefundQuantityModal";
@@ -247,6 +248,14 @@ function transactionColumns(t: TFunction<"audit">): DataTableColumn[] {
     ...rest,
     header: t(headerKey),
   }));
+}
+
+/** LIRA-412 — a refund Discount / Extra is read only by the generic refund
+ *  path; a page-owned reversal (voucher, hold pickup, warranty) is refused
+ *  by the server, so it is not offered there (core's own plan, rule 14). */
+function refundAdjustOwnerOk(row: TransactionRow): boolean {
+  const owner = refundPlanForRow(row).owner;
+  return owner === undefined || owner === "generic";
 }
 
 export default function TransactionsViewer({
@@ -511,7 +520,11 @@ export default function TransactionsViewer({
       exchangeRate?: number,
       keptChange?: RefundKeptChangeInput,
       addedChange?: RefundAddedChangeInput,
+      // LIRA-412 — refund Discount / Extra, the LAST adapter argument
+      // (after the options); rides only when present.
+      adjust?: RefundAdjustInput,
     ) => {
+      const adjustTail: [RefundAdjustInput] | [] = adjust ? [adjust] : [];
       try {
         // The kept/added-change arguments ride only when present, so a
         // refund without them keeps the exact pre-existing call shape.
@@ -526,6 +539,7 @@ export default function TransactionsViewer({
           keptChange,
           addedChange,
           actionOpts(id),
+          ...adjustTail,
         );
         if (res.success) {
           resetIdempotencyKey();
@@ -694,6 +708,7 @@ export default function TransactionsViewer({
       exchangeRate?: number,
       keptChange?: RefundKeptChangeInput,
       addedChange?: RefundAddedChangeInput,
+      adjust?: RefundAdjustInput,
     ) => {
       if (!refundModalRow) return;
       setIsRefunding(true);
@@ -705,6 +720,7 @@ export default function TransactionsViewer({
           exchangeRate,
           keptChange,
           addedChange,
+          adjust,
         );
       } finally {
         setIsRefunding(false);
@@ -1340,6 +1356,21 @@ export default function TransactionsViewer({
             refundModalRow.payments,
             refundBookedRate?.bookedRate ?? fallbackRate ?? 89000,
           )}
+          // LIRA-412 — refund Discount / Extra, only on a refund the
+          // generic path owns (the server refuses them on a page-owned
+          // reversal) and that hands money out. Discount only where the
+          // shop can keep it as profit (the kept-change rule above).
+          allowRefundDiscount={
+            refundAdjustOwnerOk(refundModalRow) &&
+            refundCanKeepChange(refundModalRow.type, refundModalRow.payments)
+          }
+          allowRefundExtra={
+            refundAdjustOwnerOk(refundModalRow) &&
+            refundCanAddChange(
+              refundModalRow.payments,
+              refundBookedRate?.bookedRate ?? fallbackRate ?? 89000,
+            )
+          }
           // LIRA-373 — a settlement, and a sale paid with Binance (USDT),
           // refund by exact reversal only: the original legs shown locked,
           // Confirm sends no override.
@@ -1434,6 +1465,13 @@ export default function TransactionsViewer({
           )}
           // LIRA-342 — the server refuses it where it does not apply.
           allowAddedChange
+          // LIRA-412 — refund Discount only on the same shared type list;
+          // Extra on every type (the server refuses it where it does not
+          // apply).
+          allowRefundDiscount={REFUND_KEPT_CHANGE_TYPES.includes(
+            sessionItemRefund.preview.target.transactionType ?? "",
+          )}
+          allowRefundExtra
           exactReversal={isSettlementTransactionType(
             sessionItemRefund.preview.target.transactionType,
           )}

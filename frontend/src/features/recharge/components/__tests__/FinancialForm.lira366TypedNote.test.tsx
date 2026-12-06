@@ -11,7 +11,7 @@
  * Rule 17: run against the unchanged form first and seen failing.
  */
 
-
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import { FinancialForm } from "../FinancialForm";
@@ -77,7 +77,7 @@ jest.mock("../PaymentSheet", () => ({
     onPaymentChange: (lines: unknown[]) => void;
     onReturnChange?: (legs: unknown[]) => void;
     onExchangeRateChange?: (rate: number) => void;
-    onDiscountChange?: (d: number) => void;
+    adjust?: MultiPaymentAdjust;
     onConfirm: () => void;
     children?: React.ReactNode;
   }) =>
@@ -126,7 +126,11 @@ jest.mock("../PaymentSheet", () => ({
         />
         <button
           data-testid="stub-discount"
-          onClick={() => props.onDiscountChange?.(20000)}
+          onClick={() =>
+            props.adjust?.discount?.onChange([
+              { amount: 20000, currency: "LBP" },
+            ])
+          }
         />
         <button data-testid="stub-confirm" onClick={props.onConfirm} />
       </div>

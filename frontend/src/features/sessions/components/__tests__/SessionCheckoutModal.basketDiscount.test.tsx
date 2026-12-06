@@ -5,7 +5,7 @@
  * LIRA-341, whose core books the BASKET_DISCOUNT row).
  *
  *  - The pooled MultiPaymentInput shows its "- Discount | + Extra" line:
- *    `showDiscount` is no longer false and `onDiscountChange` is given.
+ *    `adjust.discount` is given.
  *  - The discount lowers what the payment must cover ($294 - $8 = $286).
  *  - It is sent as `discount_usd` (schema name, rule 24), parsed through the
  *    real core schema, never together with an extra or a waive.
@@ -19,6 +19,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { sessionCheckoutSchema } from "@liratek/core";
 import type { SessionCheckoutInput } from "@liratek/core";
 import { SessionCheckoutModal } from "../SessionCheckoutModal";
+import type { MultiPaymentAdjust } from "@liratek/ui";
+import { adjustOf, onWaiveOf } from "@/shared/testing/mpiAdjust";
 import type { CartItem } from "../../types/cart";
 
 const DISCOUNT_USD: keyof SessionCheckoutInput = "discount_usd";
@@ -105,7 +107,9 @@ jest.mock("@liratek/ui", () => ({
           type="button"
           data-testid="discount-8"
           onClick={() =>
-            (props.onDiscountChange as ((x: number) => void) | undefined)?.(8)
+            (
+              props.adjust as MultiPaymentAdjust | undefined
+            )?.discount?.onChange([{ amount: 8, currency: "USD" }])
           }
         >
           discount $8
@@ -114,7 +118,9 @@ jest.mock("@liratek/ui", () => ({
           type="button"
           data-testid="discount-0"
           onClick={() =>
-            (props.onDiscountChange as ((x: number) => void) | undefined)?.(0)
+            (
+              props.adjust as MultiPaymentAdjust | undefined
+            )?.discount?.onChange([])
           }
         >
           discount $0
@@ -123,7 +129,9 @@ jest.mock("@liratek/ui", () => ({
           type="button"
           data-testid="extra-2"
           onClick={() =>
-            (props.onExtraChange as ((x: number) => void) | undefined)?.(2)
+            (props.adjust as MultiPaymentAdjust | undefined)?.extra?.onChange([
+              { amount: 2, currency: "USD" },
+            ])
           }
         >
           extra $2
@@ -133,13 +141,9 @@ jest.mock("@liratek/ui", () => ({
           data-testid="waive"
           onClick={() =>
             (
-              props.onWaiveRemaining as
-                | ((
-                    a: number,
-                    m: Array<{ currency: string; amount: number }>,
-                  ) => void)
-                | undefined
-            )?.(3, [{ currency: "USD", amount: 3 }])
+              (props.adjust as MultiPaymentAdjust | undefined)?.waive ||
+              undefined
+            )?.onWaive?.(3, [{ currency: "USD", amount: 3 }])
           }
         >
           waive
@@ -213,9 +217,9 @@ describe("SessionCheckoutModal — basket discount (LIRA-341)", () => {
 
   it("shows the Discount | Extra line: discount not hidden, both callbacks given", () => {
     render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
-    expect(lastMpiProps.showDiscount).not.toBe(false);
-    expect(typeof lastMpiProps.onDiscountChange).toBe("function");
-    expect(typeof lastMpiProps.onExtraChange).toBe("function");
+    expect(adjustOf(lastMpiProps)?.discount).toBeDefined();
+    expect(typeof adjustOf(lastMpiProps)?.discount?.onChange).toBe("function");
+    expect(typeof adjustOf(lastMpiProps)?.extra?.onChange).toBe("function");
   });
 
   it("$8 off a $294 basket: $285 does not cover it, $286 does", async () => {
@@ -258,10 +262,10 @@ describe("SessionCheckoutModal — basket discount (LIRA-341)", () => {
 
   it("offers no Waive while a discount is set", () => {
     render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
-    expect(typeof lastMpiProps.onWaiveRemaining).toBe("function");
+    expect(typeof onWaiveOf(lastMpiProps)).toBe("function");
     fireEvent.click(screen.getByTestId("discount-8"));
-    expect(lastMpiProps.onWaiveRemaining).toBeUndefined();
-    expect(lastMpiProps.waiveDisabled).toBe(true);
+    expect(onWaiveOf(lastMpiProps)).toBeUndefined();
+    expect(adjustOf(lastMpiProps)?.waive).toBe(false);
   });
 
   it("a discount drops an earlier waive", async () => {

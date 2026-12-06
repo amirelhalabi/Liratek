@@ -1563,6 +1563,37 @@ describe("TransactionsViewer.extraCurrencyDrawerMove", () => {
       expect(tagsIn(REFUNDED_SUMMARY)).toEqual(["REFUNDED"]);
       expect(tagsIn(REVERSAL_SUMMARY)).toEqual(["↩ #504", "−$3 credits back"]);
     });
+
+    // LIRA-412 FR-015 — the Discount / Extra tag reaches the real table.
+    it("a row with an Extra shows an Extra tag; its refund does not", async () => {
+      const EXTRA_SUMMARY = "Voucher sold with extra";
+      const EXTRA_REFUND_SUMMARY = "Refund of voucher with extra";
+      mockGetRecentTransactions.mockResolvedValue([
+        baseRow({
+          id: 601,
+          type: "VOUCHER_SALE",
+          source_table: "vouchers",
+          amount_usd: 52,
+          extra_usd: 2,
+          reversed_by_id: 602,
+          summary: EXTRA_SUMMARY,
+        }),
+        baseRow({
+          id: 602,
+          type: "REFUND",
+          source_table: "vouchers",
+          amount_usd: -52,
+          extra_usd: 2,
+          reverses_id: 601,
+          summary: EXTRA_REFUND_SUMMARY,
+        }),
+      ]);
+      renderViewer();
+      await waitFor(() => screen.getByText(EXTRA_SUMMARY, { exact: false }));
+
+      expect(tagsIn(EXTRA_SUMMARY)).toEqual(["REFUNDED", "Extra $2"]);
+      expect(tagsIn(EXTRA_REFUND_SUMMARY)).toEqual(["↩ #601"]);
+    });
   });
 });
 

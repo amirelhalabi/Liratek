@@ -484,7 +484,6 @@ export function HoldMoneySection() {
             totalAmountCurrency="USD"
             onChange={setPaymentLines}
             change={{ onReturn: setReturnLegs }}
-            showDiscount={false}
             paymentMethods={allowedMethods}
             currencies={[
               { code: "USD", symbol: "$" },

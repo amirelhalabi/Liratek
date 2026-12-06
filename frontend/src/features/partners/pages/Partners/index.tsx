@@ -5,6 +5,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
+import { adjustByCurrency } from "@liratek/ui/payment/adjust";
 import { formatNumber } from "@liratek/ui/i18n/format";
 import { DirIcon } from "@liratek/ui/components/ui/DirIcon";
 import { Ltr } from "@liratek/ui/components/ui/Ltr";
@@ -58,6 +60,7 @@ import {
   SettleDiscountLine,
   Select,
   useApi,
+  type Money,
   type PaymentLine,
   type ServiceProviderEntity,
 } from "@liratek/ui";
@@ -383,6 +386,8 @@ interface SettleModalProps {
 
 function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   const { t } = useTranslation(["partners", "common"]);
+  // LIRA-412 (FR-003) — "Allow discount" off: no Discount line, none sent.
+  const { allowDiscount } = usePaymentPolicy();
   const [currency, setCurrency] = useState<"USD" | "LBP">("USD");
   // CQ-11: split-leg settlement (MultiPaymentInput) is the default path —
   // legs are locked to `currency` (the `currencies` prop below offers only
@@ -414,6 +419,10 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   // alongside the settlement. Denominated in the SAME currency as the
   // settlement itself (the settle API is single-amount/single-currency), and
   // capped at that currency's balance.
+  // LIRA-412 (T032) — with cash moved, the payment box owns the Discount
+  // (`adjust.perCurrency`, Waive inside); this holds what it reports. The
+  // paper-only settle has no box, so it keeps its own typed field.
+  const [discountReport, setDiscountReport] = useState<Money[]>([]);
   const [discountAmount, setDiscountAmount] = useState("");
   const [discountReason, setDiscountReason] = useState("");
   const api = useApi();
@@ -460,10 +469,15 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   // balance; Confirm is blocked here when a payment edited after the
   // discount would overshoot it.
   const discountRoom = partnerDiscountRoom(currency, balanceInCurrency);
+  // The box's report (cash moved) or the paper field — never both: a box
+  // that unmounted for the paper settle leaves its last report in state.
+  const typedDiscount = useClientAccount
+    ? parseFloat(discountAmount) || 0
+    : adjustByCurrency(discountReport, currency);
   const parsedDiscount = capPartnerDiscount(
     currency,
     balanceInCurrency,
-    Math.max(0, parseFloat(discountAmount) || 0),
+    allowDiscount ? Math.max(0, typedDiscount) : 0,
   );
   const discountOverpaid =
     !useClientAccount &&
@@ -478,28 +492,27 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   // the line fills to it (and re-fills when the discount changes).
   const nettedBalance = Math.max(0, balanceInCurrency - parsedDiscount);
 
-  // The one Discount line, inside the payment box (or below the paper-only
-  // amount).
-  const forgiveLine =
-    balanceInCurrency > 0 ? (
+  const overpaidHint = discountOverpaid ? (
+    <span
+      data-testid="partner-settle-discount-overpaid"
+      className="text-amber-400"
+    >
+      {t("settle.discountOverpaid", {
+        amount: fmtCur(nettedBalance),
+      })}
+    </span>
+  ) : undefined;
+
+  // Paper-only settle (no payment box): the same Discount, below the plain
+  // amount. Hidden when the shop's "Allow discount" switch is off.
+  const paperDiscountLine =
+    useClientAccount && allowDiscount && balanceInCurrency > 0 ? (
       <SettleDiscountLine
         currencies={[currency]}
         values={{ [currency]: discountAmount }}
         onChange={(_c, raw) => setDiscountAmount(raw)}
         room={{ [currency]: discountRoom }}
         reason={{ value: discountReason, onChange: setDiscountReason }}
-        hint={
-          discountOverpaid ? (
-            <span
-              data-testid="partner-settle-discount-overpaid"
-              className="text-amber-400"
-            >
-              {t("settle.discountOverpaid", {
-                amount: fmtCur(nettedBalance),
-              })}
-            </span>
-          ) : undefined
-        }
       />
     ) : null;
 
@@ -690,7 +703,9 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
         useClientAccount
           ? undefined
           : {
-              totals: [{ amount: nettedBalance, currency }],
+              // LIRA-412 — the GROSS balance: the box takes its own
+              // Discount off.
+              totals: [{ amount: balanceInCurrency, currency }],
               // LIRA-372 (owner 2026-11-05, option B) — the payment follows
               // the discount: a new discount re-fills the line to owed −
               // discount, even one the cashier typed (fill.key).
@@ -698,14 +713,28 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
                 totals: [{ amount: nettedBalance, currency }],
                 key: `discount:${parsedDiscount}`,
               },
-              ...(forgiveLine
+              // LIRA-412 (T032, FR-006/007) — the settle Discount lives in
+              // the box, labelled "Discount", capped at min($5 / 450,000
+              // LBP, owed); Waive inside it closes a short payment's gap.
+              // No Extra here: `partnerSettleSchema` (the "by amount"
+              // settle) has no extra field — the by-day sheet offers it.
+              ...(balanceInCurrency > 0
                 ? {
-                    discountRow: forgiveLine,
-                    totalBeforeDiscount: [
-                      { amount: balanceInCurrency, currency },
-                    ],
+                    adjust: {
+                      perCurrency: true,
+                      discount: {
+                        onChange: setDiscountReport,
+                        max: [{ amount: discountRoom, currency }],
+                        reason: {
+                          value: discountReason,
+                          onChange: setDiscountReason,
+                          testId: "settle-discount-reason",
+                        },
+                        ...(overpaidHint ? { hint: overpaidHint } : {}),
+                      },
+                    },
                   }
-                : {}),
+                : { adjust: { waive: false as const } }),
               labels: {
                 owed: t("settle.partnerWillOwe"),
                 account: t("settle.partnerAccount"),
@@ -724,10 +753,6 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
               },
               unreturnedChangeTo: "ACCOUNT_BALANCE",
               payer: shopPays ? "shop" : "customer",
-              // LIRA-372 — no Waive on any settle screen: the cashier types
-              // the discount.
-              waiveDisabled: true,
-              showDiscount: false,
               // Locked to the single selected currency — the operator can
               // never build a leg in the OTHER currency (the backend rejects
               // a mixed-currency settle outright; this keeps the constraint
@@ -743,9 +768,9 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
       }
       // Paper-only settle: no payment box, so the same line sits below.
       discountSlot={
-        useClientAccount && forgiveLine ? (
+        paperDiscountLine ? (
           <div className="bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-1">
-            {forgiveLine}
+            {paperDiscountLine}
           </div>
         ) : undefined
       }

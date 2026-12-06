@@ -15,6 +15,7 @@ import type {
   RefundKeptChangeInput,
   // LIRA-342 — the customer gives money back during a refund.
   RefundAddedChangeInput,
+  RefundAdjustInput,
   // LIRA-258 — loto sell/settle payloads, derived from the core schemas
   // (rule 21) so tender_exchange_rate / voucherCode / split settle legs
   // cannot drift from what the handlers validate.
@@ -345,6 +346,9 @@ contextBridge.exposeInMainWorld("api", {
       keptChange?: RefundKeptChangeInput,
       /** LIRA-342 — the customer gives money back during the refund. */
       addedChange?: RefundAddedChangeInput,
+      /** LIRA-412 — refund Discount / Extra (7th / 8th positional). */
+      refundDiscount?: RefundAdjustInput["refundDiscount"],
+      refundExtra?: RefundAdjustInput["refundExtra"],
     ) =>
       ipcRenderer.invoke(
         "sales:refund",
@@ -354,6 +358,8 @@ contextBridge.exposeInMainWorld("api", {
         exchangeRate,
         keptChange,
         addedChange,
+        refundDiscount,
+        refundExtra,
       ),
     /** LIRA-231: refundLegs is optional — same contract as `refund` above,
      *  validated against this item's PROPORTIONAL share of the sale.
@@ -377,6 +383,9 @@ contextBridge.exposeInMainWorld("api", {
       exchangeRate?: number,
       /** Owner decision 2026-10-07 — refund kept change. */
       keptChange?: RefundKeptChangeInput,
+      /** LIRA-412 — refund Discount / Extra. */
+      refundDiscount?: RefundAdjustInput["refundDiscount"],
+      refundExtra?: RefundAdjustInput["refundExtra"],
     ) =>
       ipcRenderer.invoke("sales:refund-item", {
         saleId,
@@ -386,6 +395,8 @@ contextBridge.exposeInMainWorld("api", {
         unitExtras,
         exchangeRate,
         keptChange,
+        refundDiscount,
+        refundExtra,
       }),
     /** LIRA-147 — admin-only "Undo refund" for a standalone per-item
      *  refund. `refundTransactionId` is the REFUND row's own transaction
@@ -469,6 +480,9 @@ contextBridge.exposeInMainWorld("api", {
       creditUseLBP?: number;
       /** LIRA-371 — "OMT Cash Drawer | General" (addRepaymentSchema). */
       cashDrawer?: "SYSTEM" | "GENERAL";
+      /** LIRA-412 — an Extra on top of what is owed (addRepaymentSchema). */
+      extra_usd?: number;
+      extra_lbp?: number;
     }) => ipcRenderer.invoke("debt:add-repayment", data),
     getOpenItems: (clientId: number) =>
       ipcRenderer.invoke("debt:get-open-items", clientId),
@@ -1478,6 +1492,9 @@ contextBridge.exposeInMainWorld("api", {
       keptChange?: RefundKeptChangeInput,
       /** LIRA-342 — the customer gives money back during the refund. */
       addedChange?: RefundAddedChangeInput,
+      /** LIRA-412 — refund Discount / Extra (7th / 8th positional). */
+      refundDiscount?: RefundAdjustInput["refundDiscount"],
+      refundExtra?: RefundAdjustInput["refundExtra"],
     ) =>
       ipcRenderer.invoke(
         "transactions:refund",
@@ -1487,6 +1504,8 @@ contextBridge.exposeInMainWorld("api", {
         exchangeRate,
         keptChange,
         addedChange,
+        refundDiscount,
+        refundExtra,
       ),
     /** CARRIER_LEGS_VOID_ASYMMETRY.md (design B+): void every non-voided
      *  member of a multi-unit split checkout in ONE transaction. */

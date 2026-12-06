@@ -4,6 +4,7 @@
  * Business logic layer for custom service operations.
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import { isOfflineReplay } from "../db/replayGuard.js";
 import {
   CustomServiceRepository,
@@ -55,6 +56,12 @@ export class CustomServiceService {
    * Add a new custom service.
    */
   addService(data: CreateCustomServiceInput): CustomServiceResult {
+    // LIRA-412 (FR-004): the owner's discount / extra switches.
+    const adjustmentRefusal = paymentAdjustmentRefusal({
+      hasDiscount: anyPositiveAmount(data.discount_usd, data.discount_lbp),
+      hasExtra: anyPositiveAmount(data.extra_usd, data.extra_lbp),
+    });
+    if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
     if (data.transaction_time) {
       const txTime = new Date(data.transaction_time);
       if (isNaN(txTime.getTime())) {

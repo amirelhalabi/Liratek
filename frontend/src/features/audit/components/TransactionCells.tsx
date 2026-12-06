@@ -54,6 +54,7 @@ import {
 import { CashFlowBadge } from "./CashFlowBadge";
 import { amountCellText, type RowDerived } from "../rowDerived";
 import { rowBadges, rowStatus, signedCreditsText } from "../rowBadges";
+import { rowAdjustment, rowAdjustmentText } from "../rowAdjustment";
 import { translateTitle } from "../typeTitleText";
 import {
   clientText,
@@ -141,7 +142,17 @@ export function SummaryCell({
                       ? t("badges.creditsBack", {
                           amount: signedCreditsText(row.returned_credits_usd),
                         })
-                      : b.label}
+                      : b.key === "adjust"
+                        ? (() => {
+                            // LIRA-412 FR-015: the Discount / Extra tag.
+                            const adj = rowAdjustment(row);
+                            return adj
+                              ? t(`badges.${adj.kind}`, {
+                                  amount: rowAdjustmentText(adj),
+                                })
+                              : b.label;
+                          })()
+                        : b.label}
                 </span>
               ))}
             </span>

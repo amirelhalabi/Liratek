@@ -6,6 +6,8 @@
  * USD is the base/pivot currency — all cross-currency exchanges route through USD.
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
+import { payoutAdjustmentClaim } from "../validators/common.js";
 import {
   ExchangeRepository,
   getExchangeRepository,
@@ -120,6 +122,9 @@ export class ExchangeService {
    */
   addTransaction(input: AddExchangeInput): ExchangeOpResult {
     try {
+      // LIRA-412 (FR-004): the customer-pays "Discount" (forgiven leftover).
+      const adjustmentRefusal = exchangeAdjustmentRefusal(input);
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (input.transaction_time) {
         const txTime = new Date(input.transaction_time);
         if (isNaN(txTime.getTime())) {
@@ -224,6 +229,9 @@ export class ExchangeService {
    */
   addDirectTransaction(data: CreateExchangeData): ExchangeOpResult {
     try {
+      // LIRA-412 (FR-004): the customer-pays "Discount" (forgiven leftover).
+      const adjustmentRefusal = exchangeAdjustmentRefusal(data);
+      if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (data.transaction_time) {
         const txTime = new Date(data.transaction_time);
         if (isNaN(txTime.getTime())) {
@@ -417,4 +425,24 @@ export function getExchangeService(): ExchangeService {
 /** Reset the singleton (for testing) */
 export function resetExchangeService(): void {
   exchangeServiceInstance = null;
+}
+
+/** LIRA-412 — an exchange's discounts: the customer-pays forgiven leftover
+ *  (`customer_waived_amount`) and, with `payout_adjustment` (US3), the
+ *  payout round-up; its extra: the payout kept change with that marker.
+ *  Without the marker the LIRA-382 rounding line is never refused. */
+function exchangeAdjustmentRefusal(data: {
+  customer_waived_amount?: number | undefined;
+  payout_adjustment?: true | undefined;
+  rounding_given_usd?: number | undefined;
+  rounding_given_lbp?: number | undefined;
+  kept_change_usd?: number | undefined;
+  kept_change_lbp?: number | undefined;
+}): string | null {
+  const payoutAdjust = payoutAdjustmentClaim(data);
+  return paymentAdjustmentRefusal({
+    hasDiscount:
+      anyPositiveAmount(data.customer_waived_amount) || payoutAdjust.hasDiscount,
+    hasExtra: payoutAdjust.hasExtra,
+  });
 }

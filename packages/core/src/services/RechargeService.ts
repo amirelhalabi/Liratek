@@ -4,6 +4,7 @@
  * Business logic layer for mobile recharge operations (MTC/Alfa).
  */
 
+import { paymentAdjustmentRefusal, anyPositiveAmount } from "./paymentAdjustmentPolicy.js";
 import {
   RechargeRepository,
   getRechargeRepository,
@@ -86,6 +87,12 @@ export class RechargeService {
    * Process a recharge transaction
    */
   processRecharge(data: RechargeData): RechargeResult {
+    // LIRA-412 (FR-004): the owner's discount / extra switches.
+    const adjustmentRefusal = paymentAdjustmentRefusal({
+      hasDiscount: anyPositiveAmount(data.discount),
+      hasExtra: anyPositiveAmount(data.extra_usd, data.extra_lbp),
+    });
+    if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
     if (data.transaction_time) {
       const txTime = new Date(data.transaction_time);
       if (isNaN(txTime.getTime())) {

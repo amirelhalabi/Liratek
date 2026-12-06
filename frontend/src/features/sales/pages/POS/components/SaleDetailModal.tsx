@@ -38,6 +38,7 @@ import {
   REFUND_KEPT_CHANGE_TYPES,
   resolveWarranty,
   type RefundAddedChangeInput,
+  type RefundAdjustInput,
   type RefundKeptChangeInput,
 } from "@liratek/core";
 import type { TransactionPaymentLeg } from "@/features/audit/cashFlow";
@@ -464,9 +465,14 @@ export default function SaleDetailModal({
     // LIRA-342 — the customer gave change back (whole-sale refund only; the
     // popup offers it only there). Rides only when present.
     addedChange?: RefundAddedChangeInput,
+    // LIRA-412 — refund Discount / Extra, the LAST adapter argument (after
+    // the options). Rides only when present, so a refund without it makes
+    // exactly the call it made before.
+    adjust?: RefundAdjustInput,
   ) => {
     if (!refundTarget) return;
     const refundLegs = refundLegsInput;
+    const adjustTail: [RefundAdjustInput] | [] = adjust ? [adjust] : [];
     setRefunding(true);
     try {
       if (refundTarget.kind === "sale") {
@@ -480,6 +486,7 @@ export default function SaleDetailModal({
           keptChange,
           addedChange,
           { idempotencyKey: refundIdempotencyKey },
+          ...adjustTail,
         );
         if (result.success) {
           appEvents.emit(
@@ -512,6 +519,7 @@ export default function SaleDetailModal({
           exchangeRate,
           keptChange,
           { idempotencyKey: refundIdempotencyKey },
+          ...adjustTail,
         );
         if (result.success) {
           appEvents.emit(
@@ -1021,6 +1029,10 @@ export default function SaleDetailModal({
           // LIRA-342 — "+ Customer gives change": the whole-sale refund's
           // transport carries it (the per-item refund's does not).
           allowAddedChange={refundTarget?.kind === "sale"}
+          // LIRA-412 — refund Discount / Extra: both POS refunds carry them
+          // (a POS sale is a `REFUND_KEPT_CHANGE_TYPES` type).
+          allowRefundDiscount
+          allowRefundExtra
           isSubmitting={refunding}
           onCancel={() => {
             setRefundTarget(null);
@@ -1073,6 +1085,12 @@ export default function SaleDetailModal({
           )}
           // LIRA-342 — the server refuses it where it does not apply.
           allowAddedChange
+          // LIRA-412 — refund Discount only where the shop can keep it as
+          // profit (the server's same type list); Extra on every type.
+          allowRefundDiscount={REFUND_KEPT_CHANGE_TYPES.includes(
+            sessionRefund.preview.target.transactionType ?? "",
+          )}
+          allowRefundExtra
           isSubmitting={sessionRefund.submitting}
           onCancel={() => {
             sessionRefundKindRef.current = null;

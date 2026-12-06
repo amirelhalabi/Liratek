@@ -11,8 +11,11 @@ import {
   Select,
   type PaymentLine,
   type LinesSectionState,
+  type Money,
   PaymentNoteField,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
 import { PaymentSheet } from "./PaymentSheet";
 import { PROVIDER_BRANDS } from "@/shared/brand/providerBrands";
 import { useSession } from "@/features/sessions/context/SessionContext";
@@ -285,6 +288,7 @@ function OmtWhishAppTransferFormInner({
   // where the customer pays. On a walk-in cash-out (RECEIVE, no session, not
   // For Partner) that is the "Customer pays" box, so the fee Discount is not
   // offered and counts as 0. Inside a session it counts as 0 too (LIRA-269).
+  const { allowDiscount } = usePaymentPolicy();
   const walkInCashOut =
     serviceType === "RECEIVE" && !activeSession && !forPartner;
   const feeDiscountOffered =
@@ -1465,10 +1469,23 @@ function OmtWhishAppTransferFormInner({
           // subtracts a discount from a payout); none inside a session.
           // LIRA-365: not on a walk-in cash-out (the Discount is in the
           // "Customer pays" box there).
-          showDiscount={feeDiscountOffered}
-          maxDiscount={shopProfit}
-          onDiscountChange={setDiscount}
-          {...(extraOffered ? { onExtraChange: setExtraCharge } : {})}
+          adjust={{
+            ...(feeDiscountOffered
+              ? {
+                  discount: {
+                    onChange: (d: Money[]) => setDiscount(adjustAmount(d)),
+                    max: [{ amount: shopProfit, currency }],
+                  },
+                }
+              : {}),
+            ...(extraOffered
+              ? {
+                  extra: {
+                    onChange: (e: Money[]) => setExtraCharge(adjustAmount(e)),
+                  },
+                }
+              : {}),
+          }}
           // Client rules (account, SEND shortfall → debt, SEND change →
           // account) from the shared builder.
           {...sheetClient}
@@ -1538,7 +1555,12 @@ function OmtWhishAppTransferFormInner({
                   totalAmount: customerTotal,
                   currency,
                   seedLines: customerSeedLines,
-                  maxForgive: SHORTFALL_MAX[currency],
+                  // LIRA-412 T037 — no cap = no Discount field: the
+                  // "Customer pays" Discount follows the shop's "Allow
+                  // discount" switch (as on Exchange).
+                  ...(allowDiscount
+                    ? { maxForgive: SHORTFALL_MAX[currency] }
+                    : {}),
                   onChange: setCustomerLines,
                   onStateChange: setCustomerSectionState,
                   // LIRA-336: money above what the customer owes is change

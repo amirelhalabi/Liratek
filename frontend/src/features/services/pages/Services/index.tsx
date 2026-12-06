@@ -37,9 +37,12 @@ import {
 import { DataTable, DateRangeFilter, PaymentNoteField } from "@liratek/ui";
 import {
   MultiPaymentInput,
+  type Money,
   type PaymentLine,
   type LinesSectionState,
 } from "@liratek/ui";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
+import { payoutRoundingFields } from "@liratek/ui/payment/payoutAdjust";
 import { toCamelLegs, lumpMethodOf } from "@/utils/paymentUtils";
 import { StatsCards } from "../../components/StatsCards";
 import { ClientAutocompleteInput } from "@/shared/components/ClientAutocompleteInput";
@@ -482,6 +485,19 @@ export default function Services() {
   // rounding. A CASH walk-in RECEIVE payout only (the payout half of
   // `keptChangeApplies`). `payout` is the same stale guard as `keptChange`.
   const roundUpApplies = keptChangeApplies && serviceType === "RECEIVE";
+  // LIRA-412 T037 (owner 2026-12-06) — the CASH walk-in RECEIVE payout's
+  // "− Discount | + Extra" line (fee view; it replaces the LIRA-382
+  // "− Less | + Extra" line): Discount = the shop gives up margin, MORE is
+  // handed out; Extra = the shop keeps more, LESS is handed out. In the entry
+  // currency, reported by the payment box; mapped to the payload by
+  // `payoutRoundingFields` (one derivation, shared with Exchange). Same
+  // gate as the round-up; reset with the box.
+  const [payoutDiscount, setPayoutDiscount] = useState(0);
+  const [payoutExtra, setPayoutExtra] = useState(0);
+  const payoutAdjustCap: Money = {
+    amount: currency === "LBP" ? SHORTFALL_MAX.LBP : SHORTFALL_MAX.USD,
+    currency,
+  };
   const [roundUp, setRoundUp] = useState<{
     usd: number;
     lbp: number;
@@ -1066,6 +1082,8 @@ export default function Services() {
         setPaymentLines([]);
         setExtraCharge(0);
         setDiscount(0);
+        setPayoutDiscount(0);
+        setPayoutExtra(0);
         setPaymentBoxNonce((n) => n + 1);
         setReturnLegs([]);
         setKeptChange(null);
@@ -1501,26 +1519,33 @@ export default function Services() {
                     }
                   : { paidByMethod }),
               // Kept change rides the SAME payload as the legs it balances
-              // (rule 22) — walk-in SEND only, see `keptChangeApplies`.
-              ...(keptChangeApplies &&
+              // (rule 22) — here the walk-in SEND's (customer mode).
+              ...(serviceType === "SEND" &&
+              keptChangeApplies &&
               keptChange &&
-              keptChange.payout === (serviceType === "RECEIVE") &&
+              !keptChange.payout &&
               (keptChange.usd > 0 || keptChange.lbp > 0)
                 ? {
                     kept_change_usd: keptChange.usd,
                     kept_change_lbp: keptChange.lbp,
                   }
                 : {}),
-              // LIRA-334: the payout round-up rides the same payload — a
-              // CASH walk-in RECEIVE only, reported in payout mode.
-              ...(roundUpApplies &&
-              roundUp &&
-              roundUp.payout &&
-              (roundUp.usd > 0 || roundUp.lbp > 0)
-                ? {
-                    rounding_given_usd: roundUp.usd,
-                    rounding_given_lbp: roundUp.lbp,
-                  }
+              // A CASH walk-in RECEIVE: kept change (D9), the LIRA-334
+              // round-up and the LIRA-412 "− Discount | + Extra" line, all
+              // reported in payout mode, through ONE mapping — no line →
+              // plain rounding, unmarked; a line → one net figure against
+              // what is owed, with `payout_adjustment: true`.
+              ...(serviceType === "RECEIVE"
+                ? payoutRoundingFields({
+                    currency,
+                    discount: roundUpApplies ? payoutDiscount : 0,
+                    extra: roundUpApplies ? payoutExtra : 0,
+                    roundUp: roundUpApplies && roundUp?.payout ? roundUp : null,
+                    kept:
+                      keptChangeApplies && keptChange?.payout
+                        ? keptChange
+                        : null,
+                  })
                 : {}),
               // LIRA-336: the change the customer added, with its lines
               // (see `sentAddedChange`) — never one without the other.
@@ -2801,23 +2826,59 @@ export default function Services() {
                     // LIRA-319: the extra on a walk-in SEND. With the
                     // discount on too, the line is the "− Discount | + Extra"
                     // switch.
-                    {...(extraApplies ? { onExtraChange: setExtraCharge } : {})}
                     // LIRA-365: a walk-in SEND takes a discount. There is no
                     // margin at creation (the whole fee is owed to the
                     // provider, the commission comes at settlement), so core
                     // books it as a "Discount given" expense — never off the
                     // fee. Off on a RECEIVE payout, in a session and For a
                     // partner. Capped by the shared shortfall cap.
-                    showDiscount={discountApplies}
-                    {...(discountApplies
-                      ? {
-                          onDiscountChange: setDiscount,
-                          maxDiscount:
-                            currency === "LBP"
-                              ? SHORTFALL_MAX.LBP
-                              : SHORTFALL_MAX.USD,
-                        }
-                      : {})}
+                    adjust={{
+                      // LIRA-412 T037 — the fee-view line on a CASH walk-in
+                      // RECEIVE (each side still follows the shop switch
+                      // inside the box), capped at $5 / 450,000 LBP; the
+                      // server re-checks.
+                      ...(roundUpApplies
+                        ? {
+                            mode: "payout" as const,
+                            waive: false as const,
+                            discount: {
+                              onChange: (d: Money[]) =>
+                                setPayoutDiscount(adjustAmount(d)),
+                              max: [payoutAdjustCap],
+                            },
+                            extra: {
+                              onChange: (e: Money[]) =>
+                                setPayoutExtra(adjustAmount(e)),
+                              max: [payoutAdjustCap],
+                            },
+                          }
+                        : {}),
+                      ...(extraApplies
+                        ? {
+                            extra: {
+                              onChange: (e: Money[]) =>
+                                setExtraCharge(adjustAmount(e)),
+                            },
+                          }
+                        : {}),
+                      ...(discountApplies
+                        ? {
+                            discount: {
+                              onChange: (d: Money[]) =>
+                                setDiscount(adjustAmount(d)),
+                              max: [
+                                {
+                                  amount:
+                                    currency === "LBP"
+                                      ? SHORTFALL_MAX.LBP
+                                      : SHORTFALL_MAX.USD,
+                                  currency,
+                                },
+                              ],
+                            },
+                          }
+                        : {}),
+                    }}
                     totals={[
                       {
                         // On SEND:

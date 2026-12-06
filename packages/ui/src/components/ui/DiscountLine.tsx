@@ -3,7 +3,7 @@
  * (owner 2026-10-13, LIRA-318). MultiPaymentInput renders it for its own
  * discount; pages that keep their own discount state (POS / Maintenance
  * checkout, Debts and Partners settle) render it through MultiPaymentInput's
- * `discountRow` slot, so every page shows the same line in the same place:
+ * `adjust.pageLine` slot, so every page shows the same line in the same place:
  * under "Total Amount", inside the payment box.
  *
  * Layout only — no money logic. The caller owns the value, the cap and the

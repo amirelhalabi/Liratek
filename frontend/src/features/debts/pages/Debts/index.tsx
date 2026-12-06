@@ -49,7 +49,8 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import { useSellRate } from "@/hooks/useSellRate";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { DataTable } from "@liratek/ui";
-import { SettleDiscountLine, type Money, type PaymentLine } from "@liratek/ui";
+import { type Money, type PaymentLine } from "@liratek/ui";
+import { adjustByCurrency } from "@liratek/ui/payment/adjust";
 import { toCamelLegs } from "@/utils/paymentUtils";
 import { getApiErrorMessage } from "@/shared/utils/apiErrorMessage";
 import { isGeneralCash } from "@/shared/utils/isGeneralCash";
@@ -82,6 +83,7 @@ import {
   ownTargetsOpen,
   planRepaymentTargets,
   settleDiscountRoom,
+  SHORTFALL_MAX,
   type DebtDayTargets,
   type ClientDebtDetails,
   type DebtItemRef,
@@ -354,9 +356,10 @@ export default function Debts() {
   >();
   // CQ-10: bundled discount on the repayment modal — "repay" mode only
   // (forgiving part of a credit the shop is CASHING OUT has no defined
-  // semantics). Raw text state mirrors the Credit modal's amount inputs.
-  const [repayDiscountUsd, setRepayDiscountUsd] = useState("");
-  const [repayDiscountLbp, setRepayDiscountLbp] = useState("");
+  // semantics). LIRA-412 — the payment box owns the Discount / Extra fields
+  // (`adjust.perCurrency`); these hold what it reports, per currency.
+  const [repayDiscountReport, setRepayDiscountReport] = useState<Money[]>([]);
+  const [repayExtraReport, setRepayExtraReport] = useState<Money[]>([]);
   const [repayDiscountReason, setRepayDiscountReason] = useState("");
 
   // CQ-10: standalone "Write off debt" modal (admin-only, pure forgiveness).
@@ -595,10 +598,16 @@ export default function Debts() {
   // both consume `repayRemainingDue*` (never the raw `dueUsd/dueLbp`) so
   // "owed − paid − discount = remaining" holds structurally — see
   // applyDebtDiscount's header comment.
-  const repayDiscountUsdNum =
-    parseFloat(repayDiscountUsd.replace(/,/g, "")) || 0;
-  const repayDiscountLbpNum =
-    parseFloat(repayDiscountLbp.replace(/,/g, "")) || 0;
+  const repayDiscountUsdNum = adjustByCurrency(repayDiscountReport, "USD");
+  const repayDiscountLbpNum = adjustByCurrency(repayDiscountReport, "LBP");
+  // LIRA-412 — the settle Extra (capped by the box at $5 / 450,000 LBP per
+  // currency; the server re-checks): paid ON TOP of what is owed, so it is
+  // taken out of the paid amount before the reduction and sent as
+  // `extra_usd` / `extra_lbp`. Never with a discount (the box clears one
+  // when the other side is chosen). Only the repay sheet offers it, and the
+  // report is reset whenever the sheet opens.
+  const repayExtraUsd = adjustByCurrency(repayExtraReport, "USD");
+  const repayExtraLbp = adjustByCurrency(repayExtraReport, "LBP");
   const {
     appliedDiscountUsd: repayAppliedDiscountUsd,
     appliedDiscountLbp: repayAppliedDiscountLbp,
@@ -833,14 +842,20 @@ export default function Debts() {
     const keptLbp = repayKeptChange?.lbp ?? 0;
     const { usd: keptUsdExact, lbp: keptLbpExact } =
       resolveKeptChangeForReduction(repayKeptChange);
+    // LIRA-412 — the extra is paid on top of the debt: like change, it
+    // never reduces what is owed.
     const returnedUsd =
       repayReturnLegs
         .filter((l) => l.currencyCode === "USD")
-        .reduce((s, l) => s + l.amount, 0) + keptUsdExact;
+        .reduce((s, l) => s + l.amount, 0) +
+      keptUsdExact +
+      repayExtraUsd;
     const returnedLbp =
       repayReturnLegs
         .filter((l) => l.currencyCode === "LBP")
-        .reduce((s, l) => s + l.amount, 0) + keptLbpExact;
+        .reduce((s, l) => s + l.amount, 0) +
+      keptLbpExact +
+      repayExtraLbp;
     // CQ-10: due is the DISCOUNT-ADJUSTED remaining due (see
     // applyDebtDiscount's header comment).
     const { reduceUsd, reduceLbp } = computeRepaymentReduction({
@@ -950,7 +965,19 @@ export default function Debts() {
           ? [{ amount: repayRemainingDueLbp, currency: "LBP" }]
           : []),
       ];
-  const repayDiscountFillKey = `${repayFillKey}|discount:${repayAppliedDiscountUsd}:${repayAppliedDiscountLbp}`;
+  // LIRA-412 — an Extra raises what the lines fill to, in its own currency.
+  const repayFillWithExtra: Money[] =
+    repayExtraUsd > 0 || repayExtraLbp > 0
+      ? (["USD", "LBP"] as const)
+          .map((c) => ({
+            currency: c,
+            amount:
+              (repayFillTotals.find((t) => t.currency === c)?.amount ?? 0) +
+              (c === "USD" ? repayExtraUsd : repayExtraLbp),
+          }))
+          .filter((t) => t.amount > 0)
+      : repayFillTotals;
+  const repayDiscountFillKey = `${repayFillKey}|discount:${repayAppliedDiscountUsd}:${repayAppliedDiscountLbp}|extra:${repayExtraUsd}:${repayExtraLbp}`;
   const repayWaiveTotals = repayUsesTicks
     ? repayTickedTotals(
         repayTickedUsd - repayAppliedDiscountUsd,
@@ -959,14 +986,8 @@ export default function Debts() {
         repayRemainingDueLbp,
       )
     : undefined;
-  // LIRA-318 — what is due BEFORE the forgive ("Total Amount"; the payment
-  // fills to it). `totals` below stay net of the forgive.
-  const repayGrossTotals: Money[] = [
-    ...(dueUsd > 0 ? [{ amount: dueUsd, currency: "USD" }] : []),
-    ...(dueLbp > 0 ? [{ amount: dueLbp, currency: "LBP" }] : []),
-  ];
-  // LIRA-372 — the Discount line's room per currency: min($5 / 450,000
-  // LBP, due). SettleDiscountLine shows the "Capped to max" note from it.
+  // LIRA-372 — the Discount's room per currency: min($5 / 450,000 LBP,
+  // due), the payment box's `adjust.discount.max` (it shows "Capped to max").
   const repayDiscountRoom = {
     USD: settleDiscountRoom("USD", dueUsd),
     LBP: settleDiscountRoom("LBP", dueLbp),
@@ -1371,6 +1392,11 @@ export default function Debts() {
           },
         }
       : {};
+    // LIRA-412 — the settle Extra, per currency (`addRepaymentSchema`).
+    const extraFields = {
+      ...(repayExtraUsd > 0 ? { extra_usd: repayExtraUsd } : {}),
+      ...(repayExtraLbp > 0 ? { extra_lbp: repayExtraLbp } : {}),
+    };
 
     repaySubmittingRef.current = true;
     setRepaySubmitting(true);
@@ -1408,6 +1434,7 @@ export default function Debts() {
             : {}),
           ...keptFields,
           ...discountFields,
+          ...extraFields,
           // LIRA-304 — the items the cashier ticked (the server re-checks
           // them); LIRA-308 — then the ones the amount ticked itself (`auto`).
           ...(repaySentTargets.length > 0 ? { targets: repaySentTargets } : {}),
@@ -1455,8 +1482,8 @@ export default function Debts() {
         setRepayReturnLegs([]);
         setRepayNote("");
         setRepayTransactionTime(undefined);
-        setRepayDiscountUsd("");
-        setRepayDiscountLbp("");
+        setRepayDiscountReport([]);
+        setRepayExtraReport([]);
         setRepayDiscountReason("");
 
         // Reload debtors list
@@ -2181,8 +2208,8 @@ export default function Debts() {
                           setRepayKeptChange(null);
                           setRepayCashDrawer("SYSTEM");
                           setRepayReturnLegs([]);
-                          setRepayDiscountUsd("");
-                          setRepayDiscountLbp("");
+                          setRepayDiscountReport([]);
+                          setRepayExtraReport([]);
                           setRepayDiscountReason("");
                           setShowRepaymentModal(true);
                         }}
@@ -3133,33 +3160,22 @@ export default function Debts() {
               // LBP is rate-invariant — editing the modal rate no longer
               // re-derives the LBP figure through a USD scalar
               // (docs/plans/done_plans/MULTI_CURRENCY_PAYMENT_PLAN.md, MCP-3).
-              // Repay mode feeds the DISCOUNT-ADJUSTED remaining due (CQ-10)
-              // — never the raw due — so "Client will owe" reflects a
-              // bundled forgive; the amount fills to the gross due
-              // (`totalBeforeDiscount`, LIRA-318).
+              // LIRA-412 — repay mode feeds the GROSS due: the box takes its
+              // own per-currency Discount off (and adds an Extra), so "Client
+              // will owe" still reflects them.
               totals: [
-                ...((repayMode === "cashout"
-                  ? creditUsd
-                  : repayRemainingDueUsd) > 0
+                ...((repayMode === "cashout" ? creditUsd : dueUsd) > 0
                   ? [
                       {
-                        amount:
-                          repayMode === "cashout"
-                            ? creditUsd
-                            : repayRemainingDueUsd,
+                        amount: repayMode === "cashout" ? creditUsd : dueUsd,
                         currency: "USD",
                       },
                     ]
                   : []),
-                ...((repayMode === "cashout"
-                  ? creditLbp
-                  : repayRemainingDueLbp) > 0
+                ...((repayMode === "cashout" ? creditLbp : dueLbp) > 0
                   ? [
                       {
-                        amount:
-                          repayMode === "cashout"
-                            ? creditLbp
-                            : repayRemainingDueLbp,
+                        amount: repayMode === "cashout" ? creditLbp : dueLbp,
                         currency: "LBP",
                       },
                     ]
@@ -3216,59 +3232,64 @@ export default function Debts() {
                     // ticked sum / due NET of the discount, and re-fills
                     // when the discount changes, even over a typed amount.
                     fill: {
-                      totals: repayFillTotals,
+                      totals: repayFillWithExtra,
                       key: repayDiscountFillKey,
                       // LIRA-383 — the lines follow the ticked items' own
                       // currencies (an LBP tick seeds an LBP line).
                       followCurrencies: true,
                     },
-                    ...(repayWaiveTotals
-                      ? { waiveTotals: repayWaiveTotals }
-                      : {}),
-                    // LIRA-372 — no Waive on any settle screen.
-                    waiveDisabled: true,
-                    // LIRA-318 (owner 2026-10-13) — one discount line inside
-                    // the payment box, under "Total Amount" (LIRA-372: the
-                    // shared "Discount").
-                    // USD and LBP are kept apart (one scalar cannot hold a
-                    // mixed debt), each capped at min($5 / 450,000 LBP,
-                    // due); the backend re-validates. The payment follows
-                    // it (LIRA-372); "Client will owe" shows what is left.
-                    ...(hasDebt
+                    // LIRA-412 (T030) — the settle Discount lives in the box:
+                    // one field per currency owed, labelled "Discount", each
+                    // capped at min($5 / 450,000 LBP, due) (the server
+                    // re-checks); Waive inside it closes the gap (on the
+                    // ticked items when some are ticked). The Extra side
+                    // (same caps) closes the debt and is shop income. The
+                    // shop switches hide either side.
+                    adjust: hasDebt
                       ? {
-                          totalBeforeDiscount: repayGrossTotals,
-                          // LIRA-372 — the ONE settle Discount line.
-                          discountRow: (
-                            <SettleDiscountLine
-                              currencies={["USD", "LBP"]}
-                              values={{
-                                USD: repayDiscountUsd,
-                                LBP: repayDiscountLbp,
-                              }}
-                              onChange={(c, raw) =>
-                                c === "USD"
-                                  ? setRepayDiscountUsd(raw)
-                                  : setRepayDiscountLbp(raw)
-                              }
-                              room={repayDiscountRoom}
-                              reason={{
-                                value: repayDiscountReason,
-                                onChange: setRepayDiscountReason,
-                              }}
-                              hint={
-                                repayForgiveHint ? (
-                                  <span
-                                    data-testid="debt-forgive-blocked-hint"
-                                    className="text-amber-400"
-                                  >
-                                    {repayForgiveHint}
-                                  </span>
-                                ) : undefined
-                              }
-                            />
-                          ),
+                          perCurrency: true,
+                          ...(repayWaiveTotals
+                            ? { waive: { totals: repayWaiveTotals } }
+                            : {}),
+                          discount: {
+                            onChange: setRepayDiscountReport,
+                            max: [
+                              {
+                                amount: repayDiscountRoom.USD,
+                                currency: "USD",
+                              },
+                              {
+                                amount: repayDiscountRoom.LBP,
+                                currency: "LBP",
+                              },
+                            ],
+                            reason: {
+                              value: repayDiscountReason,
+                              onChange: setRepayDiscountReason,
+                              testId: "settle-discount-reason",
+                            },
+                            ...(repayForgiveHint
+                              ? {
+                                  hint: (
+                                    <span
+                                      data-testid="debt-forgive-blocked-hint"
+                                      className="text-amber-400"
+                                    >
+                                      {repayForgiveHint}
+                                    </span>
+                                  ),
+                                }
+                              : {}),
+                          },
+                          extra: {
+                            onChange: setRepayExtraReport,
+                            max: [
+                              { amount: SHORTFALL_MAX.USD, currency: "USD" },
+                              { amount: SHORTFALL_MAX.LBP, currency: "LBP" },
+                            ],
+                          },
                         }
-                      : {}),
+                      : { waive: false },
                   }
                 : {}),
               // Who pays (FEATURE_GUIDE §4.1): a repayment is the customer
@@ -3302,9 +3323,7 @@ export default function Debts() {
               // CQ-10: MultiPaymentInput's built-in discount is a single
               // scalar normalized to ONE target currency — it doesn't map
               // cleanly onto a mixed USD+LBP debt position, so the page's own
-              // "Forgive (no cash)" line (`discountRow` above) replaces it
-              // (repay mode only).
-              showDiscount: false,
+              // line (`adjust.pageLine` above) replaces it (repay mode only).
               // A cash-out must take money out of a drawer — account/gift
               // card lines are refused by the server.
               paymentMethods:

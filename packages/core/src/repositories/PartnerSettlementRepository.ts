@@ -21,7 +21,12 @@
  */
 import { BaseRepository } from "./BaseRepository.js";
 import { DatabaseError } from "../utils/errors.js";
-import { settleDiscountCapError } from "../validators/counterparty.js";
+import {
+  settleDiscountCapError,
+  settleExtraCapError,
+  SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
+} from "../validators/counterparty.js";
+import { bookSettleExtraPaidExpense } from "./settleExtraExpense.js";
 import { getCurrentTenantId } from "../db/tenantContext.js";
 import { requestNow } from "../utils/requestNow.js";
 import { localDayExpr } from "./reportingTimeFragments.js";
@@ -974,8 +979,28 @@ export class PartnerSettlementRepository extends BaseRepository<{
             `The change handed back is more than what was paid in ${s.currency}.`,
           );
         }
-        const paid = s.payer === "PARTNER" ? net : -net;
         const waive = s.forgive?.amount ?? 0;
+        // LIRA-412 (FR-011) — the settle Extra: the payer pays this much
+        // more than owed. Taken off the money before allocation, so the
+        // days close at what was owed and no partner credit is left for it.
+        const settleExtra = round(Math.abs(s.extra ?? 0), s.currency);
+        const hasSettleExtra = settleExtra > EPS[s.currency];
+        if (hasSettleExtra) {
+          const extraCap = settleExtraCapError(settleExtra, s.currency);
+          if (extraCap) throw new DatabaseError(extraCap);
+          if (waive > 0) {
+            throw new DatabaseError(SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE);
+          }
+          if (net < settleExtra - EPS[s.currency]) {
+            throw new DatabaseError(
+              `The payment is less than the extra in ${s.currency}. Pay what is owed plus the extra.`,
+            );
+          }
+        }
+        const applyNet = hasSettleExtra ? net - settleExtra : net;
+        const paid = s.payer === "PARTNER" ? applyNet : -applyNet;
+        // The cash that moved, signed (+ IN from the partner).
+        const cashSigned = s.payer === "PARTNER" ? net : -net;
         // LIRA-372 (owner decision B) — the settle-discount cap, server-side
         // (same check and sentence as the schema).
         const capError = settleDiscountCapError(
@@ -1016,9 +1041,36 @@ export class PartnerSettlementRepository extends BaseRepository<{
             .reduce((x, t) => x + t.amount, 0),
           s.currency,
         );
+        // LIRA-412 — an Extra goes on top of the WHOLE amount owed, owed
+        // the payer's way: the picked days close exactly (no part payment,
+        // no partner credit on top).
+        if (hasSettleExtra) {
+          const owedHere = owed[s.currency];
+          const payerOwes =
+            s.payer === "PARTNER"
+              ? owedHere > EPS[s.currency]
+              : owedHere < -EPS[s.currency];
+          if (!payerOwes) {
+            throw new DatabaseError(
+              `There is nothing owed ${s.payer === "PARTNER" ? "by" : "to"} ${label} in ${s.currency} to add an extra to.`,
+            );
+          }
+          if (
+            Math.abs(alloc.remaining_after) > EPS[s.currency] ||
+            Math.abs(alloc.extra) > EPS[s.currency]
+          ) {
+            throw new DatabaseError(
+              `With an extra, pay exactly what is owed plus the extra in ${s.currency}. ` +
+                `(remaining ${alloc.remaining_after}, overpay ${alloc.extra})`,
+            );
+          }
+        }
         return {
           section: s,
           net: round(net, s.currency),
+          applyNet: round(applyNet, s.currency),
+          cashSigned: round(cashSigned, s.currency),
+          settleExtra: hasSettleExtra ? settleExtra : 0,
           paid,
           alloc,
           waiveApplied,
@@ -1050,7 +1102,9 @@ export class PartnerSettlementRepository extends BaseRepository<{
           ...(anchor
             ? { reference_table: "partner_ledger", reference_id: anchor.id }
             : {}),
-          amount: p.net,
+          // LIRA-412 — what was applied to the balance (the settle Extra
+          // is income / an expense, never partner balance).
+          amount: p.applyNet,
           currency: p.section.currency,
           direction,
           notes: notes ?? `Settled picked days (${p.section.currency})`,
@@ -1076,7 +1130,21 @@ export class PartnerSettlementRepository extends BaseRepository<{
       // ── 5. The ONE PARTNER_SETTLEMENT transaction + legs ─────────────────
       const signedOf = (c: PartnerCurrency): number => {
         const p = plans.find((x) => x.section.currency === c);
-        return p ? round(p.paid, c) : 0;
+        return p ? p.cashSigned : 0;
+      };
+      // LIRA-412 — the settle Extra by who paid it: the partner (income,
+      // `extra_*` on this transaction) or the shop (an expense, below).
+      const extraBy = (payer: "PARTNER" | "SHOP", c: PartnerCurrency) =>
+        plans
+          .filter((x) => x.section.payer === payer && x.section.currency === c)
+          .reduce((t, x) => t + x.settleExtra, 0);
+      const settleExtraIncome = {
+        usd: extraBy("PARTNER", "USD"),
+        lbp: extraBy("PARTNER", "LBP"),
+      };
+      const settleExtraPaid = {
+        usd: extraBy("SHOP", "USD"),
+        lbp: extraBy("SHOP", "LBP"),
       };
       const allLegs = plans.flatMap((p) =>
         p.section.payments.map((leg) => ({ ...leg, payer: p.section.payer })),
@@ -1118,12 +1186,21 @@ export class PartnerSettlementRepository extends BaseRepository<{
         amount_lbp: signedOf("LBP"),
         profit_usd: 0,
         profit_lbp: 0,
+        // LIRA-412 (FR-011) — the partner paid an Extra: shop income,
+        // counted by `extraChargeProfit`. Leaves with the ACTIVE row on
+        // void; the REFUND row negates it (rule 20).
+        ...(settleExtraIncome.usd > 0 || settleExtraIncome.lbp > 0
+          ? {
+              extra_usd: settleExtraIncome.usd,
+              extra_lbp: settleExtraIncome.lbp,
+            }
+          : {}),
         ...cashierRateStamp(data.exchange_rate),
         client_id: null,
         summary: `Partner settlement: picked days — ${label} — ${plans
           .map(
             (p) =>
-              `${p.paid >= 0 ? "received" : "paid"} ${Math.abs(p.net)} ${p.section.currency}`,
+              `${p.cashSigned >= 0 ? "received" : "paid"} ${Math.abs(p.net)} ${p.section.currency}`,
           )
           .join(" / ")}`,
         metadata_json: {
@@ -1148,6 +1225,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
                 applied: p.moneyApplied,
                 extra: p.alloc.extra,
                 forgiven: p.waiveApplied,
+                ...(p.settleExtra > 0 ? { settle_extra: p.settleExtra } : {}),
                 credit_applied: p.alloc.account_credit_applied,
                 remaining_after: p.alloc.remaining_after,
               },
@@ -1192,6 +1270,22 @@ export class PartnerSettlementRepository extends BaseRepository<{
           tenantId,
         });
       }
+
+      // ── 5b. LIRA-412 — the shop paid an Extra: a books-only "Extra paid"
+      //        expense linked to the anchor (the legs moved the drawer).
+      //        Reversal owner: the settlement's void / refund →
+      //        `_cascadeExpenseSiblingVoid` (rule 20). ───────────────────────
+      bookSettleExtraPaidExpense({
+        parentSourceTable: "partner_ledger",
+        parentSourceId: anchorId,
+        counterpartyName: label,
+        amount: settleExtraPaid,
+        userId: data.userId,
+        extraMetadata: {
+          partner_id: data.partnerId,
+          settlement_transaction_id: txnId,
+        },
+      });
 
       // ── 6. Forgive rows (+ COUNTERPARTY_DISCOUNT, profit as today) ───────
       const discountRowOf = new Map<PartnerCurrency, PartnerLedgerEntry>();

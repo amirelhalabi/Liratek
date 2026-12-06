@@ -21,8 +21,14 @@ import {
   PaymentNoteField,
   type PaymentLine,
   type LinesSectionState,
+  type Money,
 } from "@liratek/ui";
 import { formatNumber } from "@liratek/ui/i18n/format";
+// Subpath (a leaf): suites that mock "@liratek/ui" with a fixed export list
+// keep rendering.
+import { usePaymentPolicy } from "@liratek/ui/payment/PaymentPolicyProvider";
+import { adjustAmount } from "@liratek/ui/payment/adjust";
+import { payoutRoundingFields } from "@liratek/ui/payment/payoutAdjust";
 import { normalizeDigits } from "@liratek/ui/i18n/digits";
 import { Ltr } from "@liratek/ui/components/ui/Ltr";
 import { DirIcon } from "@liratek/ui/components/ui/DirIcon";
@@ -357,6 +363,7 @@ function CurrencySelector({
 
 export default function Exchange() {
   const api = useApi();
+  const { allowDiscount } = usePaymentPolicy();
   // LIRA-401 — one-time ticket for the always-visible form (web): a double
   // tap or a retry books once; a new key after every successful exchange.
   const { key: idempotencyKey, reset: resetIdempotencyKey } =
@@ -458,6 +465,14 @@ export default function Exchange() {
     usd: number;
     lbp: number;
   } | null>(null);
+  // LIRA-412 T037 (owner 2026-12-06) — the payout's "− Discount | + Extra"
+  // line (fee view, it replaces the LIRA-382 "− Less | + Extra" line):
+  // Discount = the shop gives up margin, MORE is handed out; Extra = the
+  // shop keeps more, LESS is handed out. In the payout currency, reported by
+  // the sheet; mapped to the payload by `payoutRoundingFields` (one
+  // derivation, shared with the other fee payouts). Reset with the sheet.
+  const [payoutDiscount, setPayoutDiscount] = useState(0);
+  const [payoutExtra, setPayoutExtra] = useState(0);
   // LIRA-336 — change the customer adds: money above amountIn in the
   // "Customer pays" section raises the payout (owed 8,900,000, the customer
   // adds $1, the shop hands out 8,989,000). Reported by the payout sheet in
@@ -923,8 +938,16 @@ export default function Exchange() {
   }, [allPaymentMethods, tc]);
   // The discount cap is per currency (USD/LBP only — the same SHORTFALL_MAX
   // the server checks with isWithinShortfallMax).
+  // LIRA-412: offered only while the shop's "Allow discount" switch is on
+  // (no cap = no Discount field on the Customer pays side).
+  // LIRA-412 T037 — the payout line's cap, in the payout currency (USD/LBP
+  // payouts only; a native payout has no rounding fields at all).
+  const payoutAdjustCap: Money | undefined =
+    toCurrency === "USD" || toCurrency === "LBP"
+      ? { amount: SHORTFALL_MAX[toCurrency], currency: toCurrency }
+      : undefined;
   const customerMaxForgive =
-    fromCurrency === "USD" || fromCurrency === "LBP"
+    allowDiscount && (fromCurrency === "USD" || fromCurrency === "LBP")
       ? SHORTFALL_MAX[fromCurrency]
       : undefined;
   // LIRA-321 (owner decision 2026-10-14): ONE pair of client handlers shared
@@ -1399,22 +1422,18 @@ export default function Exchange() {
           ? {
               payments: toCamelLegs(lines),
               tender_exchange_rate: payoutTenderRate ?? payoutSeedRate,
-              // Kept leftover rides with the payout legs only — the server
-              // refuses kept change without them.
-              ...(payoutKept
-                ? {
-                    kept_change_usd: payoutKept.usd,
-                    kept_change_lbp: payoutKept.lbp,
-                  }
-                : {}),
-              // LIRA-334: the round-up also rides with the payout legs only.
-              ...(payoutRoundUp &&
-              (payoutRoundUp.usd > 0 || payoutRoundUp.lbp > 0)
-                ? {
-                    rounding_given_usd: payoutRoundUp.usd,
-                    rounding_given_lbp: payoutRoundUp.lbp,
-                  }
-                : {}),
+              // Kept leftover (D9), the LIRA-334 round-up and the LIRA-412
+              // "− Discount | + Extra" line ride with the payout legs only —
+              // the server refuses them without. ONE mapping: no line → the
+              // plain rounding, unmarked; a line → one net figure against
+              // what is owed, with `payout_adjustment: true`.
+              ...payoutRoundingFields({
+                currency: toCurrency,
+                discount: payoutDiscount,
+                extra: payoutExtra,
+                roundUp: payoutRoundUp,
+                kept: payoutKept,
+              }),
               // LIRA-336: so does the change the customer added (only on an
               // eligible sheet, and only with the customer's lines).
               ...(customerCanAddChange &&
@@ -1449,6 +1468,8 @@ export default function Exchange() {
         setPayoutLines([]);
         setPayoutKept(null);
         setPayoutRoundUp(null);
+        setPayoutDiscount(0);
+        setPayoutExtra(0);
         setPayoutAddedChange(null);
         setPayoutTenderRate(undefined);
         setLossConfirmLines(undefined);
@@ -2295,6 +2316,8 @@ export default function Exchange() {
                     setCustomerState(null);
                     setPayoutKept(null);
                     setPayoutRoundUp(null);
+                    setPayoutDiscount(0);
+                    setPayoutExtra(0);
                     setPayoutAddedChange(null);
                     setPayoutTenderRate(undefined);
                     setPayoutAccountRate(payoutAccountRateSeed ?? 0);
@@ -2448,8 +2471,28 @@ export default function Exchange() {
               onKeptChange: setPayoutKept,
               onRoundUpChange: setPayoutRoundUp,
               onAddedChange: setPayoutAddedChange,
+              // LIRA-412 T037 — the fee-view line on a USD/LBP payout; each
+              // side still follows the shop's switch inside the box. Capped
+              // at the shared $5 / 450,000 LBP (the server re-checks).
+              ...(payoutAdjustCap !== undefined
+                ? {
+                    adjust: {
+                      mode: "payout" as const,
+                      waive: false as const,
+                      discount: {
+                        onChange: (d: Money[]) =>
+                          setPayoutDiscount(adjustAmount(d)),
+                        max: [payoutAdjustCap],
+                      },
+                      extra: {
+                        onChange: (e: Money[]) =>
+                          setPayoutExtra(adjustAmount(e)),
+                        max: [payoutAdjustCap],
+                      },
+                    },
+                  }
+                : {}),
             })}
-        showDiscount={false}
         paymentInputKey={payoutSheetKey}
         initialPaymentMethod="CASH"
         onPaymentChange={setPayoutLines}

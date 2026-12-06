@@ -63,7 +63,7 @@ export interface CounterpartySettleModalProps {
   beforeContent?: ReactNode;
   /** The MultiPaymentInput prop bag, spread verbatim onto
    *  `<MultiPaymentInput {...multiPaymentInput} />`. Every MPI prop (totals,
-   *  currency, paymentMethods, showDiscount, onChange, onReturnChange,
+   *  currency, paymentMethods, adjust, onChange, onReturnChange,
    *  onKeptChange, ...) is the page's to configure — this component does not
    *  interpret or override any of them. Omit (or pass `null`/`undefined`) to
    *  skip rendering MPI entirely — e.g. Partners' CLIENT_ACCOUNT settle mode,
@@ -80,7 +80,7 @@ export interface CounterpartySettleModalProps {
   /** Custom discount UI rendered directly after the MultiPaymentInput — e.g.
    *  Debts' dual-currency Discount/Forgive row, Partners' capped
    *  single-currency row. Omit when the page relies on MultiPaymentInput's
-   *  OWN built-in discount (`showDiscount`/`maxDiscount` inside
+   *  OWN built-in discount (`adjust.discount` inside
    *  `multiPaymentInput`) — e.g. Suppliers' Pay/Receive form. */
   discountSlot?: ReactNode;
   /** Anything else — note field, TransactionTimeOverride, a reason input

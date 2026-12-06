@@ -18,7 +18,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { partnerSettleDaysSchema, partnerSettleSchema } from "@liratek/core";
+import {
+  partnerSettleDaysSchema,
+  partnerSettleSchema,
+  type PartnerSettleDaysPayload,
+  type PartnerSettleInput,
+} from "@liratek/core";
+import { PaymentPolicyProvider, type PaymentPolicy } from "@liratek/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Partners from "../index";
 
@@ -218,7 +224,12 @@ describe("Partners.lira310Waive (LIRA-310)", () => {
     );
   }
 
-  describe("Partners page — no Waive on settle (LIRA-310 → LIRA-372)", () => {
+  // LIRA-412 (FR-007, owner 2026-12-06) — rule 24 rewrite: Waive is back,
+  // INSIDE the Discount side of the payment box. What these guard now: the
+  // button is offered on a short payment, but nothing is waived unless it
+  // is clicked — the $2 stays owed and no discount is invented for the gap.
+  // (Clicking it is covered in `Partners.lira412Adjust` below.)
+  describe("Partners page — Waive only when clicked (LIRA-310 → LIRA-372 → LIRA-412)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockApi.partners.getAllBalances.mockResolvedValue([PARTNER]);
@@ -234,11 +245,11 @@ describe("Partners.lira310Waive (LIRA-310)", () => {
       mockApi.partners.settleDays.mockResolvedValue({ success: true, id: 9 });
     });
 
-    it("balance 100, paid 98: no Waive button; the $2 stays owed and no discount is sent", async () => {
+    it("balance 100, paid 98: Waive offered but not clicked — the $2 stays owed and no discount is sent", async () => {
       await openSettle();
       pay("98");
       expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
-      expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
+      expect(screen.getByTestId("waive-remaining")).toBeInTheDocument();
       expect(discountInput().value).toBe("");
       fireEvent.click(screen.getByText("Confirm Settlement"));
       await waitFor(() => expect(mockSettle).toHaveBeenCalledTimes(1));
@@ -247,11 +258,11 @@ describe("Partners.lira310Waive (LIRA-310)", () => {
       expect(parsed.discount).toBeUndefined();
     });
 
-    it("by day: owed 100, paid 98 — no Waive button, no forgive sent", async () => {
+    it("by day: owed 100, paid 98 — Waive offered but not clicked, no forgive sent", async () => {
       await openByDay();
       pay("98");
       expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
-      expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
+      expect(screen.getByTestId("waive-remaining")).toBeInTheDocument();
       const parsed = await submitByDay();
       expect(parsed.per_currency.USD).toEqual({
         payer: "PARTNER",
@@ -719,7 +730,9 @@ describe("Partners.lira372 (LIRA-372)", () => {
         expect(screen.getByText("Confirm Settlement")).not.toBeDisabled();
       });
 
-      it("no Waive button on the settle screen", async () => {
+      // LIRA-412 — Waive is offered inside the Discount only for a gap of
+      // $5 / 450,000 LBP or less; a $100 gap gets none.
+      it("no Waive button when the gap is above $5", async () => {
         await openSettle();
         fireEvent.change(paymentInput(), { target: { value: "400" } });
         expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
@@ -942,6 +955,265 @@ describe("Partners.settleRate", () => {
       expect(screen.queryByTestId("payment-exchange-rate")).toBeNull();
       const parsed = await submitByDay();
       expect(parsed.exchange_rate).toBe(BUY_RATE);
+    });
+  });
+});
+
+describe("Partners.lira412Adjust (LIRA-412)", () => {
+  beforeAll(resetBetweenFiles);
+
+  /**
+   * LIRA-412 US2 (T032) — the settle Discount moves into the payment box:
+   * one field per currency owed, labelled "Discount", Waive inside it
+   * (FR-006 / FR-007). The by-day sheet also gets the Extra side (FR-011):
+   * the payer pays more than owed, the days close exactly. The old "Settle
+   * by amount" path has no `extra` in `partnerSettleSchema`, so it offers
+   * the Discount only. The shop switches reach both screens: switched off,
+   * nothing is offered and nothing is sent.
+   *
+   * Payload keys come from the core schemas' input types (rule 24).
+   * Renders the REAL page + real MultiPaymentInput.
+   *
+   * Rule 17: written before the page change and run against it — see the
+   * LIRA-412 report for the recorded failures.
+   */
+  type DaysSection = NonNullable<
+    PartnerSettleDaysPayload["per_currency"]["USD"]
+  >;
+  const EXTRA: keyof DaysSection = "extra";
+  const FORGIVE: keyof DaysSection = "forgive";
+  const DISCOUNT: keyof PartnerSettleInput = "discount";
+
+  const OPEN_FOR_ROW = {
+    kind: "LEDGER" as const,
+    id: 11,
+    partner_id: 1,
+    currency: "USD" as const,
+    transaction_type: "FOR_POS",
+    direction: "DEBIT" as const,
+    reference_table: null,
+    reference_id: null,
+    notes: null,
+    source_txn_id: null,
+    created_at: "2026-10-20 09:00:00",
+    shop_day: "2026-10-20",
+    amount_usd: 100,
+    amount_lbp: 0,
+    covered_usd: 0,
+    covered_lbp: 0,
+    remaining_usd: 100,
+    remaining_lbp: 0,
+    row_scope: "DAY" as const,
+    unit_class: "DAY" as const,
+    relief_origin: null,
+    relief_ref: null,
+  };
+  const OPEN_SHOP_ROW = {
+    ...OPEN_FOR_ROW,
+    id: 12,
+    direction: "CREDIT" as const,
+    transaction_type: "PARTNER_PAYOUT",
+    amount_usd: -500,
+    remaining_usd: -500,
+  };
+
+  const PARTNER = {
+    id: 1,
+    name: "Acme Partner",
+    phone: null,
+    notes: null,
+    is_active: 1,
+    system_association: null,
+    created_at: "2026-08-01T00:00:00Z",
+    updated_at: "2026-08-01T00:00:00Z",
+    usd: 100,
+    lbp: 0,
+    usdt: 0,
+  };
+
+  function setBalance(usd: number, rows: unknown[]) {
+    mockApi.partners.getAllBalances.mockResolvedValue([{ ...PARTNER, usd }]);
+    mockApi.partners.getLedger.mockResolvedValue({
+      entries: [],
+      balance: { usd, lbp: 0, usdt: 0 },
+      breakdown: null,
+    });
+    mockApi.partners.getSettleOpenRows.mockResolvedValue(rows);
+    mockApi.partners.getSettleMonthRows.mockResolvedValue(rows);
+  }
+
+  function renderPage(policy?: PaymentPolicy) {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    const page = (
+      <QueryClientProvider client={client}>
+        <Partners />
+      </QueryClientProvider>
+    );
+    return render(
+      policy ? (
+        <PaymentPolicyProvider value={policy}>{page}</PaymentPolicyProvider>
+      ) : (
+        page
+      ),
+    );
+  }
+
+  async function openByDay(policy?: PaymentPolicy) {
+    renderPage(policy);
+    fireEvent.click(await screen.findByText("Acme Partner"));
+    fireEvent.click(await screen.findByRole("button", { name: "Settle" }));
+    await screen.findByTestId("multi-payment-input");
+  }
+
+  async function openByAmount(policy?: PaymentPolicy) {
+    await openByDay(policy);
+    fireEvent.click(await screen.findByTestId("partner-settle-by-amount"));
+    await screen.findByTestId("multi-payment-input");
+  }
+
+  const paymentInput = () => {
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-testid^="payment-amount-"]',
+    );
+    if (!input) throw new Error("no payment-amount input rendered");
+    return input;
+  };
+  const adjustInput = () =>
+    screen.getByTestId("settle-discount-usd") as HTMLInputElement;
+
+  async function submitByDay() {
+    const submit = screen.getByTestId("partner-settle-submit");
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(mockApi.partners.settleDays).toHaveBeenCalledTimes(1),
+    );
+    return partnerSettleDaysSchema.parse(
+      mockApi.partners.settleDays.mock.calls[0][0],
+    );
+  }
+
+  async function submitByAmount() {
+    fireEvent.click(screen.getByText("Confirm Settlement"));
+    await waitFor(() => expect(mockSettle).toHaveBeenCalledTimes(1));
+    return partnerSettleSchema.parse(mockSettle.mock.calls[0][0]);
+  }
+
+  const OFF: PaymentPolicy = { allowDiscount: false, allowExtra: false };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    setBalance(100, [OPEN_FOR_ROW]);
+    mockSettle.mockResolvedValue({ success: true, data: { id: 9 } });
+    mockApi.partners.getSettleDayDetail.mockResolvedValue([]);
+    mockApi.partners.settleDays.mockResolvedValue({ success: true, id: 9 });
+  });
+
+  describe("by amount (Discount only — the old settle has no extra)", () => {
+    it("owes 100, paid 98: Waive sits inside the Discount and sends discount 2", async () => {
+      await openByAmount();
+      fireEvent.change(paymentInput(), { target: { value: "98" } });
+      fireEvent.click(await screen.findByTestId("waive-remaining"));
+      await waitFor(() => expect(adjustInput().value).toBe("2"));
+      const parsed = await submitByAmount();
+      expect(parsed.amount).toBe(98);
+      expect(parsed[DISCOUNT]).toEqual(
+        expect.objectContaining({ amount_usd: 2, amount_lbp: 0 }),
+      );
+    });
+
+    it("no Extra side is offered", async () => {
+      await openByAmount();
+      expect(screen.getByTestId("settle-discount-line")).toBeInTheDocument();
+      expect(screen.queryByTestId("discount-mode-extra")).toBeNull();
+    });
+
+    it("Discount switched off: no line, no Waive, nothing sent", async () => {
+      await openByAmount(OFF);
+      expect(screen.queryByTestId("settle-discount-line")).toBeNull();
+      fireEvent.change(paymentInput(), { target: { value: "98" } });
+      expect(screen.queryByTestId("waive-remaining")).toBeNull();
+      const parsed = await submitByAmount();
+      expect(parsed[DISCOUNT]).toBeUndefined();
+    });
+
+    it("Discount switched off, paper-only settle: no line either", async () => {
+      await openByAmount(OFF);
+      fireEvent.click(
+        within(
+          screen.getByTestId("partner-settle-cash-moved-toggle"),
+        ).getByRole("checkbox"),
+      );
+      expect(screen.queryByTestId("settle-discount-line")).toBeNull();
+    });
+  });
+
+  describe("by day (Discount + Extra)", () => {
+    it("the partner owes $100, Extra $5: the line fills $105, extra 5 sent, no forgive", async () => {
+      await openByDay();
+      await waitFor(() => expect(paymentInput().value).toBe("100"));
+      fireEvent.click(screen.getByTestId("discount-mode-extra"));
+      fireEvent.change(adjustInput(), { target: { value: "5" } });
+      await waitFor(() => expect(paymentInput().value).toBe("105"));
+      const parsed = await submitByDay();
+      const usd = parsed.per_currency.USD as Record<string, unknown>;
+      expect(parsed.per_currency.USD?.payments).toEqual([
+        { method: "CASH", currency_code: "USD", amount: 105 },
+      ]);
+      expect(usd[EXTRA]).toBe(5);
+      expect(usd[FORGIVE]).toBeUndefined();
+    });
+
+    it("the shop owes $500, Extra $2: the shop pays $502, extra 2 sent", async () => {
+      setBalance(-500, [OPEN_SHOP_ROW]);
+      await openByDay();
+      await waitFor(() => expect(paymentInput().value).toBe("500"));
+      fireEvent.click(screen.getByTestId("discount-mode-extra"));
+      fireEvent.change(adjustInput(), { target: { value: "2" } });
+      await waitFor(() => expect(paymentInput().value).toBe("502"));
+      const parsed = await submitByDay();
+      expect(parsed.per_currency.USD?.payer).toBe("SHOP");
+      expect((parsed.per_currency.USD as Record<string, unknown>)[EXTRA]).toBe(
+        2,
+      );
+    });
+
+    it("Extra typed 9: capped at $5", async () => {
+      await openByDay();
+      fireEvent.click(screen.getByTestId("discount-mode-extra"));
+      fireEvent.change(adjustInput(), { target: { value: "9" } });
+      expect(await screen.findByTestId("discount-cap-note")).toHaveTextContent(
+        "Capped to max ($5.00)",
+      );
+      await waitFor(() => expect(paymentInput().value).toBe("105"));
+    });
+
+    it("owes 100, paid 98: Waive inside the Discount sends forgive 2", async () => {
+      await openByDay();
+      fireEvent.change(paymentInput(), { target: { value: "98" } });
+      fireEvent.click(await screen.findByTestId("waive-remaining"));
+      await waitFor(() => expect(adjustInput().value).toBe("2"));
+      const parsed = await submitByDay();
+      expect(
+        (parsed.per_currency.USD as Record<string, unknown>)[FORGIVE],
+      ).toEqual({ amount: 2 });
+    });
+
+    it("both switches off: no Discount / Extra / Waive, nothing sent", async () => {
+      await openByDay(OFF);
+      expect(screen.queryByTestId("settle-discount-line")).toBeNull();
+      expect(screen.queryByTestId("discount-mode-extra")).toBeNull();
+      fireEvent.change(paymentInput(), { target: { value: "98" } });
+      expect(screen.queryByTestId("waive-remaining")).toBeNull();
+      const parsed = await submitByDay();
+      const usd = parsed.per_currency.USD as Record<string, unknown>;
+      expect(usd[FORGIVE]).toBeUndefined();
+      expect(usd[EXTRA]).toBeUndefined();
     });
   });
 });

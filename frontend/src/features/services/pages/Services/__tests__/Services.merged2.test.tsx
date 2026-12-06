@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import Services from "../index";
@@ -35,8 +36,7 @@ const mockApi = {
 };
 
 const mockSeen: {
-  onExtraChange?: ((extra: number) => void) | undefined;
-  showDiscount?: boolean | undefined;
+  adjust?: MultiPaymentAdjust | undefined;
   payer?: string | undefined;
 } = {};
 
@@ -46,19 +46,17 @@ jest.mock("@liratek/ui", () => ({
   useApi: () => mockApi,
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
-    onExtraChange?: (extra: number) => void;
-    showDiscount?: boolean;
+    adjust?: MultiPaymentAdjust;
     payer?: string;
   }) => {
-    mockSeen.onExtraChange = props.onExtraChange;
-    mockSeen.showDiscount = props.showDiscount;
+    mockSeen.adjust = props.adjust;
     mockSeen.payer = props.payer;
     return (
       <div data-testid="stub-multi-payment-input">
         <button
           data-testid="mpi-extra-1"
           onClick={() => {
-            props.onExtraChange?.(1);
+            props.adjust?.extra?.onChange([{ amount: 1, currency: "USD" }]);
             props.onChange([
               { id: "L1", method: "CASH", currencyCode: "USD", amount: 102 },
             ]);
@@ -229,7 +227,7 @@ describe("Services.brokerageFee", () => {
 
   beforeEach(() => {
     mockAddOMTTransaction.mockClear();
-    delete mockSeen.onExtraChange;
+    delete mockSeen.adjust;
   });
 
   async function chooseBrokerage(): Promise<void> {
@@ -287,8 +285,8 @@ describe("Services.sendExtra (LIRA-319)", () => {
 
   /**
    * LIRA-319 T047/T048 (financial-send part) — the Services page OMT/Whish
-   * SEND offers an extra in the payment box (`onExtraChange`; since LIRA-365
-   * `showDiscount` is on too, so it is the − Discount | + Extra switch) and sends
+   * SEND offers an extra in the payment box (`adjust.extra`; since LIRA-365
+   * `adjust.discount` is on too, so it is the − Discount | + Extra switch) and sends
    * the extra as its OWN field: `amount` (the transfer principal) and `omtFee`
    * are exactly what they are without it, so the provider fee and the supplier
    * amount never see the extra. Never on a RECEIVE (a payout).
@@ -307,7 +305,7 @@ describe("Services.sendExtra (LIRA-319)", () => {
 
   beforeEach(() => {
     mockAddOMTTransaction.mockClear();
-    delete mockSeen.onExtraChange;
+    delete mockSeen.adjust;
   });
 
   function typeAmountAndFee(): void {
@@ -332,11 +330,11 @@ describe("Services.sendExtra (LIRA-319)", () => {
       await renderPage();
       typeAmountAndFee();
       await screen.findByTestId("stub-multi-payment-input");
-      expect(typeof mockSeen.onExtraChange).toBe("function");
+      expect(typeof mockSeen.adjust?.extra?.onChange).toBe("function");
       // LIRA-365 (owner 2026-10-31): a walk-in SEND now takes a discount too,
       // booked by core as a "Discount given" expense, so the line is the
       // shared switch rather than an extra-only line.
-      expect(mockSeen.showDiscount).toBe(true);
+      expect(mockSeen.adjust?.discount).toBeDefined();
     });
 
     it("SEND with a $1 extra: extra_usd 1 on its own field; amount and fee unchanged vs the same send without it", async () => {
@@ -375,7 +373,9 @@ describe("Services.sendExtra (LIRA-319)", () => {
       expect(receiveButton).toBeDefined();
       fireEvent.click(receiveButton!);
       await waitFor(() => expect(mockSeen.payer).toBe("payout"));
-      expect(mockSeen.onExtraChange).toBeUndefined();
+      // LIRA-412 T037: a CASH RECEIVE's line is the fee-view payout line
+      // (its Extra hands out LESS), never the SEND's extra.
+      expect(mockSeen.adjust?.mode).toBe("payout");
 
       fireEvent.change(
         document.getElementById("service-amount") as HTMLInputElement,

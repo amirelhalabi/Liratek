@@ -106,6 +106,9 @@ jest.mock("@liratek/ui", () => ({
         <div data-testid={`mpi-${payer}-totals`}>
           {JSON.stringify(props.totals)}
         </div>
+        <div data-testid={`mpi-${payer}-adjust`}>
+          {props.adjust === undefined ? "none" : "adjust"}
+        </div>
         <div data-testid={`mpi-${payer}-methods`}>
           {JSON.stringify(
             (props.paymentMethods as Array<{ code: string }>).map(
@@ -308,6 +311,14 @@ describe("LIRA-402 — Session Checkout shows the payment box on a payout basket
       JSON.parse(screen.getByTestId("mpi-payout-methods").textContent || "[]"),
     ).toEqual(["CASH", "OMT", "WHISH", "BINANCE"]);
     expect(screen.queryByTestId("payout-method-select-USD")).toBeNull();
+  });
+
+  // LIRA-412 T038 (FR-012): the session payout carries no fee or margin, so
+  // its box gets no "− Discount | + Extra" line (no `adjust`) and keeps the
+  // LIRA-382 line. Regression guard, not proven failing-first (rule 17).
+  it("the payout box gets no adjust group (no-fee payout keeps LIRA-382)", () => {
+    render(<SessionCheckoutModal isOpen={true} onClose={() => {}} />);
+    expect(screen.getByTestId("mpi-payout-adjust").textContent).toBe("none");
   });
 
   it("split $200 + 845,500 LBP: two OUT/PAYOUT/GENERAL legs, nothing else", async () => {

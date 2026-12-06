@@ -29,6 +29,7 @@
  * rule 25: the useApi mock returns ONE stable object, never a fresh literal.
  */
 
+import type { MultiPaymentAdjust } from "@liratek/ui";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { createFinancialServiceSchema } from "@liratek/core";
 import { OmtWhishAppTransferForm } from "../OmtWhishAppTransferForm";
@@ -41,12 +42,11 @@ const mockApi = { addOMTTransaction: mockAddOMTTransaction };
 interface StubSheetProps {
   open: boolean;
   totalAmount: number;
-  showDiscount?: boolean;
   counterFlow?: {
     totalAmount: number;
     seedLines?: Array<{ method: string; currencyCode: string; amount: number }>;
   };
-  onDiscountChange?: (d: number) => void;
+  adjust?: MultiPaymentAdjust;
   onPaymentChange: (lines: unknown[]) => void;
   onConfirm: () => void;
 }
@@ -61,7 +61,9 @@ jest.mock("../PaymentSheet", () => ({
       <div data-testid="stub-payment-sheet">
         <button
           data-testid="stub-discount"
-          onClick={() => props.onDiscountChange?.(0.4)}
+          onClick={() =>
+            props.adjust?.discount?.onChange([{ amount: 0.4, currency: "USD" }])
+          }
         />
         <button
           data-testid="stub-inject-payout"
@@ -200,7 +202,7 @@ describe("OmtWhishAppTransferForm — a walk-in cash-out has no fee Discount (LI
   it("Whish App $100 + $1 fee: no fee Discount; a stray one changes neither payout nor commission", async () => {
     renderReceive100();
     await screen.findByTestId("stub-payment-sheet");
-    expect(mockSheet.last?.showDiscount).toBe(false);
+    expect(mockSheet.last?.adjust?.discount).toBeUndefined();
     expect(mockSheet.last?.totalAmount).toBe(100);
 
     fireEvent.click(screen.getByTestId("stub-discount"));
@@ -221,7 +223,7 @@ describe("OmtWhishAppTransferForm — a walk-in cash-out has no fee Discount (LI
   it("customer pays the fee separately: the fee line stays $1 (the Discount is in Customer pays)", async () => {
     renderReceive100(true);
     await screen.findByTestId("stub-payment-sheet");
-    expect(mockSheet.last?.showDiscount).toBe(false);
+    expect(mockSheet.last?.adjust?.discount).toBeUndefined();
     expect(mockSheet.last?.counterFlow?.totalAmount).toBe(101);
 
     fireEvent.click(screen.getByTestId("stub-discount"));

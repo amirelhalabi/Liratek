@@ -10,6 +10,7 @@ import type { Money } from "@liratek/ui";
 import {
   SHORTFALL_MAX,
   type RefundAddedChangeInput,
+  type RefundAdjustInput,
   type RefundKeptChangeInput,
 } from "@liratek/core";
 import type { TransactionPaymentLeg } from "../cashFlow";
@@ -122,6 +123,16 @@ export interface RefundMethodModalProps {
    *  amount to change, no change folding, no kept/added change — and Confirm
    *  sends NO override, so the server negates each leg in its own drawer. */
   exactReversal?: boolean;
+  /** LIRA-412 — offer a refund Discount: hand back less, and the shop keeps
+   *  the difference as profit. The server allows it only for
+   *  `REFUND_KEPT_CHANGE_TYPES` (the caller decides from the row's type),
+   *  and only a caller whose transport carries `refundDiscount` may pass
+   *  `true`. The shop switch can still hide it. Default false. */
+  allowRefundDiscount?: boolean;
+  /** LIRA-412 — offer a refund Extra: hand back more, booked as an expense.
+   *  Only a caller whose transport carries `refundExtra` may pass `true`.
+   *  The shop switch can still hide it. Default false. */
+  allowRefundExtra?: boolean;
   /** Why the refund is exact only — picks the subtitle (default settlement). */
   exactReason?: "settlement" | "binance";
   /** LIRA-381 — `from_customer`: refunding a basket PAYOUT (a loto prize, a
@@ -160,6 +171,12 @@ export interface RefundMethodModalProps {
    * customer gave change back (always with a real `refundLegs` override and
    * the rate; `keptChange` is then `undefined` — the two never combine).
    * Shape is the core schema's (`refundAddedChangeSchema`).
+   *
+   * `adjust` (LIRA-412) is a SIXTH argument, passed only when the cashier
+   * typed a refund Discount or Extra (always with a real `refundLegs`
+   * override and the rate; `keptChange` / `addedChange` are then
+   * `undefined` — the server refuses them together). Shape is the core
+   * schema's (`refundAdjustSchema`).
    */
   onConfirm: (
     refundLegs: RefundLegOverride[] | undefined,
@@ -167,7 +184,20 @@ export interface RefundMethodModalProps {
     exchangeRate?: number,
     keptChange?: RefundKeptChangeInput,
     addedChange?: RefundAddedChangeInput,
+    adjust?: RefundAdjustInput,
   ) => void;
+}
+
+/** LIRA-412 — the box's Discount / Extra report (Money[]) as the schema's
+ *  `{ usd, lbp }` amount; null when nothing was typed. */
+function usdLbpOrNull(list: Money[]): { usd: number; lbp: number } | null {
+  let usd = 0;
+  let lbp = 0;
+  for (const m of list) {
+    if (m.currency === "USD") usd += m.amount;
+    else if (m.currency === "LBP") lbp += m.amount;
+  }
+  return usd > 0 || lbp > 0 ? { usd, lbp } : null;
 }
 
 /**
@@ -200,6 +230,8 @@ export function RefundMethodModal({
   allowKeptChange = false,
   allowAddedChange = false,
   exactReversal = false,
+  allowRefundDiscount = false,
+  allowRefundExtra = false,
   exactReason = "settlement",
   direction = "to_customer",
   isSubmitting = false,
@@ -261,6 +293,24 @@ export function RefundMethodModal({
       accountReduction &&
       (accountReduction.usd > 0 || accountReduction.lbp > 0)
     );
+  // LIRA-412 — refund Discount / Extra: one USD/LBP hand-back currency (the
+  // server values it at the refund's rate), never on an exact reversal or a
+  // refund the customer pays back. Capped at the ONE shared cap, in that
+  // currency; the box hides a side the shop switch turns off.
+  const adjustCurrency: "USD" | "LBP" | null =
+    refundCurrency === "USD" || refundCurrency === "LBP"
+      ? refundCurrency
+      : null;
+  const adjustBase =
+    !exactReversal &&
+    !fromCustomer &&
+    defaults.length === 1 &&
+    adjustCurrency != null;
+  const discountOffered = adjustBase && allowRefundDiscount;
+  const extraOffered = adjustBase && allowRefundExtra;
+  const adjustCap: Money[] = adjustCurrency
+    ? [{ currency: adjustCurrency, amount: SHORTFALL_MAX[adjustCurrency] }]
+    : [];
   // The ONE shared cap (LIRA-310, owner decision 2026-10-11: up to AND
   // including it — `isWithinShortfallMax`, which both MultiPaymentInput's
   // payout keep and resolveKeptChange apply), in the refund's one currency —
@@ -316,8 +366,14 @@ export function RefundMethodModal({
   // claim drops — Confirm stays disabled until it is fixed or closed.
   const [givesOverpaid, setGivesOverpaid] = useState(false);
   const [added, setAdded] = useState<{ usd: number; lbp: number } | null>(null);
+  // LIRA-412 — what the box's Discount / Extra line reports (Money[]).
+  const [discountMoney, setDiscountMoney] = useState<Money[]>([]);
+  const [extraMoney, setExtraMoney] = useState<Money[]>([]);
 
   const overrideLines = toRefundLegs(currentLines);
+  const activeDiscount = discountOffered ? usdLbpOrNull(discountMoney) : null;
+  const activeExtra = extraOffered ? usdLbpOrNull(extraMoney) : null;
+  const adjustActive = activeDiscount != null || activeExtra != null;
   // The customer's lines and the claim travel together or not at all: only
   // non-zero lines (opening the section seeds a 0 line), only with a claim.
   const givesPayments = givesLines
@@ -334,8 +390,11 @@ export function RefundMethodModal({
     givesPayments.length > 0
       ? added
       : null;
-  // Kept change and added change never combine.
-  const reportedKept = keptEligible && !activeAdded ? kept : null;
+  // Kept change and added change never combine — nor with a refund
+  // Discount / Extra (the server refuses both on one refund).
+  const reportedKept =
+    keptEligible && !activeAdded && !adjustActive ? kept : null;
+  const adjustWithChange = adjustActive && activeAdded != null;
   // Payout mode reports ANY small shortfall, including a cross-currency
   // refund that is a cent or two short — which the value check has always
   // accepted (LIRA-236 tolerance). So the kept report is used only when it
@@ -349,16 +408,25 @@ export function RefundMethodModal({
     selectableMethodCodes,
   );
   const activeKept = keptError == null ? reportedKept : null;
+  // A Discount lowers the target exactly like kept change and an Extra
+  // raises it exactly like added change (the server's own value check), and
+  // neither ever combines with those — so they take the same two slots.
   const plainError = validateRefundValue(
     overrideLines,
     originalNet,
     currentRate,
-    activeKept,
-    activeAdded,
+    activeKept ?? activeDiscount,
+    activeAdded ?? activeExtra,
   );
-  const validationError = plainError == null ? null : (keptError ?? plainError);
+  const validationError = adjustWithChange
+    ? t("refundModal.adjustWithChange")
+    : plainError == null
+      ? null
+      : (keptError ?? plainError);
   const isDefault =
-    !activeAdded && linesMatchDefault(overrideLines, mirrorDefaults);
+    !activeAdded &&
+    !adjustActive &&
+    linesMatchDefault(overrideLines, mirrorDefaults);
 
   const methodLabel = (code: string): string =>
     paymentMethods.find((m) => m.code === code)?.label ?? code;
@@ -431,7 +499,17 @@ export function RefundMethodModal({
             customerPayments: givesPayments,
           }
         : undefined;
-    if (addedArg !== undefined) {
+    const adjustArg: RefundAdjustInput | undefined =
+      finalLegs !== undefined && !activeAdded
+        ? activeDiscount
+          ? { refundDiscount: activeDiscount }
+          : activeExtra
+            ? { refundExtra: activeExtra }
+            : undefined
+        : undefined;
+    if (adjustArg !== undefined) {
+      onConfirm(finalLegs, unitExtras, rateArg, undefined, undefined, adjustArg);
+    } else if (addedArg !== undefined) {
       onConfirm(finalLegs, unitExtras, rateArg, undefined, addedArg);
     } else if (keptArg !== undefined) {
       onConfirm(finalLegs, unitExtras, rateArg, keptArg);
@@ -511,7 +589,6 @@ export function RefundMethodModal({
                   onRateChange?.(rate);
                 },
               },
-              showDiscount: false,
               // A refund's lines are money the shop hands BACK, not money
               // the customer paid (production test 2026-10-07).
               labels: {
@@ -525,6 +602,31 @@ export function RefundMethodModal({
                 ? { payer: "payout" as const }
                 : {}),
               ...(keptEligible ? { change: { onKept: setKeptFromMpi } } : {}),
+              // LIRA-412 — refund Discount / Extra: the box's own line.
+              // "lowers" explicitly (a kept / added payout sets
+              // `payer: "payout"`, whose default is the fee view): the
+              // Discount lowers what is handed back, the Extra raises it.
+              ...(discountOffered || extraOffered
+                ? {
+                    adjust: {
+                      ...(discountOffered
+                        ? {
+                            discount: {
+                              max: adjustCap,
+                              onChange: setDiscountMoney,
+                            },
+                          }
+                        : {}),
+                      ...(extraOffered
+                        ? {
+                            extra: { max: adjustCap, onChange: setExtraMoney },
+                          }
+                        : {}),
+                      waive: false as const,
+                      mode: "lowers" as const,
+                    },
+                  }
+                : {}),
               // LIRA-342 — "+ Customer gives change" (the LIRA-336 optional
               // section): what the customer hands back raises "Shop pays".
               ...(addedEligible

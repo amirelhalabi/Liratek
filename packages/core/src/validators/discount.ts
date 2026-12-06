@@ -101,3 +101,27 @@ export function voucherDiscountRefusal(data: {
   if (discount >= data.faceValue) return DISCOUNT_ABOVE_TOTAL_MESSAGE;
   return null;
 }
+
+/** LIRA-412 (research R6) — the cap on a NEW Extra (voucher sale, debt
+ *  repayment): the shared shortfall cap, per currency, never converted. */
+export const EXTRA_ABOVE_CAP_MESSAGE =
+  "The extra can be at most $5 or 450,000 LBP — lower it.";
+
+/**
+ * LIRA-412 — the refusal for an Extra above `SHORTFALL_MAX` ($5 / 450,000
+ * LBP, each currency on its own), or null. ONE definition shared by the
+ * schemas and the repositories (offline replay skips Zod).
+ */
+export function extraChargeCapRefusal(data: {
+  extra_usd?: number | null | undefined;
+  extra_lbp?: number | null | undefined;
+}): string | null {
+  const usd = data.extra_usd ?? 0;
+  const lbp = data.extra_lbp ?? 0;
+  if (usd > 0 && !isWithinShortfallMax(usd, "USD"))
+    return EXTRA_ABOVE_CAP_MESSAGE;
+  if (lbp > 0 && !isWithinShortfallMax(lbp, "LBP"))
+    return EXTRA_ABOVE_CAP_MESSAGE;
+  if (usd < 0 || lbp < 0) return "The extra can't be negative.";
+  return null;
+}

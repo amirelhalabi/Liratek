@@ -807,7 +807,6 @@ export default function TopUpModal({
                           paymentMethods: clientPayoutMethods,
                         }}
                         rate={{ onChange: setClientPayoutExchangeRate }}
-                        showDiscount={false}
                         client={{
                           requiredForDebt: false,
                           known: !!selectedClientId,

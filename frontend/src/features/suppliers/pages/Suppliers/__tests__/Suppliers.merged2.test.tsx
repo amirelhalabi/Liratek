@@ -19,8 +19,18 @@ import {
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { supplierCashflowSchema, supplierSettleSchema } from "@liratek/core";
+import {
+  supplierCashflowSchema,
+  supplierSettleSchema,
+  type SupplierCashflowPayload,
+  type SupplierSettleInput,
+} from "@liratek/core";
+import { PaymentPolicyProvider, type PaymentPolicy } from "@liratek/ui";
 import Suppliers from "../index";
+
+// LIRA-412 — payload key names from the schema input types (rule 24).
+const CASHFLOW_DISCOUNT: keyof SupplierCashflowPayload = "discount";
+const SETTLE_DISCOUNT: keyof SupplierSettleInput = "discount";
 
 const mockGetSuppliers = jest.fn();
 
@@ -181,7 +191,7 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     created_at: "2026-08-08T10:05:00Z",
   };
 
-  function renderPage() {
+  function renderPage(policy?: PaymentPolicy) {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -190,7 +200,13 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     });
     return render(
       <QueryClientProvider client={queryClient}>
-        <Suppliers />
+        {policy ? (
+          <PaymentPolicyProvider value={policy}>
+            <Suppliers />
+          </PaymentPolicyProvider>
+        ) : (
+          <Suppliers />
+        )}
       </QueryClientProvider>,
     );
   }
@@ -207,7 +223,12 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     return { amountInput, submit };
   }
 
-  describe("Suppliers page — no Waive on the batch settle (owner 2026-10-12)", () => {
+  // LIRA-412 (FR-006/007, owner 2026-12-06) replaces the 2026-10-12 "no
+  // Waive on the Suppliers page" decision: the settle Discount lives in the
+  // payment box, labelled "Discount", with Waive inside it. Nothing is
+  // waived unless the cashier presses Waive. The batch settle has no Extra
+  // (core's `supplierSettleSchema` has no extra field).
+  describe("Suppliers page — batch settle: Discount in the box, Waive inside (LIRA-412)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockGetSuppliers.mockResolvedValue([OMT_SUPPLIER]);
@@ -217,15 +238,40 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
       mockSettleTransactions.mockResolvedValue({ success: true, id: 1 });
     });
 
-    it("$100 owed, $97 paid: Remaining shows, no Waive button, Confirm stays disabled", async () => {
+    it("$100 owed, $97 paid: Confirm is disabled until Waive is pressed; Waive sends a $3 discount", async () => {
       renderPage();
       const { amountInput, submit } = await openSettleConfirm();
       fireEvent.change(amountInput, { target: { value: "97" } });
       await waitFor(() => expect(submit).toBeDisabled());
       expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
-      expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("settle-waived")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Forgive/)).toBeNull();
+      expect(screen.queryByTestId("discount-mode-extra")).toBeNull();
       expect(mockSettleTransactions).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("waive-remaining"));
+      await waitFor(() =>
+        expect(
+          (screen.getByTestId("settle-discount-usd") as HTMLInputElement).value,
+        ).toBe("3"),
+      );
+      await waitFor(() => expect(submit).not.toBeDisabled());
+      fireEvent.click(submit);
+      await waitFor(() => expect(mockSettleTransactions).toHaveBeenCalled());
+      const parsed = supplierSettleSchema.parse(
+        mockSettleTransactions.mock.calls[0][0],
+      );
+      expect(parsed[SETTLE_DISCOUNT]).toEqual(
+        expect.objectContaining({ amount_usd: 3, amount_lbp: 0 }),
+      );
+      expect(parsed.payments?.reduce((s, l) => s + l.amount, 0)).toBe(97);
+    });
+
+    it("Allow discount off: no Discount field and no Waive", async () => {
+      renderPage({ allowDiscount: false, allowExtra: false });
+      const { amountInput } = await openSettleConfirm();
+      fireEvent.change(amountInput, { target: { value: "97" } });
+      expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
+      expect(screen.queryByTestId("settle-discount-usd")).toBeNull();
+      expect(screen.queryByTestId("waive-remaining")).toBeNull();
     });
 
     it("a full payment sends no discount", async () => {
@@ -288,7 +334,10 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     });
   });
 
-  describe("Suppliers page — Pay / Receive tab: Discount field, no Waive (owner 2026-10-12)", () => {
+  // LIRA-412 (FR-006/007) — Pay / Receive: the Discount in the box with
+  // Waive inside; no Extra (core's `supplierCashflowSchema` has no extra
+  // field — an overpay already goes to the supplier's account).
+  describe("Suppliers page — Pay / Receive tab: Discount in the box, Waive inside, no Extra (LIRA-412)", () => {
     // LIRA-345 (S3) — product suppliers settle by day (no Pay / Receive),
     // so the Pay form is exercised on a company supplier that still has it.
     const PRODUCT_SUPPLIER = {
@@ -330,13 +379,52 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
       return row.querySelector("input") as HTMLInputElement;
     }
 
-    it("$3 short of $100: no Waive button, the Discount field is shown", async () => {
+    it("$3 short of $100: Waive inside the Discount sends a $3 discount with the $97 payment; no Extra side", async () => {
       const amount = await openPayTab();
       fireEvent.change(amount, { target: { value: "97" } });
       expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
       expect(screen.getByText("Remaining to pay")).toBeInTheDocument();
-      expect(screen.queryByTestId("waive-remaining")).not.toBeInTheDocument();
       expect(discountInput()).toBeInTheDocument();
+      expect(screen.queryByTestId("discount-mode-extra")).toBeNull();
+      fireEvent.click(screen.getByTestId("waive-remaining"));
+      await waitFor(() =>
+        expect(screen.queryByTestId("remaining-row")).not.toBeInTheDocument(),
+      );
+      fireEvent.click(screen.getByText("Record Payment"));
+      await waitFor(() =>
+        expect(mockRecordSupplierCashflow).toHaveBeenCalled(),
+      );
+      const parsed = supplierCashflowSchema.parse(
+        mockRecordSupplierCashflow.mock.calls[0][0],
+      );
+      expect(parsed[CASHFLOW_DISCOUNT]).toEqual(
+        expect.objectContaining({ amount_usd: 3, amount_lbp: 0 }),
+      );
+      expect(parsed.payments).toEqual([
+        { method: "CASH", currency_code: "USD", amount: 97 },
+      ]);
+    });
+
+    it("Allow discount off: no Discount field, no Waive, and no discount is sent", async () => {
+      renderPage({ allowDiscount: false, allowExtra: false });
+      fireEvent.click((await screen.findAllByText("Acme Distributors"))[0]);
+      fireEvent.click(await screen.findByText("Pay / Receive"));
+      const amount = (await screen.findAllByTestId(/^payment-amount-/)).find(
+        (el) => el.tagName === "INPUT",
+      ) as HTMLInputElement;
+      fireEvent.change(amount, { target: { value: "97" } });
+      expect(await screen.findByTestId("remaining-row")).toBeInTheDocument();
+      expect(screen.queryByTestId("settle-discount-usd")).toBeNull();
+      expect(screen.queryByTestId("waive-remaining")).toBeNull();
+      fireEvent.change(amount, { target: { value: "100" } });
+      fireEvent.click(screen.getByText("Record Payment"));
+      await waitFor(() =>
+        expect(mockRecordSupplierCashflow).toHaveBeenCalled(),
+      );
+      const parsed = supplierCashflowSchema.parse(
+        mockRecordSupplierCashflow.mock.calls[0][0],
+      );
+      expect(parsed[CASHFLOW_DISCOUNT]).toBeUndefined();
     });
 
     it("a hand-typed $3 discount is sent with the $97 payment", async () => {
@@ -407,7 +495,7 @@ describe("Suppliers.lira372 (LIRA-372)", () => {
     created_at: "2026-08-08T10:05:00Z",
   };
 
-  function renderPage() {
+  function renderPage(policy?: PaymentPolicy) {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -416,7 +504,13 @@ describe("Suppliers.lira372 (LIRA-372)", () => {
     });
     return render(
       <QueryClientProvider client={queryClient}>
-        <Suppliers />
+        {policy ? (
+          <PaymentPolicyProvider value={policy}>
+            <Suppliers />
+          </PaymentPolicyProvider>
+        ) : (
+          <Suppliers />
+        )}
       </QueryClientProvider>,
     );
   }

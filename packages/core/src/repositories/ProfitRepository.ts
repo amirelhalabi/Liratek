@@ -78,7 +78,10 @@ import {
 import { getDatabase } from "../db/connection.js";
 import { COMMISSION_PROVIDERS_SQL_LIST } from "../constants/commissionProviders.js";
 import { isAnonymousSessionNameSql } from "../constants/anonymousSessionName.js";
-import { REFUND_KEPT_CHANGE_META } from "../validators/transaction.js";
+import {
+  REFUND_DISCOUNT_META,
+  REFUND_KEPT_CHANGE_META,
+} from "../validators/transaction.js";
 import { MOBILE_SERVICE_PROVIDERS_SQL_LIST } from "../constants/mobileServiceProviders.js";
 import {
   partnerObligationHeadRowSql,
@@ -2515,6 +2518,9 @@ export function refundKeptChangeAmount(
   supported: boolean,
 ): string {
   if (!supported) return "0";
+  // LIRA-412 — plus the refund Discount (`REFUND_DISCOUNT_META`), which
+  // every refund writer stamps under its own keys and books into the same
+  // REFUND stamp: it is the same kind of "kept on the refund's day" profit.
   const own = (a: string) => `(CASE WHEN json_valid(${a}.metadata_json)
                 THEN COALESCE(
                   CAST(json_extract(${a}.metadata_json, '$.${REFUND_KEPT_CHANGE_META[currency]}') AS REAL),
@@ -2522,6 +2528,7 @@ export function refundKeptChangeAmount(
                         AND json_extract(${a}.metadata_json, '$.refundType') IN ('item', 'sessionItem')
                        THEN CAST(json_extract(${a}.metadata_json, '$.kept_change_${currency}') AS REAL) END,
                   0)
+                  + COALESCE(CAST(json_extract(${a}.metadata_json, '$.${REFUND_DISCOUNT_META[currency]}') AS REAL), 0)
                 ELSE 0 END)`;
   return `(CASE
             WHEN ${alias}.type = 'REFUND' THEN ${own(alias)}

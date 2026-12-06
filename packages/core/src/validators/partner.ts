@@ -3,6 +3,8 @@ import { idSchema } from "./common.js";
 import {
   settleDiscountInputSchema,
   settleForgiveAmountSchema,
+  settleExtraAmountSchema,
+  SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
 } from "./counterparty.js";
 import { settleLegsCrossCurrency } from "../utils/settleLegConversion.js";
 
@@ -271,6 +273,16 @@ const partnerSettleDaysSectionSchema = (currency: "USD" | "LBP") =>
           reason: z.string().max(500).optional(),
         })
         .optional(),
+      /** LIRA-412 (FR-011) — Extra: the payer pays MORE than owed, in this
+       *  section's currency. The days close at what was owed; the extra is
+       *  shop income (PARTNER payer: `extra_*` on the settlement) or a
+       *  books-only "Extra paid" expense (SHOP payer). Capped at $5 /
+       *  450,000 LBP; never with `forgive`. */
+      extra: settleExtraAmountSchema(currency).optional(),
+    })
+    .refine((s) => !((s.extra ?? 0) > 0 && (s.forgive?.amount ?? 0) > 0), {
+      message: SETTLE_EXTRA_WITH_DISCOUNT_MESSAGE,
+      path: ["extra"],
     })
     .refine((s) => !s.payments.some((leg) => leg.method === "CLIENT_ACCOUNT"), {
       message: "CLIENT_ACCOUNT settles no money — it cannot be a payment leg",

@@ -41,6 +41,7 @@ import { lbpChangeRounding } from "../utils/changeRounding.js";
 import type { ChangeRoundingLeg } from "../utils/changeRounding.js";
 import { clientDay } from "../utils/requestDay.js";
 import { getExpenseRepository } from "./ExpenseRepository.js";
+import { DISCOUNT_GIVEN_EXPENSE_CATEGORY } from "../validators/discount.js";
 
 /** The expense category of a change-rounding expense. */
 export const CHANGE_ROUNDING_EXPENSE_CATEGORY = "Change rounding";
@@ -120,6 +121,10 @@ export interface PayoutRoundingExpenseInput {
   userId: number;
   transactionTime?: string | undefined;
   clientDay?: string | undefined;
+  /** LIRA-412 US3 — the amount is the fee-view line's Discount
+   *  (`payout_adjustment`), not note rounding: booked under "Discount
+   *  given". Same books-only rule, link and reversal owner. */
+  asDiscount?: boolean | undefined;
 }
 
 /** Books the payout round-up (no-op for zero). Call inside the parent's
@@ -132,8 +137,12 @@ export function bookPayoutRoundingExpense(
   if (usd <= 0 && lbp <= 0) return;
   getExpenseRepository().createExpense(
     {
-      description: `Payout rounded up to the next note (${input.parentLabel})`,
-      category: CHANGE_ROUNDING_EXPENSE_CATEGORY,
+      description: input.asDiscount
+        ? `Discount given on the payout (${input.parentLabel})`
+        : `Payout rounded up to the next note (${input.parentLabel})`,
+      category: input.asDiscount
+        ? DISCOUNT_GIVEN_EXPENSE_CATEGORY
+        : CHANGE_ROUNDING_EXPENSE_CATEGORY,
       paid_by_method: "CASH",
       amount_usd: usd,
       amount_lbp: lbp,

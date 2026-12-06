@@ -33,3 +33,68 @@
   becomes the GitHub release body (shown by the desktop updater) and the in-app "What's new".
   WhatsApp copy: `yarn release-notes:whatsapp unreleased` (or a version).
 -->
+
+## ✨ Highlights
+
+### Turn discounts and extras on or off
+
+Settings → Shop Config has two new switches, **Allow discount** and **Allow extra**, both on by default. Turn **Allow discount** off and the payment forms (for example POS checkout and Vouchers) no longer offer a Discount or the Waive button; turn **Allow extra** off and they no longer offer an Extra. The shop also refuses a payment that still carries a side you turned off.
+![Settings, Shop Config: the Features list with the new Allow discount and Allow extra switches, both on, under Allow out-of-stock sales](whats-new/1.36.0/discount-extra-switches.png)
+
+### Extra on voucher sales
+
+On the Vouchers page you can now switch the payment box's line to **+ Extra** and add up to $5 or 450,000 LBP. The customer pays the voucher's value plus the extra, the voucher keeps its full value, and the extra counts as shop profit.
+![Vouchers page: a $50 voucher with a $2 Extra; After Extra $52.00, paid $52 in cash](whats-new/1.36.0/voucher-extra.png)
+
+### Hand back less (or more) on a refund
+
+When you refund from the POS sale details or from the Transactions page, the refund window now has a **Discount / Extra** line (up to $5 or 450,000 LBP). A Discount hands back less and the shop keeps the difference as profit; an Extra hands back more and is recorded as an expense.
+![Refund window: a cash sale refunded with a $2 Discount; the hand back in cash is $2 less than the sale](whats-new/1.36.0/refund-discount.png)
+
+### One Discount line on settle screens
+
+Settle Debt on the Debts page, Settle Account on the Suppliers page (Loto included) and the Partners settle-by-day sheet now share one **Discount** line inside the payment box, in place of Forgive. It has one field for each currency owed, and the **Waive** button in the Remaining row moves a small leftover (up to $5 or 450,000 LBP) into the Discount. The same line can switch to **+ Extra** when the payer pays a little more than owed: the balance closes at what was owed, and the extra counts as profit when you are paid, or as an expense when you pay.
+![Process Repayment window: $100 owed, $98 typed, the Discount line in the payment box and the Waive button on the "Client will owe $2.00" row](whats-new/1.36.0/settle-discount.png)
+
+### Discount or extra on payouts
+
+When you pay a customer out, on an OMT or Whish receive or an Exchange payout, the payment box has a **− Discount | + Extra** line (up to $5 or 450,000 LBP). A Discount hands out more, booked as "Discount given"; an Extra hands out less and the shop keeps the difference.
+![OMT receive of $100: the Cashout box with a $2 Discount, paid out $102.00 in cash](whats-new/1.36.0/payout-discount-extra.png)
+
+## ⚙️ Settings
+
+- Shop Config has two new switches, "Allow discount" and "Allow extra", both on by default. Turning one off removes that side (and the Waive button, for discounts) from every payment form, and the shop refuses a payment that still carries it.
+
+## 💳 Debts
+
+- On the Debts page, "Settle Debt" now has its Discount inside the payment box, with one field for each currency the client owes, so a USD + LBP debt gets one Discount box per currency. A new Waive button in the Remaining row moves the small amount still owed (up to $5 or 450,000 LBP) into the Discount.
+- "Settle Debt" can now take an Extra instead of a Discount (up to $5 or 450,000 LBP per currency). The client pays what they owe plus the extra, the debt is closed at what was owed, and the extra counts as shop profit.
+
+## 🤝 Partners
+
+- On the Partners page, settling a partner now has its Discount inside the payment box, one field per currency, for both "Settle" by day and "Settle by amount". A Waive button in the Remaining row moves a small amount still owed (up to $5 or 450,000 LBP) into the Discount. A settle with "Cash moved" unticked keeps its own Discount field under the amount.
+- When settling a partner by day you can now add an Extra instead of a Discount (up to $5 or 450,000 LBP per currency). The picked days close at what was owed: when the partner pays, the extra counts as shop profit; when you pay the partner, it is recorded as a shop expense. "Settle by amount" offers the Discount only.
+
+## 🏭 Suppliers
+
+- On the Suppliers page, the Discount on "Settle Account" (including Loto's Settle Account), the batch "Settle" and "Pay / Receive" is now inside the payment box, one field per currency. A Waive button in the Remaining row moves a small amount still owed (up to $5 or 450,000 LBP) into the Discount.
+- "Settle Account" can now take an Extra instead of a Discount (up to $5 or 450,000 LBP per currency, not when settling from OMT's SMS amount). The picked days close at what was owed: when you pay the supplier, the extra is recorded as a shop expense; when the supplier pays you, it counts as shop profit. The batch "Settle" and "Pay / Receive" offer the Discount only.
+
+## 🎁 Vouchers
+
+- When selling a voucher you can now add an Extra (up to $5 or 450,000 LBP): the customer pays the voucher's value plus the extra, the voucher keeps its value, and the extra counts as shop profit.
+
+## 💸 OMT / Whish
+
+- When you pay out an OMT or Whish receive in cash, the "− Less | + Extra" line is now "− Discount | + Extra" (up to $5 or 450,000 LBP). A Discount hands the customer more and is recorded as "Discount given"; an Extra hands out less and counts as shop profit. Rounding the notes by hand without the line works as before. Each side follows the shop's discount and extra switches.
+- On a Whish App, OMT App or Binance cash-out, the Discount in the "Customer pays" box now follows the shop's "Allow discount" switch: when the switch is off, the box offers no Discount.
+
+## 💱 Exchange
+
+- The Discount in the exchange payment window's "Customer pays" box now follows the shop's "Allow discount" switch: when the switch is off, the box offers no Discount.
+- The exchange payment window's "− Less | + Extra" line on what you hand the customer is now "− Discount | + Extra" (USD and LBP payouts, up to $5 or 450,000 LBP). A Discount hands out more and is recorded as "Discount given"; an Extra hands out less and counts as shop profit. Rounding the notes by hand without the line works as before. Each side follows the shop's discount and extra switches.
+
+## 🧾 Transactions
+
+- Each transaction that carried a Discount or an Extra now shows it as a small tag in its Summary (for example "Discount $2" or "Extra 50,000 LBP"). The tag shows on the original transaction only, never on its refund. The automatic "Discount given", "Extra paid" and "Refund extra" expense rows stay hidden by default, as before.
+- When you refund from the POS sale details or from the Transactions page, the refund window now has a Discount / Extra line (up to $5 or 450,000 LBP). A Discount hands back less and the shop keeps the difference as profit; an Extra hands back more and is recorded as an expense. A refund with a Discount shows it on its line, for example "handed back $18.00 · discount $2.00".

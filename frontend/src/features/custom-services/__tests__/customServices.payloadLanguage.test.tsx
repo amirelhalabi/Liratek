@@ -33,7 +33,7 @@ import {
   waitFor,
   cleanup,
 } from "@testing-library/react";
-import type { PaymentLine } from "@liratek/ui";
+import type { MultiPaymentAdjust, PaymentLine } from "@liratek/ui";
 import { i18n } from "@/i18n/setup";
 import CustomServices from "../pages/CustomServices/index";
 
@@ -158,8 +158,7 @@ jest.mock("@liratek/ui", () => {
         onKept?: (k: { usd: number; lbp: number } | null) => void;
       };
       rate?: { onChange?: (r: number) => void };
-      onDiscountChange?: (n: number) => void;
-      onExtraChange?: (n: number) => void;
+      adjust?: MultiPaymentAdjust;
     }) => (
       <>
         <button
@@ -180,10 +179,20 @@ jest.mock("@liratek/ui", () => {
         >
           stub-keep
         </button>
-        <button type="button" onClick={() => p.onDiscountChange?.(1)}>
+        <button
+          type="button"
+          onClick={() =>
+            p.adjust?.discount?.onChange([{ amount: 1, currency: "USD" }])
+          }
+        >
           stub-discount
         </button>
-        <button type="button" onClick={() => p.onExtraChange?.(50000)}>
+        <button
+          type="button"
+          onClick={() =>
+            p.adjust?.extra?.onChange([{ amount: 50000, currency: "LBP" }])
+          }
+        >
           stub-extra
         </button>
       </>

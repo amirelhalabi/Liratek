@@ -176,6 +176,9 @@ export function registerSalesHandlers(): void {
       keptChange?: unknown,
       // LIRA-342 — the customer gives money back (6th positional).
       addedChange?: unknown,
+      // LIRA-412 — refund Discount / Extra (7th / 8th positional).
+      refundDiscount?: unknown,
+      refundExtra?: unknown,
     ) => {
       const v = validatePayload(SaleRefundSchema, {
         saleId,
@@ -184,6 +187,8 @@ export function registerSalesHandlers(): void {
         exchangeRate,
         keptChange: keptChange ?? undefined,
         addedChange: addedChange ?? undefined,
+        refundDiscount,
+        refundExtra,
       });
       if (!v.ok) return { success: false, error: v.error };
       try {
@@ -202,6 +207,8 @@ export function registerSalesHandlers(): void {
               }
             : undefined,
           addedChange: v.data.addedChange,
+          refundDiscount: v.data.refundDiscount,
+          refundExtra: v.data.refundExtra,
         });
         audit(e.sender.id, {
           action: "refund",
@@ -246,6 +253,9 @@ export function registerSalesHandlers(): void {
         exchangeRate?: unknown;
         // Owner decision 2026-10-07 — refund kept change.
         keptChange?: unknown;
+        // LIRA-412 — refund Discount / Extra.
+        refundDiscount?: unknown;
+        refundExtra?: unknown;
       },
     ) => {
       const v = validatePayload(SaleRefundItemSchema, params);
@@ -271,6 +281,8 @@ export function registerSalesHandlers(): void {
                 lbp: v.data.keptChange.kept_change_lbp,
               }
             : undefined,
+          refundDiscount: v.data.refundDiscount,
+          refundExtra: v.data.refundExtra,
           userId,
         });
         audit(e.sender.id, {

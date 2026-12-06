@@ -30,7 +30,7 @@ import {
   waitFor,
   cleanup,
 } from "@testing-library/react";
-import type { PaymentLine } from "@liratek/ui";
+import type { MultiPaymentAdjust, PaymentLine } from "@liratek/ui";
 import { i18n } from "@/i18n/setup";
 import { LotoPage } from "../pages/Loto/index";
 
@@ -86,11 +86,7 @@ jest.mock("@liratek/ui", () => {
         onKept?: (k: { usd: number; lbp: number } | null) => void;
       };
       rate?: { onChange?: (r: number) => void };
-      onWaiveRemaining?: (
-        amount: number,
-        byCcy: Array<{ currency: string; amount: number }>,
-      ) => void;
-      waiveDisabled?: boolean;
+      adjust?: MultiPaymentAdjust;
     }) => (
       <>
         <button
@@ -111,11 +107,11 @@ jest.mock("@liratek/ui", () => {
         >
           stub-keep
         </button>
-        {p.onWaiveRemaining && !p.waiveDisabled && (
+        {p.adjust?.waive && p.adjust.waive.onWaive && (
           <button
             type="button"
             onClick={() =>
-              p.onWaiveRemaining?.(stubWaive, [
+              (p.adjust?.waive || undefined)?.onWaive?.(stubWaive, [
                 { currency: "LBP", amount: stubWaive },
               ])
             }

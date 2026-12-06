@@ -211,6 +211,9 @@ export function registerTransactionHandlers(): void {
       keptChange?: unknown,
       // LIRA-342 — the customer gives money back (6th positional).
       addedChange?: unknown,
+      // LIRA-412 — refund Discount / Extra (7th / 8th positional).
+      refundDiscount?: unknown,
+      refundExtra?: unknown,
     ) => {
       try {
         // LIRA-388 (FR-007): everyone may refund — the ONE refund entry
@@ -227,6 +230,8 @@ export function registerTransactionHandlers(): void {
           exchangeRate,
           keptChange,
           addedChange,
+          refundDiscount,
+          refundExtra,
         });
         if (!v.ok) return { success: false, error: v.error };
         const legs = v.data.refundLegs ?? undefined;
@@ -250,6 +255,8 @@ export function registerTransactionHandlers(): void {
             exchangeRate: rate,
             keptChange: kept,
             addedChange: v.data.addedChange ?? undefined,
+            refundDiscount: v.data.refundDiscount,
+            refundExtra: v.data.refundExtra,
             // LIRA-388: the actor's role is derived server-side from userId
             // (TransactionService falls back to the user row), so the IPC,
             // REST and offline bindings pass identical arguments (T110).
@@ -267,6 +274,8 @@ export function registerTransactionHandlers(): void {
             exchangeRate: rate,
             keptChange: kept,
             addedChange: v.data.addedChange ?? undefined,
+            refundDiscount: v.data.refundDiscount ?? undefined,
+            refundExtra: v.data.refundExtra ?? undefined,
           },
         });
         return { success: true, refundId };
