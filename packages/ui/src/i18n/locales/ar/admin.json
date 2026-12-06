@@ -199,8 +199,56 @@
   },
   "analytics": {
     "title": "التحليلات",
-    "comingSoon": "فحوصات سلامة كل المحلات ستظهر هنا قريباً.",
-    "comingSoonHint": "حتى ذلك الحين، قائمة المحلات موجودة في لوحة التحكم."
+    "loading": "جارٍ تحميل الفحوصات...",
+    "loadFailed": "تعذّر تحميل الفحوصات",
+    "retry": "حاول مجدداً",
+    "allHealthy": "كل الأنظمة سليمة",
+    "attention_zero": "لا شيء يحتاج انتباهاً",
+    "attention_one": "خدمة واحدة تحتاج انتباهاً",
+    "attention_two": "خدمتان تحتاجان انتباهاً",
+    "attention_few": "{{count}} خدمات تحتاج انتباهاً",
+    "attention_many": "{{count}} خدمة تحتاج انتباهاً",
+    "attention_other": "{{count}} خدمة تحتاج انتباهاً",
+    "someUnknown": "لا مشاكل، لكن بعض الفحوصات بلا جواب",
+    "status": {
+      "green": "سليم",
+      "amber": "تحذير",
+      "red": "مشكلة",
+      "grey": "غير معروف"
+    },
+    "noResult": "لا نتيجة بعد",
+    "staleSince": "قديم منذ {{date}}",
+    "lastChecked": "فُحص {{when}}",
+    "value": "القيمة: {{value}}",
+    "justNow": "الآن",
+    "minutesAgo": "منذ {{n}} دقيقة",
+    "hoursAgo": "منذ {{n}} ساعة",
+    "daysAgo": "منذ {{n}} يوم",
+    "openService": "فتح {{service}}",
+    "checkNow": "افحص الآن",
+    "checking": "جارٍ الفحص...",
+    "tooSoon": "حاول مجدداً بعد {{seconds}} ثانية",
+    "checksOff": "الفحوصات متوقفة على هذا الخادم",
+    "runFailed": "تعذّر تشغيل الفحص",
+    "showHistory": "عرض السجل",
+    "hideHistory": "إخفاء السجل",
+    "history": {
+      "title": "آخر 7 أيام",
+      "loading": "جارٍ تحميل السجل...",
+      "empty": "لا نتائج في آخر 7 أيام",
+      "failed": "تعذّر تحميل السجل",
+      "trigger": {
+        "manual": "افحص الآن",
+        "schedule": "تلقائي"
+      }
+    },
+    "banner_zero": "لا خدمات تحتاج انتباهاً",
+    "banner_one": "خدمة واحدة تحتاج انتباهاً",
+    "banner_two": "خدمتان تحتاجان انتباهاً",
+    "banner_few": "{{count}} خدمات تحتاج انتباهاً",
+    "banner_many": "{{count}} خدمة تحتاج انتباهاً",
+    "banner_other": "{{count}} خدمة تحتاج انتباهاً",
+    "bannerLink": "فتح التحليلات"
   },
   "supportAccess": {
     "button": "الدعم",

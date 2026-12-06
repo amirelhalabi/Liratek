@@ -1,0 +1,519 @@
+/**
+ * LIRA-412 — superadmin platform health: the check definitions and the ONE
+ * grading table (spec US3; rule 14). Pure and browser-safe (rule 29): no
+ * imports, no clock — every instant is passed in.
+ *
+ * Probes (backend/src/health/probes) fetch raw values only; this module turns
+ * a raw value into green / amber / red / grey and a plain reason that names
+ * the figure and the threshold ("Disk 88% used — over 85%"). A probe that
+ * throws, times out or lacks its secret never reaches `gradeHealthCheck`:
+ * `PlatformHealthService` turns that into grey. An answer this module does
+ * not recognise is grey too — never guessed as green (FR-006, SC-004).
+ */
+
+// =============================================================================
+// Checks
+// =============================================================================
+
+export const HEALTH_CHECK_IDS = [
+  "app",
+  "fly_machine",
+  "fly_volume",
+  "backups",
+  "shop_backups",
+  "domain",
+  "vercel",
+  "github_ci",
+  "google_signin",
+  "shops",
+] as const;
+
+export type HealthCheckId = (typeof HEALTH_CHECK_IDS)[number];
+export type HealthStatus = "green" | "amber" | "red" | "grey";
+export type HealthCheckInterval = "fast" | "slow";
+export type HealthCheckTrigger = "schedule" | "manual";
+
+/** Fast checks every 5 min, slow ones once a day (FR-009). */
+export const HEALTH_INTERVAL_MINUTES: Record<HealthCheckInterval, number> = {
+  fast: 5,
+  slow: 1440,
+};
+
+/** A result older than this many intervals is shown grey "stale" (FR-006). */
+export const HEALTH_STALE_INTERVALS = 2;
+/** Results are kept this long (FR-011). */
+export const HEALTH_RETENTION_DAYS = 30;
+/** History shown when a card is expanded (FR-007). */
+export const HEALTH_HISTORY_MAX_DAYS = 7;
+/** "Check now" at most once per minute per card (FR-010). */
+export const HEALTH_MANUAL_RUN_COOLDOWN_SECONDS = 60;
+/** Each probe is cut after this long (spec edge case). */
+export const HEALTH_PROBE_TIMEOUT_MS = 10_000;
+/** The app check turns red after this many timeouts in a row (research R3). */
+export const HEALTH_APP_TIMEOUTS_FOR_RED = 3;
+
+export interface HealthCheckDefinition {
+  id: HealthCheckId;
+  label: string;
+  service: string;
+  interval: HealthCheckInterval;
+  /** The service's own page (opens in a new tab). */
+  link: string;
+}
+
+export const HEALTH_CHECKS: readonly HealthCheckDefinition[] = [
+  { id: "app", label: "LiraTek app", service: "LiraTek", interval: "fast", link: "https://www.liratek.shop/health" },
+  { id: "fly_machine", label: "Fly machine", service: "Fly.io", interval: "fast", link: "https://fly.io/apps/liratek-api/machines" },
+  { id: "fly_volume", label: "Fly volume", service: "Fly.io", interval: "fast", link: "https://fly.io/apps/liratek-api/volumes" },
+  { id: "backups", label: "Backups", service: "Cloudflare R2", interval: "fast", link: "https://dash.cloudflare.com/" },
+  { id: "shop_backups", label: "Shop restore copies", service: "Cloudflare R2", interval: "fast", link: "https://dash.cloudflare.com/" },
+  { id: "domain", label: "Domain", service: "Spaceship", interval: "slow", link: "https://www.spaceship.com/" },
+  { id: "vercel", label: "Vercel", service: "Vercel", interval: "fast", link: "https://vercel.com/dashboard" },
+  { id: "github_ci", label: "GitHub", service: "GitHub", interval: "fast", link: "https://github.com/amirelhalabi/Liratek/actions" },
+  { id: "google_signin", label: "Google sign-in", service: "Google Cloud", interval: "slow", link: "https://console.cloud.google.com/apis/credentials" },
+  // Slow on purpose: its thresholds are in days and every run scans each
+  // shop's activity tables (deviation from the spec's 5 min, PROGRESS.md).
+  { id: "shops", label: "Shops", service: "LiraTek", interval: "slow", link: "https://www.liratek.shop/admin" },
+];
+
+export function isHealthCheckId(value: string): value is HealthCheckId {
+  return (HEALTH_CHECK_IDS as readonly string[]).includes(value);
+}
+
+export function getHealthCheckDefinition(id: HealthCheckId): HealthCheckDefinition {
+  // HEALTH_CHECKS lists every id (guarded by platformHealth.test.ts).
+  return HEALTH_CHECKS.find((c) => c.id === id)!;
+}
+
+// =============================================================================
+// Thresholds (spec US3 defaults, defined once — FR-008)
+// =============================================================================
+
+export const HEALTH_THRESHOLDS = {
+  appSlowMs: 2000,
+  memoryAmberPct: 80,
+  memoryRedPct: 90,
+  diskAmberPct: 70,
+  diskRedPct: 85,
+  backupAmberMinutes: 15,
+  backupRedMinutes: 60,
+  shopBackupLateMinutes: 60,
+  domainAmberDays: 60,
+  domainRedDays: 30,
+  vercelBuildingMinutes: 15,
+  githubRunningMinutes: 30,
+  shopSilentAmberDays: 2,
+  shopSilentRedDays: 7,
+} as const;
+
+// =============================================================================
+// Raw probe values (what each probe returns as `value`)
+// =============================================================================
+
+export interface AppProbeValue {
+  dbOk: boolean;
+  currentVersion: number;
+  latestVersion: number;
+  /** HTTP status of GET https://www.liratek.shop/health; null = no answer. */
+  httpStatus: number | null;
+  latencyMs: number | null;
+}
+export interface FlyMachineProbeValue {
+  totalMachines: number;
+  runningMachines: number;
+  /** null = could not be read. */
+  memoryUsedPct: number | null;
+}
+export interface FlyVolumeProbeValue {
+  usedPct: number;
+}
+export interface BackupsProbeValue {
+  /** Newest local write minus newest replicated object; null = no backup. */
+  lagMinutes: number | null;
+  /** Wall-clock age of the newest replicated object (information only). */
+  ageMinutes: number | null;
+}
+export interface ShopBackupsProbeValue {
+  /** lagMinutes null = the shop has no backup at all. */
+  shops: Array<{ tenantId: number; lagMinutes: number | null }>;
+}
+export interface DomainProbeValue {
+  daysLeft: number;
+  missingRecords: string[];
+}
+export interface VercelProbeValue {
+  /** Vercel deployment state: READY, BUILDING, QUEUED, INITIALIZING, ERROR, CANCELED. */
+  state: string;
+  ageMinutes: number;
+}
+export interface GithubCiRun {
+  workflow: string;
+  status: string;
+  conclusion: string | null;
+  runningMinutes: number;
+}
+export interface GithubCiProbeValue {
+  runs: GithubCiRun[];
+}
+export interface GoogleSigninProbeValue {
+  configured: boolean;
+  reachable: boolean;
+}
+export interface ShopsProbeValue {
+  shops: Array<{ tenantId: number; name: string; silentDays: number }>;
+}
+
+export interface HealthProbeValueMap {
+  app: AppProbeValue;
+  fly_machine: FlyMachineProbeValue;
+  fly_volume: FlyVolumeProbeValue;
+  backups: BackupsProbeValue;
+  shop_backups: ShopBackupsProbeValue;
+  domain: DomainProbeValue;
+  vercel: VercelProbeValue;
+  github_ci: GithubCiProbeValue;
+  google_signin: GoogleSigninProbeValue;
+  shops: ShopsProbeValue;
+}
+
+export interface GradeResult {
+  status: HealthStatus;
+  /** The key figure shown on the card (%, minutes, days, count). */
+  value: number | null;
+  summary: string;
+}
+
+// =============================================================================
+// Grading
+// =============================================================================
+
+/** 88 → "88", 78.44 → "78.4". */
+function num(n: number): string {
+  return String(Math.round(n * 10) / 10);
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${num(n)} ${n === 1 ? one : many}`;
+}
+
+function gradeApp(v: AppProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const value = v.latencyMs;
+  if (!v.dbOk) return { status: "red", value, summary: "Database not answering" };
+  if (v.httpStatus === null) return { status: "red", value, summary: "Web app not reachable" };
+  if (v.httpStatus !== 200) {
+    return { status: "red", value, summary: `Web app down (HTTP ${v.httpStatus})` };
+  }
+  if (v.currentVersion < v.latestVersion) {
+    return {
+      status: "red",
+      value,
+      summary: `Database behind: v${v.currentVersion} of v${v.latestVersion}`,
+    };
+  }
+  if (v.latencyMs !== null && v.latencyMs > T.appSlowMs) {
+    return {
+      status: "amber",
+      value,
+      summary: `Slow: ${num(v.latencyMs / 1000)} s — over ${num(T.appSlowMs / 1000)} s`,
+    };
+  }
+  return {
+    status: "green",
+    value,
+    summary: `Up — ${v.latencyMs === null ? "?" : num(v.latencyMs)} ms, database v${v.currentVersion}`,
+  };
+}
+
+function gradeFlyMachine(v: FlyMachineProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const value = v.runningMachines;
+  if (v.runningMachines === 0) return { status: "red", value, summary: "No machine running" };
+  if (v.runningMachines > 1) {
+    return {
+      status: "red",
+      value,
+      summary: `${v.runningMachines} machines running — SQLite needs exactly one`,
+    };
+  }
+  if (v.totalMachines > 1) {
+    return {
+      status: "red",
+      value,
+      summary: `${v.totalMachines} machines exist — SQLite needs exactly one`,
+    };
+  }
+  const mem = v.memoryUsedPct;
+  if (mem !== null && mem > T.memoryRedPct) {
+    return { status: "red", value, summary: `Memory ${num(mem)}% used — over ${T.memoryRedPct}%` };
+  }
+  if (mem !== null && mem >= T.memoryAmberPct) {
+    return { status: "amber", value, summary: `Memory ${num(mem)}% used — over ${T.memoryAmberPct}%` };
+  }
+  return {
+    status: "green",
+    value,
+    summary: `1 machine running, memory ${mem === null ? "unknown" : `${num(mem)}%`}`,
+  };
+}
+
+function gradeFlyVolume(v: FlyVolumeProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const p = v.usedPct;
+  if (p > T.diskRedPct) return { status: "red", value: p, summary: `Disk ${num(p)}% used — over ${T.diskRedPct}%` };
+  if (p >= T.diskAmberPct) {
+    return { status: "amber", value: p, summary: `Disk ${num(p)}% used — over ${T.diskAmberPct}%` };
+  }
+  return { status: "green", value: p, summary: `Disk ${num(p)}% used` };
+}
+
+function gradeBackups(v: BackupsProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const lag = v.lagMinutes;
+  if (lag === null) return { status: "red", value: null, summary: "No backup found" };
+  if (lag > T.backupRedMinutes) {
+    return { status: "red", value: lag, summary: `Backups ${num(lag)} min behind — over ${T.backupRedMinutes} min` };
+  }
+  if (lag >= T.backupAmberMinutes) {
+    return { status: "amber", value: lag, summary: `Backups ${num(lag)} min behind — over ${T.backupAmberMinutes} min` };
+  }
+  return { status: "green", value: lag, summary: `Backups up to date (${num(lag)} min behind)` };
+}
+
+function gradeShopBackups(v: ShopBackupsProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  if (v.shops.length === 0) return { status: "green", value: 0, summary: "No live shops" };
+  const missing = v.shops.filter((s) => s.lagMinutes === null);
+  if (missing.length > 0) {
+    return {
+      status: "red",
+      value: null,
+      summary:
+        missing.length === 1
+          ? `Shop ${missing[0]!.tenantId} has no backup`
+          : `${missing.length} shops have no backup`,
+    };
+  }
+  const lags = v.shops.map((s) => ({ tenantId: s.tenantId, lag: s.lagMinutes as number }));
+  const worst = lags.reduce((a, b) => (b.lag > a.lag ? b : a));
+  const late = lags.filter((s) => s.lag > T.shopBackupLateMinutes);
+  if (late.length > 0) {
+    return {
+      status: "amber",
+      value: worst.lag,
+      summary:
+        late.length === 1
+          ? `Shop ${worst.tenantId} backup ${num(worst.lag)} min behind — over ${T.shopBackupLateMinutes} min`
+          : `${late.length} shops' backups over ${T.shopBackupLateMinutes} min behind (worst: shop ${worst.tenantId}, ${num(worst.lag)} min)`,
+    };
+  }
+  return {
+    status: "green",
+    value: worst.lag,
+    summary: `All ${plural(v.shops.length, "shop", "shops")} backed up`,
+  };
+}
+
+function gradeDomain(v: DomainProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const d = v.daysLeft;
+  if (v.missingRecords.length > 0) {
+    return { status: "red", value: d, summary: `DNS record missing: ${v.missingRecords.join(", ")}` };
+  }
+  if (d < T.domainRedDays) {
+    return { status: "red", value: d, summary: `Domain expires in ${plural(d, "day", "days")} — under ${T.domainRedDays}` };
+  }
+  if (d <= T.domainAmberDays) {
+    return { status: "amber", value: d, summary: `Domain expires in ${plural(d, "day", "days")} — under ${T.domainAmberDays}` };
+  }
+  return { status: "green", value: d, summary: `${plural(d, "day", "days")} left, DNS records present` };
+}
+
+const VERCEL_IN_PROGRESS = new Set(["BUILDING", "QUEUED", "INITIALIZING"]);
+const VERCEL_FAILED = new Set(["ERROR", "CANCELED"]);
+
+function gradeVercel(v: VercelProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  const age = v.ageMinutes;
+  if (VERCEL_FAILED.has(v.state)) {
+    return { status: "red", value: age, summary: `Last production deploy failed (${v.state})` };
+  }
+  if (VERCEL_IN_PROGRESS.has(v.state)) {
+    if (age > T.vercelBuildingMinutes) {
+      return {
+        status: "amber",
+        value: age,
+        summary: `Deploy ${v.state.toLowerCase()} for ${num(age)} min — over ${T.vercelBuildingMinutes} min`,
+      };
+    }
+    return { status: "green", value: age, summary: `Deploy in progress (${num(age)} min)` };
+  }
+  if (v.state === "READY") {
+    return { status: "green", value: age, summary: "Latest production deploy is live" };
+  }
+  return { status: "grey", value: null, summary: `Unexpected answer: deploy state ${v.state}` };
+}
+
+const GITHUB_PASSED = new Set(["success", "skipped", "neutral"]);
+const GITHUB_FAILED = new Set(["failure", "cancelled", "timed_out", "startup_failure", "action_required"]);
+const GITHUB_RUNNING = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
+
+function gradeGithubCi(v: GithubCiProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  if (v.runs.length === 0) return { status: "grey", value: null, summary: "No runs on main" };
+  const failed = v.runs.filter((r) => r.conclusion !== null && GITHUB_FAILED.has(r.conclusion));
+  if (failed.length > 0) {
+    return {
+      status: "red",
+      value: failed.length,
+      summary: `${failed.map((r) => r.workflow).join(", ")} failed on main`,
+    };
+  }
+  for (const r of v.runs) {
+    const running = r.status !== "completed" && GITHUB_RUNNING.has(r.status);
+    const passed = r.status === "completed" && r.conclusion !== null && GITHUB_PASSED.has(r.conclusion);
+    if (!running && !passed) {
+      return {
+        status: "grey",
+        value: null,
+        summary: `Unexpected answer: ${r.workflow} ${r.status}/${r.conclusion ?? "none"}`,
+      };
+    }
+  }
+  const slow = v.runs.find(
+    (r) => r.status !== "completed" && r.runningMinutes > T.githubRunningMinutes,
+  );
+  if (slow) {
+    return {
+      status: "amber",
+      value: 0,
+      summary: `${slow.workflow} running for ${num(slow.runningMinutes)} min — over ${T.githubRunningMinutes} min`,
+    };
+  }
+  return { status: "green", value: 0, summary: "main is green" };
+}
+
+function gradeGoogleSignin(v: GoogleSigninProbeValue): GradeResult {
+  // No amber: Google exposes no expiry for an OAuth client secret (R2).
+  if (!v.configured) {
+    return { status: "red", value: null, summary: "Sign in with Google is not configured (GOOGLE_CLIENT_ID)" };
+  }
+  if (!v.reachable) return { status: "red", value: null, summary: "Google sign-in not reachable" };
+  return { status: "green", value: null, summary: "Configured; Google reachable" };
+}
+
+function gradeShops(v: ShopsProbeValue): GradeResult {
+  const T = HEALTH_THRESHOLDS;
+  if (v.shops.length === 0) return { status: "green", value: 0, summary: "No active shops" };
+  const worst = v.shops.reduce((a, b) => (b.silentDays > a.silentDays ? b : a));
+  const d = worst.silentDays;
+  const others = v.shops.filter((s) => s.silentDays >= T.shopSilentAmberDays).length - 1;
+  const more = others > 0 ? ` (+${others} more)` : "";
+  if (d > T.shopSilentRedDays) {
+    return { status: "red", value: d, summary: `${worst.name} silent ${plural(d, "day", "days")} — over ${T.shopSilentRedDays}${more}` };
+  }
+  if (d >= T.shopSilentAmberDays) {
+    return { status: "amber", value: d, summary: `${worst.name} silent ${plural(d, "day", "days")} — over ${T.shopSilentAmberDays}${more}` };
+  }
+  return {
+    status: "green",
+    value: d,
+    summary: `All ${plural(v.shops.length, "active shop", "active shops")} active in the last ${T.shopSilentAmberDays} days`,
+  };
+}
+
+/** Maps a probe's raw value to a colour and a plain reason (spec US3). */
+export function gradeHealthCheck<K extends HealthCheckId>(
+  id: K,
+  value: HealthProbeValueMap[K],
+): GradeResult {
+  switch (id) {
+    case "app":
+      return gradeApp(value as AppProbeValue);
+    case "fly_machine":
+      return gradeFlyMachine(value as FlyMachineProbeValue);
+    case "fly_volume":
+      return gradeFlyVolume(value as FlyVolumeProbeValue);
+    case "backups":
+      return gradeBackups(value as BackupsProbeValue);
+    case "shop_backups":
+      return gradeShopBackups(value as ShopBackupsProbeValue);
+    case "domain":
+      return gradeDomain(value as DomainProbeValue);
+    case "vercel":
+      return gradeVercel(value as VercelProbeValue);
+    case "github_ci":
+      return gradeGithubCi(value as GithubCiProbeValue);
+    case "google_signin":
+      return gradeGoogleSignin(value as GoogleSigninProbeValue);
+    case "shops":
+      return gradeShops(value as ShopsProbeValue);
+    default:
+      return { status: "grey", value: null, summary: "Unknown check" };
+  }
+}
+
+// =============================================================================
+// Stale + overall (derived on read, never stored)
+// =============================================================================
+
+/** True when `now − checkedAt` is more than 2× the check's interval. */
+export function isHealthResultStale(
+  checkedAt: string,
+  interval: HealthCheckInterval,
+  now: string,
+): boolean {
+  const limitMs = HEALTH_STALE_INTERVALS * HEALTH_INTERVAL_MINUTES[interval] * 60_000;
+  return Date.parse(now) - Date.parse(checkedAt) > limitMs;
+}
+
+/**
+ * The overall line's colour: red > amber > grey > green. Green only when
+ * every card is green, so an unknown card never reads "All systems healthy"
+ * (SC-004). No cards at all is grey.
+ */
+export function overallHealthStatus(statuses: readonly HealthStatus[]): HealthStatus {
+  if (statuses.length === 0) return "grey";
+  for (const s of ["red", "amber", "grey"] as const) {
+    if (statuses.includes(s)) return s;
+  }
+  return "green";
+}
+
+// =============================================================================
+// Response shapes (contracts/admin-health.md) — shared with the frontend
+// =============================================================================
+
+export interface HealthCheckView {
+  id: HealthCheckId;
+  label: string;
+  service: string;
+  /** The latest stored status (grey when there is no result yet). */
+  status: HealthStatus;
+  /** What the card shows: `status`, or grey when stale. */
+  shownStatus: HealthStatus;
+  stale: boolean;
+  value: number | null;
+  summary: string;
+  /** UTC ISO; null = never checked. */
+  checkedAt: string | null;
+  intervalMinutes: number;
+  link: string;
+}
+
+export interface PlatformHealthSummary {
+  overall: {
+    status: HealthStatus;
+    /** Cards shown red or amber. */
+    attention: number;
+  };
+  checks: HealthCheckView[];
+}
+
+export interface HealthHistoryEntry {
+  checkedAt: string;
+  status: HealthStatus;
+  value: number | null;
+  summary: string;
+  trigger: HealthCheckTrigger;
+}

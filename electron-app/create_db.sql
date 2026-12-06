@@ -431,6 +431,24 @@ CREATE INDEX IF NOT EXISTS idx_support_key_calls_target
 CREATE INDEX IF NOT EXISTS idx_support_key_calls_key
     ON support_key_calls(support_key_id, created_at DESC);
 
+-- v238 (LIRA-412): superadmin platform health — one row per run of a health
+-- check. PLATFORM-only (no tenant_id); pruned after 30 days; never a secret.
+CREATE TABLE IF NOT EXISTS health_check_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    check_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('green', 'amber', 'red', 'grey')),
+    value REAL,
+    summary TEXT NOT NULL,
+    details_json TEXT,
+    trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual')),
+    duration_ms INTEGER NOT NULL,
+    checked_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_health_check_results_check
+    ON health_check_results(check_id, checked_at DESC);
+
 -- Sessions (for unified session management across Electron and Web)
 -- NOTE: token is random-unique already; tenant_id is just added (denormalized
 -- from user) — not part of any constraint.
@@ -3443,4 +3461,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v236 (LIRA-410): idx_loto_settlements_date, declared above with loto_settlements.
     (236, 'loto_settlements_date_index_everywhere'),
     -- v237 (LIRA-411) adds support_keys + support_key_calls, declared above.
-    (237, 'support_keys');
+    (237, 'support_keys'),
+    -- v238 (LIRA-412) adds health_check_results, declared above.
+    (238, 'health_check_results');

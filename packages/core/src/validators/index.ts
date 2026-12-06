@@ -98,3 +98,5 @@ export * from "./restore.js";
 export * from "./legFee.js";
 // LIRA-411 read-only support key: superadmin + shop admin route contracts.
 export * from "./supportKeys.js";
+// LIRA-412 superadmin platform health route contracts.
+export * from "./platformHealth.js";

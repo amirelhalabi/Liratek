@@ -124,6 +124,7 @@ import { startKpiSnapshotSweep } from "./services/kpiSnapshotSweep.js";
 import { startSessionSweep } from "./services/sessionSweep.js";
 import { startRestorePointSweep } from "./services/restorePointSweep.js";
 import { startAuthCleanupSweep } from "./services/authCleanupSweep.js";
+import { startPlatformHealthSweep } from "./services/platformHealthSweep.js";
 import { scheduleSigninDirectoryCheck } from "./database/signinDirectoryCheck.js";
 import { startEmailOutbox, stopEmailOutbox } from "./email/outboxWorker.js";
 app.use(invalidateOnMutation);
@@ -393,6 +394,10 @@ httpServer.listen(PORT, HOST, () => {
   // LIRA-377: expire unconfirmed restores (15 min) and delete before-restore
   // copies older than 7 days (newest per shop kept) -- restorePointSweep.ts.
   startRestorePointSweep();
+
+  // LIRA-412: superadmin platform health checks -- fast every 5 min, slow
+  // daily, results kept 30 days (GET-only probes) -- platformHealthSweep.ts.
+  startPlatformHealthSweep();
 
   // LIRA-288: once, a minute after boot, compare the www sign-in directory
   // with every shop's records and WARN on drift (never fixes, never blocks)

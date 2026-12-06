@@ -65,6 +65,10 @@ jest.mock("../../../components/PlanModal", () => ({ PlanModal: () => null }));
 jest.mock("../../../components/DeleteTenantModal", () => ({
   DeleteTenantModal: () => null,
 }));
+// LIRA-412: the health banner has its own test (HealthAttentionBanner.test.tsx).
+jest.mock("../../../components/HealthAttentionBanner", () => ({
+  HealthAttentionBanner: () => null,
+}));
 jest.mock("@liratek/ui", () => ({
   ConfirmModal: (p: {
     isOpen: boolean;

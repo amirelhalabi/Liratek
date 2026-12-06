@@ -165,6 +165,23 @@ function migrateTenantFile(db: Database.Database): void {
   assertServerIdsBelowOfflineRange(db);
 }
 
+/**
+ * LIRA-412: where the database files live — the health probes measure the
+ * volume (statfs) and the newest local write (mtime) against the backups.
+ * The one definition of these paths stays in this file (rule 14).
+ */
+export function getDatabaseLocations(): {
+  platformPath: string;
+  tenantsDir: string;
+  perTenant: boolean;
+} {
+  return {
+    platformPath: DB_PATH,
+    tenantsDir: TENANT_DATABASES_DIR,
+    perTenant: TENANT_DB_MODE === "per-tenant",
+  };
+}
+
 /** LIRA-377: the shop-file port (`null` outside per-tenant mode). */
 export function getShopFilePort(): ShopFilePort | null {
   return shopFilePort;

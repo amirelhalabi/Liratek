@@ -146,6 +146,9 @@ export const PLATFORM_ONLY_TABLES: readonly string[] = [
   // must outlive a shop restore.
   "support_keys",
   "support_key_calls",
+  // v238 (LIRA-412): superadmin platform health results — about the
+  // platform itself, never about one shop.
+  "health_check_results",
 ];
 
 const KNOWN_TABLES_WITHOUT_TENANT_ID = new Set([

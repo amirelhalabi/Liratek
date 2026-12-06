@@ -1,0 +1,278 @@
+/** @jest-environment jsdom */
+/**
+ * LIRA-412 T031 — the superadmin Analytics page (US2).
+ *
+ * One overall line, one card per check (status icon + text label, summary,
+ * value, last checked, link to the service in a new tab), a grey stale card,
+ * "No result yet", expand → 7-day history, and "Check now" with its
+ * refusals (TOO_SOON → "Try again in N s", CHECKS_OFF).
+ *
+ * The admin realm reaches the backend through `@/api/backendApi` functions
+ * wrapped in TanStack hooks, so that module is mocked with module-level,
+ * stable functions (rule 25's intent).
+ */
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  HEALTH_CHECKS,
+  type HealthCheckId,
+  type HealthCheckView,
+  type HealthHistoryEntry,
+  type PlatformHealthSummary,
+} from "@liratek/core";
+import { AnalyticsPage } from "../index";
+
+const mockGetHealth = jest.fn<Promise<PlatformHealthSummary>, []>();
+const mockGetHistory = jest.fn<Promise<HealthHistoryEntry[]>, [HealthCheckId]>();
+const mockRun = jest.fn<Promise<HealthCheckView>, [HealthCheckId]>();
+jest.mock("@/api/backendApi", () => ({
+  getPlatformHealth: () => mockGetHealth(),
+  getHealthHistory: (id: HealthCheckId) => mockGetHistory(id),
+  runHealthCheck: (id: HealthCheckId) => mockRun(id),
+}));
+
+const NOW = Date.now();
+const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
+
+function view(id: HealthCheckId, over: Partial<HealthCheckView> = {}): HealthCheckView {
+  const def = HEALTH_CHECKS.find((c) => c.id === id)!;
+  return {
+    id,
+    label: def.label,
+    service: def.service,
+    status: "green",
+    shownStatus: "green",
+    stale: false,
+    value: null,
+    summary: "OK",
+    checkedAt: minutesAgo(2),
+    intervalMinutes: 5,
+    link: def.link,
+    ...over,
+  };
+}
+
+function summary(
+  overrides: Partial<Record<HealthCheckId, Partial<HealthCheckView>>>,
+  overall: PlatformHealthSummary["overall"],
+): PlatformHealthSummary {
+  return {
+    overall,
+    checks: HEALTH_CHECKS.map((c) => view(c.id, overrides[c.id] ?? {})),
+  };
+}
+
+const ALL_GREEN = summary({}, { status: "green", attention: 0 });
+
+const MIXED = summary(
+  {
+    fly_volume: {
+      status: "amber",
+      shownStatus: "amber",
+      value: 78.4,
+      summary: "Disk 78% used — over 70%",
+    },
+    backups: {
+      status: "red",
+      shownStatus: "red",
+      value: 95,
+      summary: "Backups 95 min behind",
+    },
+    vercel: {
+      status: "green",
+      shownStatus: "grey",
+      stale: true,
+      summary: "Ready",
+      checkedAt: minutesAgo(45),
+    },
+    github_ci: {
+      status: "grey",
+      shownStatus: "grey",
+      summary: "Not connected — set GITHUB_ACTIONS_READ_TOKEN",
+      checkedAt: null,
+    },
+  },
+  { status: "red", attention: 2 },
+);
+
+function card(label: string): HTMLElement {
+  return screen.getByRole("article", { name: label });
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AnalyticsPage />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe("AnalyticsPage", () => {
+  it("all green: says all systems are healthy, one card per check", async () => {
+    mockGetHealth.mockResolvedValue(ALL_GREEN);
+    renderPage();
+    expect(await screen.findByTestId("health-overall")).toHaveTextContent(
+      "All systems healthy",
+    );
+    expect(screen.getAllByRole("article")).toHaveLength(HEALTH_CHECKS.length);
+    for (const c of HEALTH_CHECKS) {
+      expect(within(card(c.label)).getByTestId("health-status")).toHaveTextContent(
+        "Healthy",
+      );
+    }
+  });
+
+  it("mixed: counts what needs attention; each card has a text label, summary, value and last checked", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    renderPage();
+    expect(await screen.findByTestId("health-overall")).toHaveTextContent(
+      "2 need attention",
+    );
+
+    const backups = card("Backups");
+    expect(backups).toHaveAttribute("data-status", "red");
+    expect(within(backups).getByTestId("health-status")).toHaveTextContent("Problem");
+    expect(backups).toHaveTextContent("Backups 95 min behind");
+    expect(backups).toHaveTextContent("95");
+    expect(backups).toHaveTextContent("Checked 2 min ago");
+
+    const volume = card("Fly volume");
+    expect(volume).toHaveAttribute("data-status", "amber");
+    expect(within(volume).getByTestId("health-status")).toHaveTextContent("Warning");
+    expect(volume).toHaveTextContent("Disk 78% used — over 70%");
+    expect(volume).toHaveTextContent("78.4");
+  });
+
+  it("a stale card is grey and says since when; a never-checked card says No result yet", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    renderPage();
+    await screen.findByTestId("health-overall");
+
+    const vercel = card("Vercel");
+    expect(vercel).toHaveAttribute("data-status", "grey");
+    expect(within(vercel).getByTestId("health-status")).toHaveTextContent("Unknown");
+    expect(vercel).toHaveTextContent("Stale since");
+
+    const github = card("GitHub");
+    expect(github).toHaveAttribute("data-status", "grey");
+    expect(github).toHaveTextContent("No result yet");
+    expect(github).toHaveTextContent("Not connected — set GITHUB_ACTIONS_READ_TOKEN");
+  });
+
+  it("links each card to its service in a new tab", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    renderPage();
+    await screen.findByTestId("health-overall");
+    const link = within(card("Fly volume")).getByRole("link", {
+      name: "Open Fly.io",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      HEALTH_CHECKS.find((c) => c.id === "fly_volume")!.link,
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("expanding a card shows its last 7 days", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockGetHistory.mockResolvedValue([
+      {
+        checkedAt: minutesAgo(5),
+        status: "red",
+        value: 95,
+        summary: "Backups 95 min behind",
+        trigger: "schedule",
+      },
+      {
+        checkedAt: minutesAgo(65),
+        status: "green",
+        value: 3,
+        summary: "Backups 3 min behind",
+        trigger: "manual",
+      },
+    ]);
+    renderPage();
+    await screen.findByTestId("health-overall");
+    const backups = card("Backups");
+    expect(mockGetHistory).not.toHaveBeenCalled();
+
+    fireEvent.click(within(backups).getByRole("button", { name: "Show history" }));
+    await waitFor(() => expect(mockGetHistory).toHaveBeenCalledWith("backups"));
+    const list = await within(backups).findByRole("list", { name: "Last 7 days" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Backups 95 min behind");
+    expect(rows[0]).toHaveTextContent("Problem");
+    expect(rows[1]).toHaveTextContent("Backups 3 min behind");
+    expect(rows[1]).toHaveTextContent("Healthy");
+  });
+
+  it("Check now runs the check and refreshes the cards", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    let resolveRun: (v: HealthCheckView) => void = () => {};
+    mockRun.mockImplementation(
+      () => new Promise<HealthCheckView>((r) => (resolveRun = r)),
+    );
+    renderPage();
+    await screen.findByTestId("health-overall");
+    expect(mockGetHealth).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(card("Backups")).getByRole("button", { name: "Check now" }));
+    await waitFor(() => expect(mockRun).toHaveBeenCalledWith("backups"));
+    // Pending: the button says so and cannot be pressed twice.
+    const pending = within(card("Backups")).getByRole("button", { name: "Checking..." });
+    expect(pending).toBeDisabled();
+
+    resolveRun(view("backups", { summary: "Backups 2 min behind" }));
+    await waitFor(() => expect(mockGetHealth).toHaveBeenCalledTimes(2));
+  });
+
+  it("Check now refused as TOO_SOON says when to try again", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockRun.mockRejectedValue(
+      Object.assign(new Error("Try again in 42 s"), {
+        code: "TOO_SOON",
+        retryAfterSeconds: 42,
+      }),
+    );
+    renderPage();
+    await screen.findByTestId("health-overall");
+    fireEvent.click(within(card("Backups")).getByRole("button", { name: "Check now" }));
+    expect(await within(card("Backups")).findByRole("alert")).toHaveTextContent(
+      "Try again in 42 s",
+    );
+  });
+
+  it("Check now refused as CHECKS_OFF says the checks are off", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockRun.mockRejectedValue(
+      Object.assign(new Error("Health checks are off on this server"), {
+        code: "CHECKS_OFF",
+        retryAfterSeconds: null,
+      }),
+    );
+    renderPage();
+    await screen.findByTestId("health-overall");
+    fireEvent.click(within(card("Shops")).getByRole("button", { name: "Check now" }));
+    expect(await within(card("Shops")).findByRole("alert")).toHaveTextContent(
+      "Checks are off on this server",
+    );
+  });
+
+  it("a failed read says so, with a way to retry", async () => {
+    mockGetHealth.mockRejectedValueOnce(new Error("boom"));
+    renderPage();
+    expect(await screen.findByText("Could not load the health checks")).toBeInTheDocument();
+    mockGetHealth.mockResolvedValue(ALL_GREEN);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTestId("health-overall")).toHaveTextContent(
+      "All systems healthy",
+    );
+  });
+});

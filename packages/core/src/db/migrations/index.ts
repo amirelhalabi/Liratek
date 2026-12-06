@@ -15614,6 +15614,39 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       `);
     },
   },
+  {
+    version: 238,
+    name: "health_check_results",
+    description:
+      "LIRA-412: superadmin platform health. Adds health_check_results, one " +
+      "row per run of a health check (scheduled or 'Check now'): the graded " +
+      "status, the key figure, a plain summary and scrubbed details (never a " +
+      "secret). PLATFORM-only (no tenant_id; PLATFORM_ONLY_TABLES). Rows are " +
+      "pruned after 30 days by the health sweep. Seeds nothing.",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS health_check_results (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          check_id TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('green', 'amber', 'red', 'grey')),
+          value REAL,
+          summary TEXT NOT NULL,
+          details_json TEXT,
+          trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual')),
+          duration_ms INTEGER NOT NULL,
+          checked_at TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_health_check_results_check
+          ON health_check_results(check_id, checked_at DESC);
+      `);
+    },
+    down(db: Database.Database) {
+      db.exec(`DROP TABLE IF EXISTS health_check_results;`);
+    },
+  },
 ];
 
 /** v210 — offline_review_items.kind's original 14 values (frozen). */

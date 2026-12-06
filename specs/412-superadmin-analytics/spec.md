@@ -72,7 +72,7 @@ Each card answers one health question:
 | LiraTek app | Is the web app up and on the expected version? | health endpoint OK + migrations at latest / slow (> 2 s) / down or behind |
 | Fly machine | Is exactly one machine running, with headroom? | 1 running, memory < 80% / memory 80–90% / not running, more than one, or memory > 90% |
 | Fly volume | Is the database disk filling up? | < 70% used / 70–85% / > 85% |
-| Backups (Litestream → R2) | Are backups still arriving? | latest backup < 15 min old / 15–60 min / > 60 min or none |
+| Backups (Litestream → R2) | Are backups keeping up with the data? | backup < 15 min behind the last change / 15–60 min behind / > 60 min behind or none (owner decision 2026-12-06: measured against the last change, not the clock, because backups only upload when data changes) |
 | Shop restore copies (R2) | Are the per-shop backup prefixes all present? | every live shop has a recent backup / one shop late / one shop missing |
 | Domain | Is liratek.shop far from expiring and is DNS right? | > 60 days left and expected records present / 30–60 days / < 30 days or a record missing |
 | Vercel | Is the latest production deploy live and healthy? | last production deploy ready / building > 15 min / failed or error rate high |

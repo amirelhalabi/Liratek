@@ -96,6 +96,14 @@ import type {
   SupportKeyRenewed,
   SwitchOffSupportAccessPayload,
 } from "@liratek/core";
+// LIRA-412 — superadmin platform health (contracts/admin-health.md).
+import type {
+  HealthCheckId,
+  HealthCheckView,
+  HealthHistoryEntry,
+  HealthRunBody,
+  PlatformHealthSummary,
+} from "@liratek/core";
 // LIRA-297 item 3 — session / daily-closing / voucher-image / setup write
 // payloads, derived from the core schemas (rule 21).
 import type {
@@ -8841,6 +8849,104 @@ export async function adminRevokeSupportKey(tenantId: number): Promise<void> {
     "/revoke",
     "POST",
     "Failed to revoke support access",
+  );
+}
+
+// ── LIRA-412 — superadmin platform health (contracts/admin-health.md)
+//
+// Web-only, like the rest of the control plane (no IPC surface). Same error
+// model as the support-key calls above: every refusal — 200 envelope or a
+// thrown 4xx — becomes a `HealthActionError` with the server's `code`
+// (`UNKNOWN_CHECK`, `TOO_SOON`, `CHECKS_OFF`, …) and, for `TOO_SOON`, the
+// server's `retryAfterSeconds`, so the page can word them itself.
+
+/** A refused or failed health call. */
+export class HealthActionError extends Error {
+  readonly code: string | null;
+  /** Seconds until "Check now" may run again (`TOO_SOON` only). */
+  readonly retryAfterSeconds: number | null;
+  constructor(
+    message: string,
+    code: string | null,
+    retryAfterSeconds: number | null = null,
+  ) {
+    super(message);
+    this.name = "HealthActionError";
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+type HealthEnvelope<T> = {
+  success: boolean;
+  data?: T;
+  error?: unknown;
+  code?: string;
+  retryAfterSeconds?: number;
+};
+
+function healthError(
+  env: HealthEnvelope<unknown> | undefined,
+  raw: unknown,
+  fallback: string,
+): HealthActionError {
+  return new HealthActionError(
+    messageFrom(env?.error ?? raw, fallback),
+    typeof env?.code === "string" ? env.code : null,
+    typeof env?.retryAfterSeconds === "number" ? env.retryAfterSeconds : null,
+  );
+}
+
+async function healthData<T>(
+  path: string,
+  init: Parameters<typeof requestJson>[1],
+  fallback: string,
+): Promise<T> {
+  let res: HealthEnvelope<T>;
+  try {
+    res = await requestJson<HealthEnvelope<T>>(path, init);
+  } catch (err) {
+    const details = (err as { details?: HealthEnvelope<T> } | null)?.details;
+    throw healthError(details, err, fallback);
+  }
+  if (!res.success) throw healthError(res, null, fallback);
+  if (res.data === undefined) throw new HealthActionError(fallback, null);
+  return res.data;
+}
+
+/** GET — the overall line and one card per check. */
+export async function getPlatformHealth(): Promise<PlatformHealthSummary> {
+  assertWebOnly("Reading platform health");
+  return healthData<PlatformHealthSummary>(
+    "/api/admin/health",
+    undefined,
+    "Failed to load platform health",
+  );
+}
+
+/** GET — one check's results, newest first, at most 7 days. */
+export async function getHealthHistory(
+  checkId: HealthCheckId,
+  days = 7,
+): Promise<HealthHistoryEntry[]> {
+  assertWebOnly("Reading health history");
+  return healthData<HealthHistoryEntry[]>(
+    `/api/admin/health/${encodeURIComponent(checkId)}/history?days=${days}`,
+    undefined,
+    "Failed to load health history",
+  );
+}
+
+/** POST — run one check now; answers the new card. */
+export async function runHealthCheck(
+  checkId: HealthCheckId,
+): Promise<HealthCheckView> {
+  assertWebOnly("Running a health check");
+  const body: HealthRunBody = {};
+  return healthData<HealthCheckView>(
+    `/api/admin/health/${encodeURIComponent(checkId)}/run`,
+    { method: "POST", body },
+    "Failed to run the health check",
   );
 }
 

@@ -54,6 +54,7 @@ import {
   type SupportActor,
 } from "@liratek/core";
 import { scheduleOfflineRound } from "../offline/processorTimer.js";
+import adminHealthRoutes from "./adminHealth.js";
 import {
   authenticateJWT,
   requireSuperAdmin,
@@ -88,6 +89,10 @@ const IMPERSONATION_TOKEN_TTL = "2h";
 const router = express.Router();
 
 router.use(authenticateJWT, requireSuperAdmin);
+
+// LIRA-412 — platform health (contracts/admin-health.md), behind the same
+// authenticateJWT + requireSuperAdmin as every route here.
+router.use("/health", adminHealthRoutes);
 
 // =============================================================================
 // GET /api/admin/tenants — list + per-tenant stats

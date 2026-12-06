@@ -207,6 +207,46 @@ Fly's encrypted volume. See `DEPLOYMENT.md` § 6.
 
 ---
 
+## Health checks (LIRA-412, superadmin › Analytics)
+
+The API checks 10 things on a timer (fast every 5 min, slow daily) and keeps
+30 days of results; superadmin › Analytics only reads them. Every check is a
+GET and changes nothing. Tokens stay in Fly secrets; the page and the
+database never see them.
+
+Two new **read-only** secrets. The owner creates and sets them:
+
+1. **`FLY_API_TOKEN_READONLY`**: `flyctl tokens create readonly` (on
+   Windows `%USERPROFILE%\.fly\bin\flyctl.exe tokens create readonly`). Not
+   `yarn api …`: `scripts/fly.mjs` appends `--app`, which this command
+   refuses ("unknown flag: --app"). It prints the token once. It lights the
+   **Fly machine** card.
+2. **`GITHUB_ACTIONS_READ_TOKEN`**: GitHub › Settings › Developer settings ›
+   Fine-grained tokens. Repository access: **only this repo**. Permission:
+   **Actions: Read-only**, nothing else. It lights the **GitHub** card.
+
+Set them together, so the machine restarts once:
+
+```bash
+yarn api secrets set --stage FLY_API_TOKEN_READONLY=… GITHUB_ACTIONS_READ_TOKEN=…
+yarn api secrets deploy        # applies staged secrets (one restart, ~10–30 s)
+```
+
+Until they are set, those two cards stay grey ("Not connected — set …"), never
+green. The other cards reuse secrets already on Fly (`LITESTREAM_*`,
+`VERCEL_*`, `GOOGLE_*`) or need none (app, volume, domain via public RDAP/DNS,
+shops). `GITHUB_REPOSITORY` (default `amirelhalabi/Liratek`) and
+`HEALTH_APP_URL` (default `https://www.liratek.shop/health`) are optional
+overrides. The checks run only in per-tenant mode (production) unless
+`PLATFORM_HEALTH_CHECKS=on|off` says otherwise. Local dev and e2e therefore
+make no outside calls.
+
+Note: `VERCEL_TOKEN` and the `LITESTREAM_*` keys can write, because they are
+also used for tenant domains and backups. The health checks only read with
+them.
+
+---
+
 ## Backups
 
 Litestream → R2 `liratek-backups`, 1 s sync, one prefix per file:

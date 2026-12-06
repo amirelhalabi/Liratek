@@ -293,6 +293,11 @@ export default defineConfig({
         // localhost origin. Mirrors the same explicit-pin the backend jest
         // suite already does for ENV independence (wp5_wp6_admin_tenant.api.test.ts).
         APP_BASE_DOMAIN: "",
+        // LIRA-412: the platform health checks call outside services (Fly,
+        // R2, Vercel, GitHub…). Pinned off, NOT omitted (same dotenv-leak
+        // reason): no timer, and "Check now" answers CHECKS_OFF.
+        // lira-web-112 seeds health results straight into the DB instead.
+        PLATFORM_HEALTH_CHECKS: "off",
         JWT_SECRET: "e2e-web-only-secret-not-for-production-use-1234",
         JWT_EXPIRES_IN: "1d",
         // A single UI session fires hundreds of requests; production defaults

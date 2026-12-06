@@ -199,8 +199,48 @@
   },
   "analytics": {
     "title": "Analytics",
-    "comingSoon": "Health checks for every shop are coming here.",
-    "comingSoonHint": "Until then, the Dashboard tab has the list of shops."
+    "loading": "Loading health checks...",
+    "loadFailed": "Could not load the health checks",
+    "retry": "Try again",
+    "allHealthy": "All systems healthy",
+    "attention_one": "{{count}} needs attention",
+    "attention_other": "{{count}} need attention",
+    "someUnknown": "No problems found, but some checks have no answer",
+    "status": {
+      "green": "Healthy",
+      "amber": "Warning",
+      "red": "Problem",
+      "grey": "Unknown"
+    },
+    "noResult": "No result yet",
+    "staleSince": "Stale since {{date}}",
+    "lastChecked": "Checked {{when}}",
+    "value": "Value: {{value}}",
+    "justNow": "just now",
+    "minutesAgo": "{{n}} min ago",
+    "hoursAgo": "{{n}} h ago",
+    "daysAgo": "{{n}} d ago",
+    "openService": "Open {{service}}",
+    "checkNow": "Check now",
+    "checking": "Checking...",
+    "tooSoon": "Try again in {{seconds}} s",
+    "checksOff": "Checks are off on this server",
+    "runFailed": "The check could not run",
+    "showHistory": "Show history",
+    "hideHistory": "Hide history",
+    "history": {
+      "title": "Last 7 days",
+      "loading": "Loading history...",
+      "empty": "No results in the last 7 days",
+      "failed": "Could not load the history",
+      "trigger": {
+        "manual": "Check now",
+        "schedule": "Timer"
+      }
+    },
+    "banner_one": "{{count}} service needs attention",
+    "banner_other": "{{count}} services need attention",
+    "bannerLink": "Open Analytics"
   },
   "supportAccess": {
     "button": "Support",

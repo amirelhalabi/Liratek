@@ -603,6 +603,8 @@ describe("DatabaseResetRepository", () => {
         // LIRA-411: platform support keys + their call records.
         "support_key_calls",
         "support_keys",
+        // LIRA-412: superadmin platform health results.
+        "health_check_results",
         "sync_errors",
         "sync_queue",
       ]).toContain(table);

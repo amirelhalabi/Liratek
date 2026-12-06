@@ -15,6 +15,7 @@ import { SendInviteModal } from "../../components/SendInviteModal";
 import { SignupInvitationsSection } from "../../components/SignupInvitationsSection";
 import { PlanModal } from "../../components/PlanModal";
 import { DeleteTenantModal } from "../../components/DeleteTenantModal";
+import { HealthAttentionBanner } from "../../components/HealthAttentionBanner";
 import { useSubscriptionsQuery } from "../../hooks/useSubscriptions";
 import type {
   AdminTenant,
@@ -296,6 +297,8 @@ export function TenantsPage() {
           </button>
         </div>
       </div>
+
+      <HealthAttentionBanner />
 
       {impersonateError && (
         <div className="mb-4 p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-sm">

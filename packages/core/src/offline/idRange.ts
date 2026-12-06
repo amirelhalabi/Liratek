@@ -138,6 +138,9 @@ export const OFFLINE_ID_TABLES: readonly string[] = [
   // records); no offline action writes them. In MAP_EXCLUDED_TABLES too.
   "support_keys",
   "support_key_calls",
+  // LIRA-412 v238 — appended. PLATFORM table (superadmin health results);
+  // no offline action writes it. In MAP_EXCLUDED_TABLES too.
+  "health_check_results",
 ];
 
 /** The offline feature's own bookkeeping tables — never written by a
