@@ -235,7 +235,10 @@
       "trigger": {
         "manual": "Check now",
         "schedule": "Timer"
-      }
+      },
+      "close": "Close",
+      "checks_one": "{{count}} check",
+      "checks_other": "{{count}} checks"
     },
     "banner_one": "{{count}} service needs attention",
     "banner_other": "{{count}} services need attention",
@@ -281,6 +284,19 @@
       "checkedAt": "Read {{time}}",
       "share": "Share of this month's costs",
       "estimateHint": "Estimates are worked out from usage and published prices; the bill on the service's own page is the real figure."
+    },
+    "alerts": {
+      "off": "WhatsApp alerts: off — set the HEALTH_ALERT_WHATSAPP_* secrets on the server",
+      "partial": "WhatsApp alerts: off — missing {{missing}}",
+      "on": "WhatsApp alerts: on — to …{{last4}}",
+      "lastOk": "Last {{kind}} sent {{time}}",
+      "lastFailed": "Last {{kind}} failed {{time}}: {{error}}",
+      "kind": {
+        "alert": "alert",
+        "test": "test"
+      },
+      "sendTest": "Send test alert",
+      "sending": "Sending..."
     }
   },
   "supportAccess": {

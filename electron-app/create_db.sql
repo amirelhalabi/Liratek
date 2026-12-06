@@ -433,6 +433,9 @@ CREATE INDEX IF NOT EXISTS idx_support_key_calls_key
 
 -- v238 (LIRA-412): superadmin platform health — one row per run of a health
 -- check. PLATFORM-only (no tenant_id); pruned after 30 days; never a secret.
+-- v239 adds sample_count / first_checked_at / value_min: results older than
+-- an hour are merged per 15 min (per 4 h after a day), same status only.
+-- (No comments inside the table: SQLite's DROP COLUMN re-parses its text.)
 CREATE TABLE IF NOT EXISTS health_check_results (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     check_id TEXT NOT NULL,
@@ -444,7 +447,10 @@ CREATE TABLE IF NOT EXISTS health_check_results (
     duration_ms INTEGER NOT NULL,
     checked_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sample_count INTEGER NOT NULL DEFAULT 1,
+    first_checked_at TEXT,
+    value_min REAL
 );
 CREATE INDEX IF NOT EXISTS idx_health_check_results_check
     ON health_check_results(check_id, checked_at DESC);
@@ -3463,4 +3469,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v237 (LIRA-411) adds support_keys + support_key_calls, declared above.
     (237, 'support_keys'),
     -- v238 (LIRA-412) adds health_check_results, declared above.
-    (238, 'health_check_results');
+    (238, 'health_check_results'),
+    -- v239 (LIRA-412) adds health_check_results.sample_count / first_checked_at / value_min, declared above.
+    (239, 'health_check_results_rollups');

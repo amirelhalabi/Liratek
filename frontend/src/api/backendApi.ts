@@ -105,6 +105,7 @@ import type {
   HealthHistoryEntry,
   HealthRunBody,
   PlatformHealthSummary,
+  HealthAlertStatus,
 } from "@liratek/core";
 // LIRA-297 item 3 — session / daily-closing / voucher-image / setup write
 // payloads, derived from the core schemas (rule 21).
@@ -9066,6 +9067,27 @@ export async function getPlatformCosts(refresh = false): Promise<CostsSummary> {
     `/api/admin/costs${refresh ? "?refresh=1" : ""}`,
     undefined,
     "Failed to load costs",
+  );
+}
+
+/** GET — phone alerts: set up or not, and the last message's result. */
+export async function getHealthAlertStatus(): Promise<HealthAlertStatus> {
+  assertWebOnly("Reading phone alerts");
+  return healthData<HealthAlertStatus>(
+    "/api/admin/health/alerts",
+    undefined,
+    "Failed to load phone alerts",
+  );
+}
+
+/** POST — "Send test alert" to the owner's WhatsApp. */
+export async function sendHealthTestAlert(): Promise<{ messageId: string | null }> {
+  assertWebOnly("Sending a test alert");
+  const body: Record<string, never> = {};
+  return healthData<{ messageId: string | null }>(
+    "/api/admin/health/alerts/test",
+    { method: "POST", body },
+    "The test alert was not sent",
   );
 }
 

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HealthCheckId } from "@liratek/core";
 import {
+  getHealthAlertStatus,
   getHealthHistory,
   getHealthTrends,
   getPlatformCosts,
   getPlatformHealth,
   runHealthCheck,
+  sendHealthTestAlert,
 } from "@/api/backendApi";
 
 /**
@@ -21,6 +23,7 @@ export const PLATFORM_HEALTH_KEYS = {
     ["admin", "platform-health", "history", checkId] as const,
   trends: () => ["admin", "platform-health", "trends"] as const,
   costs: () => ["admin", "platform-health", "costs"] as const,
+  alerts: () => ["admin", "platform-health", "alerts"] as const,
 };
 
 /** How often an open page re-reads the cards (the sweep runs every 5 min). */
@@ -94,5 +97,25 @@ export function useRefreshPlatformCostsMutation() {
   return useMutation({
     mutationFn: () => getPlatformCosts(true),
     onSuccess: (data) => queryClient.setQueryData(PLATFORM_HEALTH_KEYS.costs(), data),
+  });
+}
+
+/** Phone alerts: set up or not, and how the last message went. */
+export function useHealthAlertStatusQuery() {
+  return useQuery({
+    queryKey: PLATFORM_HEALTH_KEYS.alerts(),
+    queryFn: () => getHealthAlertStatus(),
+    refetchOnMount: "always",
+    refetchInterval: PLATFORM_HEALTH_REFETCH_MS,
+  });
+}
+
+/** "Send test alert"; the status line re-reads either way. */
+export function useSendHealthTestAlertMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendHealthTestAlert(),
+    onSettled: () =>
+      void queryClient.invalidateQueries({ queryKey: PLATFORM_HEALTH_KEYS.alerts() }),
   });
 }

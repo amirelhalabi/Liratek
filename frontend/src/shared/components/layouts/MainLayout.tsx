@@ -15,6 +15,7 @@ import { ImpersonationBanner } from "@/features/admin/components/ImpersonationBa
 import { SubscriptionBanner } from "@/shared/components/SubscriptionBanner";
 import { WhatsNewModal } from "@/features/whatsNew/WhatsNewModal";
 import { useWhatsNew } from "@/features/whatsNew/useWhatsNew";
+import { useSidebarCollapsed } from "@/shared/hooks/useSidebarCollapsed";
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -68,17 +69,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     () => localStorage.getItem("layout_mode") || "left-panel",
   );
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    return localStorage.getItem("sidebar_collapsed") === "true";
-  });
-
-  const toggleSidebar = () => {
-    setIsSidebarCollapsed((prev) => {
-      const newState = !prev;
-      localStorage.setItem("sidebar_collapsed", String(newState));
-      return newState;
-    });
-  };
+  const [isSidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
 
   const [checkpointDrawer, setCheckpointDrawer] = useState<string | null>(null);
   // The after-sign-in "all drawers" window (null = closed).

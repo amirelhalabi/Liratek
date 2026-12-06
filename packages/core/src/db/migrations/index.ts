@@ -15647,7 +15647,45 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       db.exec(`DROP TABLE IF EXISTS health_check_results;`);
     },
   },
+  {
+    version: 239,
+    name: "health_check_results_rollups",
+    description:
+      "LIRA-412 follow-up: health results are stored efficiently. Results " +
+      "older than an hour are merged into one row per 15 minutes, and after " +
+      "a day into one row per 4 hours, for runs of the same status only. " +
+      "Adds sample_count (how many checks the row stands for; 1 for every " +
+      "existing row), first_checked_at (when a merged run started; null for " +
+      "a single check) and value_min (its lowest figure). Seeds nothing.",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      // Some migration tests build a partial schema without v238's table.
+      if (!healthResultsTableExists(db)) return;
+      db.exec(`
+        ALTER TABLE health_check_results ADD COLUMN sample_count INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE health_check_results ADD COLUMN first_checked_at TEXT;
+        ALTER TABLE health_check_results ADD COLUMN value_min REAL;
+      `);
+    },
+    down(db: Database.Database) {
+      if (!healthResultsTableExists(db)) return;
+      db.exec(`
+        ALTER TABLE health_check_results DROP COLUMN value_min;
+        ALTER TABLE health_check_results DROP COLUMN first_checked_at;
+        ALTER TABLE health_check_results DROP COLUMN sample_count;
+      `);
+    },
+  },
 ];
+
+/** v239 — whether v238's health_check_results table is present. */
+function healthResultsTableExists(db: Database.Database): boolean {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'health_check_results'",
+    )
+    .get();
+}
 
 /** v210 — offline_review_items.kind's original 14 values (frozen). */
 const OFFLINE_REVIEW_KINDS_V210 = [

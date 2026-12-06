@@ -8,23 +8,35 @@
  */
 
 import { getSettingsRepository } from "../repositories/index.js";
-import { toWhatsAppNumber } from "../utils/whatsappPhone.js";
+import {
+  postWhatsAppCloud,
+  type WhatsAppCredentials,
+  type WhatsAppResult,
+} from "../utils/whatsappCloud.js";
 
-export interface WhatsAppResult {
-  success: boolean;
-  messageId?: string;
-  error?: string;
-}
+export type { WhatsAppResult };
 
 export class WhatsAppService {
-  private get accessToken(): string {
+  /** The shop's own sender, from its Settings; an error when one is missing. */
+  private credentials(): WhatsAppCredentials | WhatsAppResult {
     const repo = getSettingsRepository();
-    return repo.getSettingValue("whatsapp_api_key") || "";
-  }
-
-  private get phoneNumberId(): string {
-    const repo = getSettingsRepository();
-    return repo.getSettingValue("whatsapp_phone_number_id") || "";
+    const accessToken = repo.getSettingValue("whatsapp_api_key") || "";
+    const phoneNumberId = repo.getSettingValue("whatsapp_phone_number_id") || "";
+    if (!accessToken) {
+      return {
+        success: false,
+        error:
+          "WhatsApp API access token not configured. Set it in Settings > Integrations.",
+      };
+    }
+    if (!phoneNumberId) {
+      return {
+        success: false,
+        error:
+          "WhatsApp Phone Number ID not configured. Set it in Settings > Integrations.",
+      };
+    }
+    return { accessToken, phoneNumberId };
   }
 
   /**
@@ -34,62 +46,9 @@ export class WhatsAppService {
     recipientPhone: string,
     message: string,
   ): Promise<WhatsAppResult> {
-    const token = this.accessToken;
-    const phoneId = this.phoneNumberId;
-
-    if (!token) {
-      return {
-        success: false,
-        error:
-          "WhatsApp API access token not configured. Set it in Settings > Integrations.",
-      };
-    }
-    if (!phoneId) {
-      return {
-        success: false,
-        error:
-          "WhatsApp Phone Number ID not configured. Set it in Settings > Integrations.",
-      };
-    }
-
-    // LIRA-333 (FR-015): the one shared phone rule; refuse before any call.
-    const phone = toWhatsAppNumber(recipientPhone);
-    if (!phone.ok) return { success: false, error: "Invalid phone number" };
-    const formattedPhone = phone.digits;
-    const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
-
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: formattedPhone,
-          type: "text",
-          text: { body: message },
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorMsg =
-          data?.error?.message ||
-          data?.error?.error_data?.details ||
-          `HTTP ${response.status}`;
-        return { success: false, error: errorMsg };
-      }
-
-      const messageId = data?.messages?.[0]?.id || undefined;
-      return { success: true, messageId };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      return { success: false, error: `Network error: ${msg}` };
-    }
+    const creds = this.credentials();
+    if ("success" in creds) return creds;
+    return postWhatsAppCloud(creds, recipientPhone, { type: "text", text: message });
   }
 
   /**
@@ -102,64 +61,13 @@ export class WhatsAppService {
     templateName: string,
     languageCode: string = "en_US",
   ): Promise<WhatsAppResult> {
-    const token = this.accessToken;
-    const phoneId = this.phoneNumberId;
-
-    if (!token) {
-      return {
-        success: false,
-        error:
-          "WhatsApp API access token not configured. Set it in Settings > Integrations.",
-      };
-    }
-    if (!phoneId) {
-      return {
-        success: false,
-        error:
-          "WhatsApp Phone Number ID not configured. Set it in Settings > Integrations.",
-      };
-    }
-
-    // LIRA-333 (FR-015): the one shared phone rule; refuse before any call.
-    const phone = toWhatsAppNumber(recipientPhone);
-    if (!phone.ok) return { success: false, error: "Invalid phone number" };
-    const formattedPhone = phone.digits;
-    const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
-
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: formattedPhone,
-          type: "template",
-          template: {
-            name: templateName,
-            language: { code: languageCode },
-          },
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorMsg =
-          data?.error?.message ||
-          data?.error?.error_data?.details ||
-          `HTTP ${response.status}`;
-        return { success: false, error: errorMsg };
-      }
-
-      const messageId = data?.messages?.[0]?.id || undefined;
-      return { success: true, messageId };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      return { success: false, error: `Network error: ${msg}` };
-    }
+    const creds = this.credentials();
+    if ("success" in creds) return creds;
+    return postWhatsAppCloud(creds, recipientPhone, {
+      type: "template",
+      name: templateName,
+      languageCode,
+    });
   }
 
   /**

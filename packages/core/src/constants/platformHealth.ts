@@ -539,11 +539,73 @@ export interface PlatformHealthSummary {
 }
 
 export interface HealthHistoryEntry {
+  /** The (last) check's time. */
   checkedAt: string;
   status: HealthStatus;
+  /** The figure; for a merged row, its highest. */
   value: number | null;
   summary: string;
   trigger: HealthCheckTrigger;
+  /** How many checks the row stands for (1 = a single check). */
+  sampleCount: number;
+  /** When a merged run started; null for a single check. */
+  firstCheckedAt: string | null;
+  /** A merged row's lowest figure; null otherwise. */
+  valueMin: number | null;
+}
+
+/** One line of the history dialog: consecutive results with the same status. */
+export interface HealthHistoryGroup {
+  status: HealthStatus;
+  /** Newest result's text (a single check's own text). */
+  summary: string;
+  /** Oldest and newest check in the group. */
+  from: string;
+  to: string;
+  /** Checks it stands for. */
+  count: number;
+  valueMin: number | null;
+  valueMax: number | null;
+  /** "manual" only for a single "Check now". */
+  trigger: HealthCheckTrigger;
+}
+
+/**
+ * Folds a newest-first history into groups of the same status (and the same
+ * text for anything but green, so two different failures stay apart). A
+ * manual "Check now" is always its own line. Pure; the dialog's only source.
+ */
+export function groupHealthHistory(entries: readonly HealthHistoryEntry[]): HealthHistoryGroup[] {
+  const groups: HealthHistoryGroup[] = [];
+  for (const e of entries) {
+    const first = e.firstCheckedAt ?? e.checkedAt;
+    const low = e.valueMin ?? e.value;
+    const last = groups[groups.length - 1];
+    const joins =
+      last !== undefined &&
+      e.trigger === "schedule" &&
+      last.trigger === "schedule" &&
+      last.status === e.status &&
+      (e.status === "green" || last.summary === e.summary);
+    if (joins) {
+      last.from = first;
+      last.count += e.sampleCount;
+      if (low !== null) last.valueMin = last.valueMin === null ? low : Math.min(last.valueMin, low);
+      if (e.value !== null) last.valueMax = last.valueMax === null ? e.value : Math.max(last.valueMax, e.value);
+      continue;
+    }
+    groups.push({
+      status: e.status,
+      summary: e.summary,
+      from: first,
+      to: e.checkedAt,
+      count: e.sampleCount,
+      valueMin: low,
+      valueMax: e.value,
+      trigger: e.trigger,
+    });
+  }
+  return groups;
 }
 
 // =============================================================================
@@ -560,6 +622,19 @@ export const HEALTH_TREND_BUCKET_HOURS: Record<HealthCheckInterval, number> = {
 /** The line covers the last 24 hours in 15-minute steps. */
 export const HEALTH_TREND_SERIES_HOURS = 24;
 export const HEALTH_TREND_STEP_MINUTES = 15;
+
+/**
+ * Storing results efficiently (owner decision 2026-12-06, option B): only
+ * runs of the same status of the fast checks are merged, and the sizes are
+ * the charts' own, so the charts read the same from merged rows.
+ * Results newer than an hour stay one row per check (newest card, the app's
+ * 3-timeouts rule); up to a day old, one row per 15 minutes (the line's
+ * step); older, one row per 4 hours (the strip's block).
+ */
+export const HEALTH_COMPACT_AFTER_MINUTES = 60;
+export const HEALTH_COMPACT_FINE_MINUTES = HEALTH_TREND_STEP_MINUTES;
+export const HEALTH_COMPACT_COARSE_AFTER_HOURS = HEALTH_TREND_SERIES_HOURS;
+export const HEALTH_COMPACT_COARSE_MINUTES = HEALTH_TREND_BUCKET_HOURS.fast * 60;
 
 export interface HealthTrendChart {
   unit: "ms" | "%" | "min";
@@ -588,6 +663,10 @@ export interface HealthTrendRow {
   /** The charted figure (see HEALTH_TREND_CHARTS); null = none. */
   metric: number | null;
   checkedAt: string;
+  /** Checks a merged row stands for; default 1. */
+  sampleCount?: number;
+  /** When a merged row's run started; default = checkedAt. */
+  firstCheckedAt?: string | null;
 }
 
 export interface HealthTrendBucket {
@@ -639,11 +718,19 @@ export function buildHealthTrends(rows: readonly HealthTrendRow[], now: string):
       if (r.checkId !== def.id) continue;
       const ms = Date.parse(r.checkedAt);
       if (!(ms > fromMs && ms <= nowMs)) continue;
-      total += 1;
-      if (r.status === "green") green += 1;
-      const i = Math.min(count - 1, Math.floor((ms - fromMs) / bucketMs));
-      const b = buckets[i]!;
-      if (b.status === null || STATUS_RANK[r.status] > STATUS_RANK[b.status]) b.status = r.status;
+      // A merged row (same status throughout) counts its checks, only the
+      // share of them inside the window, and marks every block it spans.
+      const n = r.sampleCount ?? 1;
+      const firstMs = r.firstCheckedAt ? Date.parse(r.firstCheckedAt) : ms;
+      const inWindow = firstMs > fromMs || ms === firstMs ? n : (n * (ms - fromMs)) / (ms - firstMs);
+      total += inWindow;
+      if (r.status === "green") green += inWindow;
+      const lastI = Math.min(count - 1, Math.floor((ms - fromMs) / bucketMs));
+      const firstI = Math.max(0, Math.min(lastI, Math.floor((Math.max(firstMs, fromMs + 1) - fromMs) / bucketMs)));
+      for (let i = firstI; i <= lastI; i++) {
+        const b = buckets[i]!;
+        if (b.status === null || STATUS_RANK[r.status] > STATUS_RANK[b.status]) b.status = r.status;
+      }
       if (chart && r.metric !== null && Number.isFinite(r.metric) && ms > seriesFromMs) {
         const step = Math.floor(ms / stepMs) * stepMs;
         const prev = steps.get(step);

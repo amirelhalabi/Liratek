@@ -10,6 +10,8 @@
  *   GET  /trends                every card's 7-day strip + 24-hour line (charts)
  *   GET  /:checkId/history      ?days= (≤ 7), newest first
  *   POST /:checkId/run          "Check now": once a minute per check
+ *   GET  /alerts                phone alerts: set up or not, last send
+ *   POST /alerts/test           "Send test alert" to the owner's WhatsApp
  *
  * Every answer is HTTP 200 + `{ success, data?, error?, code? }` (rule 19c).
  * Grading, the stale rule and the cooldown live in core's
@@ -24,6 +26,7 @@ import {
   healthRunBodySchema,
   type HealthCheckId,
 } from "@liratek/core";
+import { getHealthAlerter } from "../health/alerts.js";
 import { requireSuperAdmin } from "../middleware/auth.js";
 import { validateRequest } from "../middleware/validation.js";
 import { logger } from "../server.js";
@@ -60,6 +63,28 @@ router.get("/trends", (_req, res) => {
     res.json({ success: true, data: getPlatformHealthService().trends(new Date().toISOString()) });
   } catch (error) {
     failed(res, "GET /api/admin/health/trends", error);
+  }
+});
+
+// Phone alerts (health/alerts.ts). Static paths before `/:checkId`.
+router.get("/alerts", (_req, res) => {
+  try {
+    res.json({ success: true, data: getHealthAlerter().status() });
+  } catch (error) {
+    failed(res, "GET /api/admin/health/alerts", error);
+  }
+});
+
+router.post("/alerts/test", async (_req, res) => {
+  try {
+    const result = await getHealthAlerter().sendTest();
+    if (result.success) {
+      res.json({ success: true, data: { messageId: result.messageId ?? null } });
+    } else {
+      res.json({ success: false, code: "ALERT_NOT_SENT", error: result.error ?? "The test alert was not sent" });
+    }
+  } catch (error) {
+    failed(res, "POST /api/admin/health/alerts/test", error);
   }
 });
 

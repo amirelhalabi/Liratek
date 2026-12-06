@@ -21,6 +21,10 @@
 
 import {
   HEALTH_APP_TIMEOUTS_FOR_RED,
+  HEALTH_COMPACT_AFTER_MINUTES,
+  HEALTH_COMPACT_COARSE_AFTER_HOURS,
+  HEALTH_COMPACT_COARSE_MINUTES,
+  HEALTH_COMPACT_FINE_MINUTES,
   HEALTH_CHECKS,
   HEALTH_HISTORY_MAX_DAYS,
   HEALTH_INTERVAL_MINUTES,
@@ -43,10 +47,12 @@ import {
   type HealthStatus,
   type PlatformHealthSummary,
 } from "../constants/platformHealth.js";
+import { HEALTH_ALERT_LOOKBACK, type HealthAlertSample } from "../constants/healthAlerts.js";
 import {
   getHealthCheckResultRepository,
   type HealthCheckResultRepository,
   type HealthCheckResultRow,
+  type HealthResultMerge,
 } from "../repositories/HealthCheckResultRepository.js";
 import { createChildLogger } from "../utils/logger.js";
 
@@ -55,7 +61,7 @@ const healthLogger = createChildLogger({ module: "platform-health" });
 /** The repository surface this service uses (a fake in tests). */
 export type HealthResultStore = Pick<
   HealthCheckResultRepository,
-  "insert" | "history" | "recent" | "pruneBefore" | "trendRowsSince"
+  "insert" | "history" | "recent" | "pruneBefore" | "trendRowsSince" | "rowsBetween" | "applyMerges"
 >;
 
 export type HealthProbeErrorKind = "not_connected" | "timeout" | "unexpected";
@@ -177,6 +183,77 @@ function trendMetric(checkId: string, value: number | null, details: string | nu
   }
 }
 
+/** `details_json` carrying `metric` as the charted figure (see trendMetric). */
+function withTrendMetric(checkId: string, details: string | null, metric: number | null): string | null {
+  if (checkId !== "fly_machine" || metric === null) return details;
+  let parsed: Record<string, unknown> = {};
+  try {
+    const p = details ? (JSON.parse(details) as unknown) : {};
+    if (p && typeof p === "object" && !Array.isArray(p)) parsed = p as Record<string, unknown>;
+  } catch {
+    // Unreadable details: keep only the figure.
+  }
+  return JSON.stringify({ ...parsed, memoryUsedPct: metric });
+}
+
+const maxOf = (xs: Array<number | null>): number | null =>
+  xs.reduce<number | null>((m, x) => (x === null ? m : m === null ? x : Math.max(m, x)), null);
+const minOf = (xs: Array<number | null>): number | null =>
+  xs.reduce<number | null>((m, x) => (x === null ? m : m === null ? x : Math.min(m, x)), null);
+
+/**
+ * The merges for one check's rows (oldest first): neighbours with the same
+ * status and failure kind in the same block (15 minutes up to a day old,
+ * 4 hours after) become one row. Manual runs are never merged. Pure.
+ */
+export function planHealthMerges(
+  checkId: string,
+  rows: readonly HealthCheckResultRow[],
+  now: string,
+): HealthResultMerge[] {
+  const coarseBefore = Date.parse(now) - HEALTH_COMPACT_COARSE_AFTER_HOURS * 3_600_000;
+  const keyOf = (r: HealthCheckResultRow): string | null => {
+    if (r.trigger !== "schedule") return null;
+    const ms = Date.parse(r.checked_at);
+    const size = (ms < coarseBefore ? HEALTH_COMPACT_COARSE_MINUTES : HEALTH_COMPACT_FINE_MINUTES) * 60_000;
+    const start = Date.parse(r.first_checked_at ?? r.checked_at);
+    return `${size}:${Math.floor(start / size)}:${r.status}:${rowFailure(r) ?? ""}`;
+  };
+
+  const merges: HealthResultMerge[] = [];
+  let run: HealthCheckResultRow[] = [];
+  let runKey: string | null = null;
+  const flush = () => {
+    if (run.length > 1) {
+      const last = run[run.length - 1]!;
+      const metrics = run.map((r) => trendMetric(checkId, r.value, r.details_json));
+      merges.push({
+        ids: run.map((r) => r.id),
+        status: last.status,
+        value: maxOf(run.map((r) => r.value)),
+        valueMin: minOf(run.map((r) => r.value_min ?? r.value)),
+        summary: last.summary,
+        detailsJson: withTrendMetric(checkId, last.details_json, maxOf(metrics)),
+        durationMs: Math.max(...run.map((r) => r.duration_ms)),
+        sampleCount: run.reduce((n, r) => n + r.sample_count, 0),
+        firstCheckedAt: run[0]!.first_checked_at ?? run[0]!.checked_at,
+        checkedAt: last.checked_at,
+      });
+    }
+    run = [];
+    runKey = null;
+  };
+  for (const r of rows) {
+    const key = keyOf(r);
+    if (key === null || key !== runKey) flush();
+    if (key === null) continue;
+    run.push(r);
+    runKey = key;
+  }
+  flush();
+  return merges;
+}
+
 export class PlatformHealthService {
   /** Last manual run per check (ms). One machine, so memory is enough. */
   private readonly lastManualRun = new Map<HealthCheckId, number>();
@@ -276,6 +353,9 @@ export class PlatformHealthService {
       value: r.value,
       summary: r.summary,
       trigger: r.trigger,
+      sampleCount: r.sample_count,
+      firstCheckedAt: r.first_checked_at,
+      valueMin: r.value_min,
     }));
   }
 
@@ -287,8 +367,39 @@ export class PlatformHealthService {
       status: r.status,
       metric: trendMetric(r.check_id, r.value, r.details_json),
       checkedAt: r.checked_at,
+      sampleCount: r.sample_count,
+      firstCheckedAt: r.first_checked_at,
     }));
     return buildHealthTrends(rows, now);
+  }
+
+  /** One check's latest stored results, newest first, for the phone alerts. */
+  alertSamples(checkId: HealthCheckId): HealthAlertSample[] {
+    return this.store.recent(checkId, HEALTH_ALERT_LOOKBACK).map((r) => ({
+      status: r.status,
+      trigger: r.trigger,
+      sampleCount: r.sample_count,
+      summary: r.summary,
+    }));
+  }
+
+  /**
+   * Merges the fast checks' results older than an hour (see
+   * planHealthMerges); returns how many rows it removed. Running it again
+   * at once changes nothing.
+   */
+  compact(now: string): number {
+    const nowMs = Date.parse(now);
+    const since = new Date(nowMs - HEALTH_RETENTION_DAYS * 86_400_000).toISOString();
+    const before = new Date(nowMs - HEALTH_COMPACT_AFTER_MINUTES * 60_000).toISOString();
+    let removed = 0;
+    for (const def of HEALTH_CHECKS) {
+      if (def.interval !== "fast") continue;
+      const merges = planHealthMerges(def.id, this.store.rowsBetween(def.id, since, before), now);
+      this.store.applyMerges(merges);
+      removed += merges.reduce((n, m) => n + m.ids.length - 1, 0);
+    }
+    return removed;
   }
 
   /** Deletes results older than 30 days; returns how many. */

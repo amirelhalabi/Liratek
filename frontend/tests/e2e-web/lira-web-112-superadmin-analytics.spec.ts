@@ -163,13 +163,16 @@ test.describe("LIRA-412 — superadmin Analytics", () => {
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
-    // ── Expand → the last 7 days ──
+    // ── Show history → the last 7 days, in a dialog ──
     await backups.getByRole("button", { name: "Show history" }).click();
-    const history = backups.getByRole("list", { name: "Last 7 days" });
+    const dialog = page.getByRole("dialog", { name: /Backups/ });
+    const history = dialog.getByRole("list", { name: "Last 7 days" });
     await expect(history.getByRole("listitem").first()).toContainText(redSummary);
     const older = history.getByRole("listitem").filter({ hasText: olderSummary });
     await expect(older).toContainText("Healthy");
     await expect(older).toContainText("Check now"); // trigger: manual
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
     // ── Check now → the server says checks are off ──
     const shops = card("shops");

@@ -23,6 +23,7 @@ export * from "./services/SupportKeyService.js";
 // LIRA-412 superadmin platform health: the pure grading table (also in
 // browser.ts) + the platform-only results repository and service.
 export * from "./constants/platformHealth.js";
+export * from "./constants/healthAlerts.js";
 export * from "./constants/platformCosts.js";
 export * from "./repositories/HealthCheckResultRepository.js";
 export * from "./services/PlatformHealthService.js";
@@ -125,6 +126,7 @@ export * from "./utils/transactionListFilter.js";
 export * from "./utils/cashFlow.js";
 // LIRA-333 — the one WhatsApp phone rule (FR-014/015).
 export * from "./utils/whatsappPhone.js";
+export * from "./utils/whatsappCloud.js";
 export * from "./utils/transactionRowDisplay.js";
 // LIRA-302 — catalog cart payload (web + phone) and the USD/LBP rate reader (pure).
 export * from "./utils/catalogSale.js";

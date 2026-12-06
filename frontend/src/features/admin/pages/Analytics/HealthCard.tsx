@@ -4,9 +4,9 @@
  * since", or "No result yet"), a link to the service's own page, "Check
  * now", and the 7-day history behind a toggle.
  */
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronUp, ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, History, RefreshCw, X } from "lucide-react";
 import type { HealthCheckTrend, HealthCheckView } from "@liratek/core";
 import { useFormat } from "@/i18n/useFormat";
 import { parseDbDate } from "@/shared/utils/parseDbDate";
@@ -65,7 +65,9 @@ export function HealthCard({
       date: formatDateTime(parseDbDate(check.checkedAt)),
     });
   } else {
-    when = t("analytics.lastChecked", { when: formatHealthAgo(check.checkedAt, t) });
+    when = t("analytics.lastChecked", {
+      when: formatHealthAgo(check.checkedAt, t),
+    });
   }
 
   const titleId = `health-card-${check.id}`;
@@ -121,16 +123,12 @@ export function HealthCard({
         </button>
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-600 text-xs text-slate-300 hover:bg-slate-700 transition-colors"
         >
-          {open ? (
-            <ChevronUp size={14} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={14} aria-hidden="true" />
-          )}
-          {open ? t("analytics.hideHistory") : t("analytics.showHistory")}
+          <History size={14} aria-hidden="true" />
+          {t("analytics.showHistory")}
         </button>
         <a
           href={check.link}
@@ -144,13 +142,62 @@ export function HealthCard({
       </div>
 
       {open && (
-        <div>
-          <p className="text-xs text-slate-400 mb-2">
-            {t("analytics.history.title")}
-          </p>
+        <HistoryDialog
+          title={`${check.label} — ${t("analytics.history.title")}`}
+          onClose={() => setOpen(false)}
+        >
           <HealthHistory checkId={check.id} />
-        </div>
+        </HistoryDialog>
       )}
     </article>
+  );
+}
+
+/** The 7-day history in a dialog: Escape, the backdrop or Close shut it. */
+function HistoryDialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("admin");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] shadow-2xl overflow-hidden flex flex-col"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700">
+          <h3 className="text-lg font-bold text-white">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("analytics.history.close")}
+            autoFocus
+            className="text-slate-500 hover:text-white transition-colors"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="p-4 overflow-y-auto">{children}</div>
+      </div>
+    </div>
   );
 }

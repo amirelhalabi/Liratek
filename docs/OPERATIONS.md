@@ -267,6 +267,45 @@ Note: `VERCEL_TOKEN` and the `LITESTREAM_*` keys can write, because they are
 also used for tenant domains and backups. The health checks only read with
 them.
 
+### WhatsApp alerts (optional)
+
+When a check turns red or amber, or is healthy again, the server sends one
+WhatsApp message to the owner. A fast check must show the new status twice in
+a row (~10 min; an app timeout ~20 min), a daily check once. Grey (no answer)
+never alerts. After a message a check is quiet for 30 min. **It cannot report
+the server itself being down**: the timer runs on the Fly machine.
+
+The sender is the platform's own WhatsApp Business number, set in Meta's
+WhatsApp Cloud API — never a shop's number. The owner does these steps:
+
+1. **Meta app.** developers.facebook.com › My Apps › Create app › type
+   Business › add the **WhatsApp** product. Meta gives a free **test number**
+   to start; a real number can be added later.
+2. **Recipient.** WhatsApp › API Setup › "To" › add your own phone number and
+   confirm the code WhatsApp sends you. (The test number only sends to numbers
+   added here.) Note the sender's **Phone number ID** on the same page.
+3. **Token that does not expire.** The token on the API Setup page lasts
+   about a day; alerts would stop silently. Instead: business.facebook.com ›
+   Settings › Users › **System users** › Add (role Employee) › Add assets ›
+   the app › then **Generate token** with only **`whatsapp_business_messaging`**
+   and expiry **Never**.
+4. **Template.** WhatsApp Manager › Message templates › Create › category
+   **Utility**, name `health_alert`, language English, body
+   `LiraTek health alert: {{1}}. Open Analytics for details.` (Meta refuses a
+   body that ends with a variable). Wait for approval (minutes to hours). Until
+   then `hello_world` (Meta's ready template, language `en_US`) proves delivery
+   but carries no alert text.
+5. **Secrets**, in your own terminal (values never in chat or git):
+
+```bash
+yarn api secrets set --stage HEALTH_ALERT_WHATSAPP_TOKEN=… HEALTH_ALERT_WHATSAPP_PHONE_NUMBER_ID=… HEALTH_ALERT_WHATSAPP_TO=… HEALTH_ALERT_WHATSAPP_TEMPLATE=health_alert HEALTH_ALERT_WHATSAPP_TEMPLATE_LANG=en
+yarn api secrets deploy
+```
+
+All four required keys or none: a partial set stays off and logs an error.
+Analytics shows "WhatsApp alerts: on — to …1234", the last send's result
+(e.g. an expired token), and **Send test alert**.
+
 ---
 
 ## Backups

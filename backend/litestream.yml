@@ -26,6 +26,19 @@ snapshot:
   interval: 24h
   retention: 192h
 
+# R2 request cost (2026-12-06). Cloudflare showed ~121,000 ListObjects a day
+# against ~4,600 uploads: Litestream 0.5.17's L0 retention sweep lists the
+# replica for EVERY database every 15 s (the default), idle or not
+# (litestream issues #1468/#1633; bounded upstream by PR #1577, merged after
+# 0.5.19, so not in any release yet). At ~12 databases that alone is over the
+# 1 M free Class A operations a month (projected ~$13.50/month).
+# Sweeping every 5 minutes cuts it ~20× (≈6,000/day, inside the free tier).
+# Safe: it only decides when already-compacted L0 files are deleted, so they
+# linger up to ~10 min instead of ~5. Replication (sync-interval 1 s, i.e.
+# worst-case loss of seconds) and the 7-day restore window are unchanged.
+# Global key; `yarn api:deploy` verifies Litestream is replicating after.
+l0-retention-check-interval: 5m
+
 dbs:
   - path: ${DATABASE_PATH}
 

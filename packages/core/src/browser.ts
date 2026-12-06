@@ -123,6 +123,7 @@ export * from "./utils/phoneNumber.js";
 
 // LIRA-333 — the one WhatsApp phone rule (FR-014/015); pure, no imports.
 export * from "./utils/whatsappPhone.js";
+export * from "./utils/whatsappCloud.js";
 
 // Primary cash drawer names (OMT_System/Whish_System) — pure `as const`
 // tuple + one pure function, no Node.js deps. DrawerTopUpModal.tsx (the
@@ -611,4 +612,5 @@ export type {
 // table and the response shapes (PlatformHealthSummary, HealthCheckView,
 // HealthHistoryEntry). Pure leaf with no imports (rule 29).
 export * from "./constants/platformHealth.js";
+export * from "./constants/healthAlerts.js";
 export * from "./constants/platformCosts.js";

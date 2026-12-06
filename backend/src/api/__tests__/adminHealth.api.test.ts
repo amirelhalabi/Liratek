@@ -229,7 +229,16 @@ describe("GET /api/admin/health/:checkId/history", () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0]).toMatchObject({ status: "red", value: 88, summary: "Disk 88% used — over 85%", trigger: "manual" });
-    expect(Object.keys(res.body.data[0]).sort()).toEqual(["checkedAt", "status", "summary", "trigger", "value"]);
+    expect(Object.keys(res.body.data[0]).sort()).toEqual([
+      "checkedAt",
+      "firstCheckedAt",
+      "sampleCount",
+      "status",
+      "summary",
+      "trigger",
+      "value",
+      "valueMin",
+    ]);
   });
 
   it("an unknown check is UNKNOWN_CHECK; a bad days value is refused (HTTP 200)", async () => {
@@ -261,5 +270,58 @@ describe("no secret anywhere", () => {
       expect(rows).not.toContain(v);
     }
     expect(bodies.length).toBeGreaterThan(5);
+  });
+});
+
+describe("phone alerts (WhatsApp)", () => {
+  const ALERT_ENV = {
+    HEALTH_ALERT_WHATSAPP_TOKEN: "sentinel-alert-token-77778888",
+    HEALTH_ALERT_WHATSAPP_PHONE_NUMBER_ID: "555000",
+    HEALTH_ALERT_WHATSAPP_TO: "81077357",
+    HEALTH_ALERT_WHATSAPP_TEMPLATE: "health_alert",
+  };
+  afterEach(() => {
+    for (const k of Object.keys(ALERT_ENV)) delete process.env[k];
+    jest.restoreAllMocks();
+  });
+
+  it("a shop admin is refused", async () => {
+    const t = await token("a_admin");
+    expect((await get("/api/admin/health/alerts", t)).status).toBe(403);
+    expect((await post("/api/admin/health/alerts/test", t)).status).toBe(403);
+  });
+
+  it("off when not set up; the test send says what is missing", async () => {
+    const res = await get("/api/admin/health/alerts");
+    expect(res.body).toEqual({
+      success: true,
+      data: { state: "off", missing: [], toLast4: null, template: null, lastSend: null },
+    });
+    const test = await post("/api/admin/health/alerts/test");
+    expect(test.status).toBe(200);
+    expect(test.body.success).toBe(false);
+    expect(test.body.error).toMatch(/^Phone alerts are not set up: missing HEALTH_ALERT_WHATSAPP_TOKEN/);
+  });
+
+  it("Send test alert reaches WhatsApp; the status shows the result, never the token", async () => {
+    Object.assign(process.env, ALERT_ENV);
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ messages: [{ id: "wamid.T" }] }), { status: 200 }),
+    );
+    const test = await post("/api/admin/health/alerts/test");
+    expect(test.body).toEqual({ success: true, data: { messageId: "wamid.T" } });
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://graph.facebook.com/v21.0/555000/messages");
+    expect(JSON.parse(init.body as string)).toMatchObject({ to: "96181077357", type: "template" });
+
+    const status = await get("/api/admin/health/alerts");
+    expect(status.body.data).toMatchObject({
+      state: "on",
+      toLast4: "7357",
+      template: "health_alert",
+      lastSend: { kind: "test", ok: true, error: null },
+    });
+    expect(JSON.stringify(status.body)).not.toContain("sentinel-alert-token");
+    expect(JSON.stringify(test.body)).not.toContain("sentinel-alert-token");
   });
 });

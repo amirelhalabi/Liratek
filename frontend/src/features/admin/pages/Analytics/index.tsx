@@ -13,6 +13,7 @@ import {
 } from "../../hooks/usePlatformHealth";
 import { CostsSection } from "./CostsSection";
 import { HealthCard } from "./HealthCard";
+import { PhoneAlertsLine } from "./PhoneAlertsLine";
 import { HealthStatusBadge } from "./HealthStatusBadge";
 import { HEALTH_ICONS, HEALTH_TEXT_CLASSES } from "./healthStatus";
 
@@ -122,6 +123,7 @@ export function AnalyticsPage() {
       ) : (
         <>
           <OverallLine overall={data.overall} />
+          <PhoneAlertsLine />
           <div className="grid gap-x-6 gap-y-8 2xl:grid-cols-2">
             {HEALTH_CHECK_GROUPS.map((g) => (
               <HealthGroup

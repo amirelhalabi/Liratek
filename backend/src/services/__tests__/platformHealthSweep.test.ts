@@ -18,6 +18,7 @@ jest.mock("../../health/platformHealthRunner.js", () => ({
 
 import {
   HEALTH_SWEEP_BOOT_DELAY_MS,
+  HEALTH_SWEEP_COMPACT_MS,
   HEALTH_SWEEP_FAST_MS,
   HEALTH_SWEEP_SLOW_MS,
   startPlatformHealthSweep,
@@ -30,6 +31,8 @@ const SLOW = ["domain", "google_signin", "shops"];
 
 let calls: Array<{ ids: string[]; trigger: string }>;
 let prunes: number;
+let compacts: number;
+let alerted: string[][];
 
 function deps(run?: HealthSweepDeps["run"]): HealthSweepDeps {
   return {
@@ -43,6 +46,13 @@ function deps(run?: HealthSweepDeps["run"]): HealthSweepDeps {
       prunes++;
       return 0;
     },
+    compact: () => {
+      compacts++;
+      return 0;
+    },
+    alert: async (ids) => {
+      alerted.push([...ids]);
+    },
   };
 }
 
@@ -54,6 +64,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   calls = [];
   prunes = 0;
+  compacts = 0;
+  alerted = [];
 });
 
 afterEach(() => {
@@ -142,4 +154,50 @@ it("never starts a fast round while the previous one is still running", async ()
   await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_BOOT_DELAY_MS + HEALTH_SWEEP_FAST_MS * 3);
   await flush();
   expect(started).toBe(1);
+});
+
+it("merges old results after the boot delay and then every hour", async () => {
+  expect(HEALTH_SWEEP_COMPACT_MS).toBe(60 * 60_000);
+  startPlatformHealthSweep(deps(), true);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_BOOT_DELAY_MS);
+  await flush();
+  expect(compacts).toBe(1);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_COMPACT_MS);
+  await flush();
+  expect(compacts).toBe(2);
+  stopPlatformHealthSweep();
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_COMPACT_MS * 3);
+  expect(compacts).toBe(2);
+});
+
+it("a failed merge never stops the checks", async () => {
+  const d = deps();
+  d.compact = () => {
+    throw new Error("db busy");
+  };
+  startPlatformHealthSweep(d, true);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_BOOT_DELAY_MS + HEALTH_SWEEP_COMPACT_MS);
+  await flush();
+  expect(calls.filter((c) => c.ids[0] === "app").length).toBeGreaterThanOrEqual(2);
+});
+
+it("after every round, the round's checks go to the phone alerts", async () => {
+  startPlatformHealthSweep(deps(), true);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_BOOT_DELAY_MS);
+  await flush();
+  expect(alerted).toEqual([FAST, SLOW]);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_FAST_MS);
+  await flush();
+  expect(alerted).toEqual([FAST, SLOW, FAST]);
+});
+
+it("a failing alert never stops the checks", async () => {
+  const d = deps();
+  d.alert = async () => {
+    throw new Error("whatsapp down");
+  };
+  startPlatformHealthSweep(d, true);
+  await jest.advanceTimersByTimeAsync(HEALTH_SWEEP_BOOT_DELAY_MS + HEALTH_SWEEP_FAST_MS);
+  await flush();
+  expect(calls.filter((c) => c.ids[0] === "app")).toHaveLength(2);
 });

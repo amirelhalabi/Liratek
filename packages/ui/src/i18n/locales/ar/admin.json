@@ -239,7 +239,14 @@
       "trigger": {
         "manual": "افحص الآن",
         "schedule": "تلقائي"
-      }
+      },
+      "close": "إغلاق",
+      "checks_zero": "لا فحوصات",
+      "checks_one": "فحص واحد",
+      "checks_two": "فحصان",
+      "checks_few": "{{count}} فحوصات",
+      "checks_many": "{{count}} فحصاً",
+      "checks_other": "{{count}} فحص"
     },
     "banner_zero": "لا خدمات تحتاج انتباهاً",
     "banner_one": "خدمة واحدة تحتاج انتباهاً",
@@ -289,6 +296,19 @@
       "checkedAt": "قُرئت {{time}}",
       "share": "حصة كل خدمة من تكاليف هذا الشهر",
       "estimateHint": "التقديرات محسوبة من الاستخدام والأسعار المنشورة؛ الفاتورة في صفحة الخدمة نفسها هي الرقم الحقيقي."
+    },
+    "alerts": {
+      "off": "تنبيهات واتساب: متوقفة — اضبط أسرار HEALTH_ALERT_WHATSAPP_* على الخادم",
+      "partial": "تنبيهات واتساب: متوقفة — ينقص {{missing}}",
+      "on": "تنبيهات واتساب: مفعّلة — إلى …{{last4}}",
+      "lastOk": "آخر {{kind}} أُرسل {{time}}",
+      "lastFailed": "فشل آخر {{kind}} {{time}}: {{error}}",
+      "kind": {
+        "alert": "تنبيه",
+        "test": "اختبار"
+      },
+      "sendTest": "أرسل تنبيهاً تجريبياً",
+      "sending": "جارٍ الإرسال..."
     }
   },
   "supportAccess": {

@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   HEALTH_CHECKS,
   type HealthCheckId,
+  type HealthAlertStatus,
   type HealthCheckTrend,
   type HealthCheckView,
   type HealthHistoryEntry,
@@ -27,11 +28,15 @@ const mockGetHealth = jest.fn<Promise<PlatformHealthSummary>, []>();
 const mockGetHistory = jest.fn<Promise<HealthHistoryEntry[]>, [HealthCheckId]>();
 const mockRun = jest.fn<Promise<HealthCheckView>, [HealthCheckId]>();
 const mockGetTrends = jest.fn<Promise<HealthCheckTrend[]>, []>();
+const mockGetAlerts = jest.fn<Promise<HealthAlertStatus>, []>();
+const mockSendTestAlert = jest.fn<Promise<{ messageId: string | null }>, []>();
 jest.mock("@/api/backendApi", () => ({
   getPlatformHealth: () => mockGetHealth(),
   getHealthHistory: (id: HealthCheckId) => mockGetHistory(id),
   runHealthCheck: (id: HealthCheckId) => mockRun(id),
   getHealthTrends: () => mockGetTrends(),
+  getHealthAlertStatus: () => mockGetAlerts(),
+  sendHealthTestAlert: () => mockSendTestAlert(),
   // Costs have their own spec (CostsSection.test.tsx); here they never answer.
   getPlatformCosts: () => new Promise(() => {}),
 }));
@@ -116,6 +121,7 @@ function renderPage() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetTrends.mockResolvedValue([]);
+  mockGetAlerts.mockResolvedValue({ state: "off", missing: [], toLast4: null, template: null, lastSend: null });
 });
 
 function trend(id: HealthCheckId, over: Partial<HealthCheckTrend> = {}): HealthCheckTrend {
@@ -199,7 +205,7 @@ describe("AnalyticsPage", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("expanding a card shows its last 7 days", async () => {
+  it("Show history opens the last 7 days in a dialog; Escape and Close shut it", async () => {
     mockGetHealth.mockResolvedValue(MIXED);
     mockGetHistory.mockResolvedValue([
       {
@@ -208,6 +214,9 @@ describe("AnalyticsPage", () => {
         value: 95,
         summary: "Backups 95 min behind",
         trigger: "schedule",
+        sampleCount: 1,
+        firstCheckedAt: null,
+        valueMin: null,
       },
       {
         checkedAt: minutesAgo(65),
@@ -215,6 +224,9 @@ describe("AnalyticsPage", () => {
         value: 3,
         summary: "Backups 3 min behind",
         trigger: "manual",
+        sampleCount: 1,
+        firstCheckedAt: null,
+        valueMin: null,
       },
     ]);
     renderPage();
@@ -223,14 +235,72 @@ describe("AnalyticsPage", () => {
     expect(mockGetHistory).not.toHaveBeenCalled();
 
     fireEvent.click(within(backups).getByRole("button", { name: "Show history" }));
+    const dialog = await screen.findByRole("dialog", { name: /Backups/ });
+    // A dialog, not an inline section inside the card.
+    expect(within(backups).queryByRole("list", { name: "Last 7 days" })).not.toBeInTheDocument();
     await waitFor(() => expect(mockGetHistory).toHaveBeenCalledWith("backups"));
-    const list = await within(backups).findByRole("list", { name: "Last 7 days" });
+    const list = await within(dialog).findByRole("list", { name: "Last 7 days" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Backups 95 min behind");
     expect(rows[0]).toHaveTextContent("Problem");
     expect(rows[1]).toHaveTextContent("Backups 3 min behind");
     expect(rows[1]).toHaveTextContent("Healthy");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(within(backups).getByRole("button", { name: "Show history" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("folds a run of healthy results into one line with its count and range", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    const green = (m: number, value: number, over: Partial<HealthHistoryEntry> = {}): HealthHistoryEntry => ({
+      checkedAt: minutesAgo(m),
+      status: "green",
+      value,
+      summary: `Up — ${value} ms`,
+      trigger: "schedule",
+      sampleCount: 1,
+      firstCheckedAt: null,
+      valueMin: null,
+      ...over,
+    });
+    mockGetHistory.mockResolvedValue([
+      green(5, 310),
+      green(10, 290),
+      // A stored 15-minute row standing for 3 checks.
+      green(20, 350, { sampleCount: 3, firstCheckedAt: minutesAgo(30), valueMin: 280 }),
+      {
+        checkedAt: minutesAgo(35),
+        status: "red",
+        value: null,
+        summary: "Down — HTTP 502",
+        trigger: "schedule",
+        sampleCount: 2,
+        firstCheckedAt: minutesAgo(40),
+        valueMin: null,
+      },
+      green(45, 300),
+    ]);
+    renderPage();
+    await screen.findByTestId("health-overall");
+    fireEvent.click(within(card("Backups")).getByRole("button", { name: "Show history" }));
+    const dialog = await screen.findByRole("dialog", { name: /Backups/ });
+    const list = await within(dialog).findByRole("list", { name: "Last 7 days" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Healthy");
+    expect(rows[0]).toHaveTextContent("5 checks");
+    expect(rows[0]).toHaveTextContent("280–350");
+    // One check's own text is not shown for a group of many.
+    expect(rows[0]).not.toHaveTextContent("Up — 310 ms");
+    expect(rows[1]).toHaveTextContent("Down — HTTP 502");
+    expect(rows[1]).toHaveTextContent("2 checks");
+    expect(rows[2]).toHaveTextContent("Up — 300 ms");
+    expect(rows[2]).not.toHaveTextContent("checks");
   });
 
   it("Check now runs the check and refreshes the cards", async () => {
@@ -338,3 +408,44 @@ describe("AnalyticsPage", () => {
     expect(headings).toEqual(["LiraTek", "Server · Fly.io", "Backups · Cloudflare R2", "Deploys · Vercel & GitHub", "Domain & sign-in", "Costs this month"]);
   });
 });
+
+describe("phone alerts line", () => {
+  const OFF: HealthAlertStatus = { state: "off", missing: [], toLast4: null, template: null, lastSend: null };
+
+  it("says alerts are off and how to set them up; no test button", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockGetAlerts.mockResolvedValue(OFF);
+    renderPage();
+    const line = await screen.findByTestId("health-alerts");
+    await waitFor(() => expect(line).toHaveTextContent("WhatsApp alerts: off"));
+    expect(within(line).queryByRole("button", { name: "Send test alert" })).not.toBeInTheDocument();
+  });
+
+  it("names the missing settings when half set up", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockGetAlerts.mockResolvedValue({ ...OFF, state: "partial", missing: ["HEALTH_ALERT_WHATSAPP_TEMPLATE"] });
+    renderPage();
+    const line = await screen.findByTestId("health-alerts");
+    await waitFor(() => expect(line).toHaveTextContent("HEALTH_ALERT_WHATSAPP_TEMPLATE"));
+  });
+
+  it("on: shows the number's last digits and the last send; Send test alert sends", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockGetAlerts.mockResolvedValue({
+      state: "on",
+      missing: [],
+      toLast4: "7357",
+      template: "health_alert",
+      lastSend: { kind: "alert", at: minutesAgo(10), ok: false, error: "Template not approved" },
+    });
+    mockSendTestAlert.mockResolvedValue({ messageId: "wamid.1" });
+    renderPage();
+    const line = await screen.findByTestId("health-alerts");
+    await waitFor(() => expect(line).toHaveTextContent("WhatsApp alerts: on — to …7357"));
+    expect(line).toHaveTextContent("Template not approved");
+    fireEvent.click(within(line).getByRole("button", { name: "Send test alert" }));
+    await waitFor(() => expect(mockSendTestAlert).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockGetAlerts.mock.calls.length).toBeGreaterThanOrEqual(2));
+  });
+});
+

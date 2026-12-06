@@ -39,9 +39,17 @@ class FakeStore implements HealthResultStore {
       checked_at: d.checkedAt,
       created_at: d.checkedAt,
       updated_at: d.checkedAt,
+      sample_count: 1,
+      first_checked_at: null,
+      value_min: null,
     });
     return id;
   }
+  // Compaction runs against the real repository (PlatformHealthService.compaction.test.ts).
+  rowsBetween(): HealthCheckResultRow[] {
+    return [];
+  }
+  applyMerges(): void {}
   private sorted(): HealthCheckResultRow[] {
     return [...this.rows].sort((a, b) =>
       a.checked_at === b.checked_at ? b.id - a.id : a.checked_at < b.checked_at ? 1 : -1,
@@ -249,6 +257,9 @@ describe("history and prune", () => {
     expect(h.map((e) => e.value)).toEqual([3, 2]);
     expect(h[0]).toEqual({
       checkedAt: at(-1),
+      firstCheckedAt: null,
+      sampleCount: 1,
+      valueMin: null,
       status: "green",
       value: 3,
       summary: "Disk 3% used",

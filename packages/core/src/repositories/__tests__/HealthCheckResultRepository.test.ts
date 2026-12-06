@@ -141,6 +141,14 @@ describe("HealthCheckResultRepository", () => {
       ["fly_volume", 3],
       ["backups", 9],
     ]);
-    expect(Object.keys(rows[0]!).sort()).toEqual(["check_id", "checked_at", "details_json", "status", "value"]);
+    expect(Object.keys(rows[0]!).sort()).toEqual([
+      "check_id",
+      "checked_at",
+      "details_json",
+      "first_checked_at",
+      "sample_count",
+      "status",
+      "value",
+    ]);
   });
 });
