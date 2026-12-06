@@ -32,6 +32,8 @@ jest.mock("@/api/backendApi", () => ({
   getHealthHistory: (id: HealthCheckId) => mockGetHistory(id),
   runHealthCheck: (id: HealthCheckId) => mockRun(id),
   getHealthTrends: () => mockGetTrends(),
+  // Costs have their own spec (CostsSection.test.tsx); here they never answer.
+  getPlatformCosts: () => new Promise(() => {}),
 }));
 
 const NOW = Date.now();
@@ -333,6 +335,6 @@ describe("AnalyticsPage", () => {
     ]);
     expect(within(backupsGroup).getAllByText("Problem")[0]).toBeInTheDocument();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["LiraTek", "Server · Fly.io", "Backups · Cloudflare R2", "Deploys · Vercel & GitHub", "Domain & sign-in"]);
+    expect(headings).toEqual(["LiraTek", "Server · Fly.io", "Backups · Cloudflare R2", "Deploys · Vercel & GitHub", "Domain & sign-in", "Costs this month"]);
   });
 });

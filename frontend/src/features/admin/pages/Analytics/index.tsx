@@ -11,6 +11,7 @@ import {
   useHealthTrendsQuery,
   usePlatformHealthQuery,
 } from "../../hooks/usePlatformHealth";
+import { CostsSection } from "./CostsSection";
 import { HealthCard } from "./HealthCard";
 import { HealthStatusBadge } from "./HealthStatusBadge";
 import { HEALTH_ICONS, HEALTH_TEXT_CLASSES } from "./healthStatus";
@@ -133,6 +134,7 @@ export function AnalyticsPage() {
               />
             ))}
           </div>
+          <CostsSection />
         </>
       )}
     </div>

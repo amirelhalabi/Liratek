@@ -2,12 +2,18 @@
  * LIRA-412 probe `domain` — is liratek.shop far from expiring, and do the
  * records the platform needs still resolve?
  *
- *  - Expiry: RDAP `events[eventAction=expiration].eventDate`, asked of the
+ *  - Expiry, when `SPACESHIP_API_KEY` + `SPACESHIP_API_SECRET` are set: the
+ *    registrar's own API, `GET https://spaceship.dev/api/v1/domains/<domain>`
+ *    (`domains:read`) → `expirationDate`. Needed because the .shop registry
+ *    answers Fly 429 on RDAP and its WHOIS (port 43) does not answer at all
+ *    (both seen 2026-12-06). Limit: 5 reads per domain per 300 s.
+ *  - Otherwise RDAP `events[eventAction=expiration].eventDate`, asked of the
  *    TLD's own registry, whose address comes from IANA's RDAP bootstrap file
  *    (`https://data.iana.org/rdap/dns.json`). The shared rdap.org proxy
  *    answered 429 from Fly (2026-12-06), so it is only the fallback when the
- *    bootstrap cannot be read or has no entry. No credential — the spec's
- *    fallback, since no Spaceship token exists.
+ *    bootstrap cannot be read or has no entry.
+ *  - A failed expiry read does not hide DNS: the value carries
+ *    `daysLeft: null` and the reason, and DNS is still checked and graded.
  *  - DNS: the apex, `www`, `api` and one live shop's subdomain resolve
  *    through public DNS (`dns.promises.resolve`, which follows CNAMEs).
  *    ENOTFOUND / ENODATA / an empty answer = missing (graded red); any other
@@ -58,15 +64,47 @@ function expiration(body: unknown): number {
   throw new HealthProbeError("unexpected", "RDAP answer has no expiration date");
 }
 
+const SPACESHIP_API = "https://spaceship.dev/api/v1";
+
+/** The domain's expiry from Spaceship when its key is set, else from RDAP. */
+async function expiryMs(ctx: ProbeContext, domain: string): Promise<number> {
+  const key = ctx.env.SPACESHIP_API_KEY;
+  const secret = ctx.env.SPACESHIP_API_SECRET;
+  if (key && secret) {
+    let body: unknown;
+    try {
+      body = await getJson(ctx, `${SPACESHIP_API}/domains/${encodeURIComponent(domain)}`, {
+        "X-API-Key": key,
+        "X-API-Secret": secret,
+      });
+    } catch (error) {
+      rethrowIfAborted(ctx, error);
+      throw new HealthProbeError("unexpected", `Spaceship: ${error instanceof Error ? error.message : "no answer"}`);
+    }
+    const ms = isRecord(body) && typeof body.expirationDate === "string" ? Date.parse(body.expirationDate) : NaN;
+    if (!Number.isFinite(ms)) throw new HealthProbeError("unexpected", "Spaceship answer has no expiration date");
+    return ms;
+  }
+  const base = await rdapBaseFor(ctx, domain);
+  const rdap = await getJson(ctx, `${base}domain/${encodeURIComponent(domain)}`, {
+    Accept: "application/rdap+json",
+  });
+  return expiration(rdap);
+}
+
 export function createDomainProbe(deps: DomainProbeDeps): Probe<"domain"> {
   return async (ctx: ProbeContext) => {
     const domain = ctx.env.APP_BASE_DOMAIN || "liratek.shop";
-    const base = await rdapBaseFor(ctx, domain);
-    const rdap = await getJson(ctx, `${base}domain/${encodeURIComponent(domain)}`, {
-      Accept: "application/rdap+json",
-    });
-    const expiresMs = expiration(rdap);
-    const daysLeft = Math.floor((expiresMs - ctx.now().getTime()) / 86_400_000);
+    let expiresMs: number | null = null;
+    let expiryError: string | undefined;
+    try {
+      expiresMs = await expiryMs(ctx, domain);
+    } catch (error) {
+      rethrowIfAborted(ctx, error);
+      expiryError = error instanceof Error ? error.message : "Check failed";
+    }
+    const daysLeft =
+      expiresMs === null ? null : Math.floor((expiresMs - ctx.now().getTime()) / 86_400_000);
 
     const slug = deps.sampleTenantSlug();
     const hosts = [domain, `www.${domain}`, `api.${domain}`, ...(slug ? [`${slug}.${domain}`] : [])];
@@ -84,8 +122,15 @@ export function createDomainProbe(deps: DomainProbeDeps): Probe<"domain"> {
     );
     const missingRecords = answers.filter((a) => !a.present).map((a) => a.host);
     return {
-      value: { daysLeft, missingRecords },
-      details: { domain, expiresAt: new Date(expiresMs).toISOString(), daysLeft, checkedHosts: hosts, missingRecords },
+      value: expiryError === undefined ? { daysLeft, missingRecords } : { daysLeft, missingRecords, expiryError },
+      details: {
+        domain,
+        expiresAt: expiresMs === null ? null : new Date(expiresMs).toISOString(),
+        daysLeft,
+        expiryError: expiryError ?? null,
+        checkedHosts: hosts,
+        missingRecords,
+      },
     };
   };
 }

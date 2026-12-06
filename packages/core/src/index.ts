@@ -23,6 +23,7 @@ export * from "./services/SupportKeyService.js";
 // LIRA-412 superadmin platform health: the pure grading table (also in
 // browser.ts) + the platform-only results repository and service.
 export * from "./constants/platformHealth.js";
+export * from "./constants/platformCosts.js";
 export * from "./repositories/HealthCheckResultRepository.js";
 export * from "./services/PlatformHealthService.js";
 // LIRA-377 shop restore file ports (pure types; implemented in backend/).

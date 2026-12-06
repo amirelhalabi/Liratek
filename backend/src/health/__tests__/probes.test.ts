@@ -213,12 +213,56 @@ describe("domain (T019)", () => {
     expect(calls.map((c) => c.url)).toContain("https://rdap.org/domain/liratek.shop");
   });
 
-  it("RDAP without an expiration event is 'unexpected'", async () => {
-    await expect(
-      createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
-        ctx(fakeFetch({ "https://rdap.org/": [200, { events: [] }] })),
+  it("an expiry lookup that fails still checks DNS; the expiry is unknown with the reason", async () => {
+    const r = await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(
+        fakeFetch({
+          "https://data.iana.org/rdap/dns.json": [200, { services: [[["shop"], ["https://rdap.gmoregistry.net/rdap/"]]] }],
+          "https://rdap.gmoregistry.net/": [429, {}],
+        }),
       ),
-    ).rejects.toMatchObject({ kind: "unexpected" });
+    );
+    expect(r.value).toEqual({ daysLeft: null, missingRecords: [], expiryError: "HTTP 429" });
+  });
+
+  it("RDAP without an expiration event leaves the expiry unknown", async () => {
+    const r = await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(fakeFetch({ "https://rdap.org/": [200, { events: [] }] })),
+    );
+    expect(r.value.daysLeft).toBeNull();
+    expect(r.value.expiryError).toBe("RDAP answer has no expiration date");
+  });
+
+  // The .shop registry refuses Fly (429) and its WHOIS does not answer, so
+  // the registrar's own API is the source when its key is set (2026-12-06).
+  it("with a Spaceship key, reads expirationDate from the registrar and never asks RDAP", async () => {
+    const calls: Call[] = [];
+    const r = await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(
+        fakeFetch(
+          {
+            "https://spaceship.dev/api/v1/domains/liratek.shop": [200, { name: "liratek.shop", expirationDate: "2027-02-04T10:00:00.000Z" }],
+            "https://data.iana.org/": [500, {}],
+            "https://rdap.org/": [500, {}],
+          },
+          calls,
+        ),
+        { SPACESHIP_API_KEY: "k-123", SPACESHIP_API_SECRET: "s-456" },
+      ),
+    );
+    expect(r.value).toEqual({ daysLeft: 60, missingRecords: [] });
+    expect(calls.map((c) => c.url)).toEqual(["https://spaceship.dev/api/v1/domains/liratek.shop"]);
+    expect(calls[0]!.headers).toMatchObject({ "x-api-key": "k-123", "x-api-secret": "s-456" });
+  });
+
+  it("a refused Spaceship read leaves the expiry unknown with its status", async () => {
+    const r = await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(
+        fakeFetch({ "https://spaceship.dev/": [403, { detail: "scope" }] }),
+        { SPACESHIP_API_KEY: "k", SPACESHIP_API_SECRET: "s" },
+      ),
+    );
+    expect(r.value).toEqual({ daysLeft: null, missingRecords: [], expiryError: "Spaceship: HTTP 403" });
   });
 });
 

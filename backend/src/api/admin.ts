@@ -55,6 +55,7 @@ import {
 } from "@liratek/core";
 import { scheduleOfflineRound } from "../offline/processorTimer.js";
 import adminHealthRoutes from "./adminHealth.js";
+import adminCostsRoutes from "./adminCosts.js";
 import {
   authenticateJWT,
   requireSuperAdmin,
@@ -93,6 +94,8 @@ router.use(authenticateJWT, requireSuperAdmin);
 // LIRA-412 — platform health (contracts/admin-health.md), behind the same
 // authenticateJWT + requireSuperAdmin as every route here.
 router.use("/health", adminHealthRoutes);
+// LIRA-412 phase 2 — Fly / Vercel / Cloudflare costs this month.
+router.use("/costs", adminCostsRoutes);
 
 // =============================================================================
 // GET /api/admin/tenants — list + per-tenant stats

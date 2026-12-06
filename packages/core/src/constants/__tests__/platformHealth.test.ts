@@ -158,6 +158,26 @@ describe("domain — > 60 days green, 30–60 amber, < 30 red, missing record re
       "Domain expires in 29 days — under 30",
     );
   });
+
+  // The expiry lookup can be refused (the .shop registry answers Fly 429)
+  // while DNS is still checked: the card says so instead of going blank.
+  it("unknown expiry with DNS fine is grey and names why", () => {
+    const g = gradeHealthCheck("domain", {
+      daysLeft: null,
+      missingRecords: [],
+      expiryError: "Unexpected answer — HTTP 429",
+    });
+    expect(g).toEqual({
+      status: "grey",
+      value: null,
+      summary: "DNS records present; expiry date unknown — Unexpected answer — HTTP 429",
+    });
+  });
+
+  it("a missing DNS record is red even when the expiry is unknown", () => {
+    const g = gradeHealthCheck("domain", { daysLeft: null, missingRecords: ["www.liratek.shop"] });
+    expect(g.status).toBe("red");
+  });
 });
 
 describe("fly_machine — exactly one running, memory < 80 / 80–90 / > 90", () => {

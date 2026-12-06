@@ -265,6 +265,22 @@
       "backups": "Backups · Cloudflare R2",
       "deploys": "Deploys · Vercel & GitHub",
       "access": "Domain & sign-in"
+    },
+    "costs": {
+      "title": "Costs this month",
+      "total": "So far this month",
+      "projected": "Whole month at this rate: {{value}}",
+      "billed": "Billed",
+      "estimate": "Estimate",
+      "notConnected": "Not connected",
+      "failed": "Could not be read",
+      "openBilling": "Open billing page",
+      "refresh": "Read again now",
+      "loading": "Reading costs…",
+      "loadFailed": "Costs could not be loaded",
+      "checkedAt": "Read {{time}}",
+      "share": "Share of this month's costs",
+      "estimateHint": "Estimates are worked out from usage and published prices; the bill on the service's own page is the real figure."
     }
   },
   "supportAccess": {

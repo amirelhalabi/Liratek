@@ -101,6 +101,7 @@ import type {
   HealthCheckId,
   HealthCheckView,
   HealthCheckTrend,
+  CostsSummary,
   HealthHistoryEntry,
   HealthRunBody,
   PlatformHealthSummary,
@@ -9055,6 +9056,16 @@ export async function getHealthTrends(): Promise<HealthCheckTrend[]> {
     `/api/admin/health/trends`,
     undefined,
     "Failed to load health trends",
+  );
+}
+
+/** GET — this month's Fly / Vercel / Cloudflare costs (cached an hour; `refresh` reads again). */
+export async function getPlatformCosts(refresh = false): Promise<CostsSummary> {
+  assertWebOnly("Reading platform costs");
+  return healthData<CostsSummary>(
+    `/api/admin/costs${refresh ? "?refresh=1" : ""}`,
+    undefined,
+    "Failed to load costs",
   );
 }
 

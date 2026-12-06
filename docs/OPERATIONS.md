@@ -225,6 +225,28 @@ Two new **read-only** secrets. The owner creates and sets them:
    Fine-grained tokens. Repository access: **only this repo**. Permission:
    **Actions: Read-only**, nothing else. It lights the **GitHub** card.
 
+3. **`SPACESHIP_API_KEY` + `SPACESHIP_API_SECRET`** (optional, recommended):
+   Spaceship › API Manager (`https://www.spaceship.com/application/api-manager/`)
+   › New API key, permission **`domains:read` only**. It gives the **Domain**
+   card the expiry date from the registrar. Without it the card asks the .shop
+   registry's RDAP, which refuses Fly with HTTP 429 (seen 2026-12-06), so the
+   card shows "DNS records present; expiry date unknown". Spaceship allows 5
+   reads per domain per 5 minutes; the check reads once a day.
+
+4. **`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`** (optional): for
+   the **Cloudflare R2** card under "Costs this month". Cloudflare › My Profile
+   › API Tokens › Create Token › Custom, permission **Account › Account
+   Analytics › Read** only, for the one account. The account ID is on the
+   dashboard's account home page. The R2 figure is an estimate from usage
+   analytics × R2 prices, free tier applied.
+
+   The other two cost cards reuse tokens set above: **Fly** uses
+   `FLY_API_TOKEN_READONLY` (an estimate: Fly has no billing API), and
+   **Vercel** uses `VERCEL_TOKEN` (+ `VERCEL_TEAM_ID` if set) to read the
+   billed amount, which needs the token owner to have the Owner, Member,
+   Developer or Billing role on the team. Costs are cached one hour; "Read
+   again now" on the page reads them at once.
+
 Set them together, so the machine restarts once:
 
 ```bash

@@ -156,8 +156,11 @@ export interface ShopBackupsProbeValue {
   shops: Array<{ tenantId: number; lagMinutes: number | null }>;
 }
 export interface DomainProbeValue {
-  daysLeft: number;
+  /** null = the expiry date could not be read (DNS is still checked). */
+  daysLeft: number | null;
   missingRecords: string[];
+  /** Why the expiry is unknown, when daysLeft is null. */
+  expiryError?: string;
 }
 export interface VercelProbeValue {
   /** Vercel deployment state: READY, BUILDING, QUEUED, INITIALIZING, ERROR, CANCELED. */
@@ -337,6 +340,13 @@ function gradeDomain(v: DomainProbeValue): GradeResult {
   const d = v.daysLeft;
   if (v.missingRecords.length > 0) {
     return { status: "red", value: d, summary: `DNS record missing: ${v.missingRecords.join(", ")}` };
+  }
+  if (d === null) {
+    return {
+      status: "grey",
+      value: null,
+      summary: `DNS records present; expiry date unknown — ${v.expiryError ?? "no answer"}`,
+    };
   }
   if (d < T.domainRedDays) {
     return { status: "red", value: d, summary: `Domain expires in ${plural(d, "day", "days")} — under ${T.domainRedDays}` };

@@ -3,6 +3,7 @@ import type { HealthCheckId } from "@liratek/core";
 import {
   getHealthHistory,
   getHealthTrends,
+  getPlatformCosts,
   getPlatformHealth,
   runHealthCheck,
 } from "@/api/backendApi";
@@ -19,6 +20,7 @@ export const PLATFORM_HEALTH_KEYS = {
   history: (checkId: HealthCheckId) =>
     ["admin", "platform-health", "history", checkId] as const,
   trends: () => ["admin", "platform-health", "trends"] as const,
+  costs: () => ["admin", "platform-health", "costs"] as const,
 };
 
 /** How often an open page re-reads the cards (the sweep runs every 5 min). */
@@ -71,5 +73,26 @@ export function useRunHealthCheckMutation() {
         queryKey: PLATFORM_HEALTH_KEYS.trends(),
       });
     },
+  });
+}
+
+/**
+ * This month's costs. The server caches them for an hour (billing figures
+ * move slowly and the outside APIs are rate-limited), so no polling here.
+ */
+export function usePlatformCostsQuery() {
+  return useQuery({
+    queryKey: PLATFORM_HEALTH_KEYS.costs(),
+    queryFn: () => getPlatformCosts(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** "Read again now": bypasses the server's hour-long cache. */
+export function useRefreshPlatformCostsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => getPlatformCosts(true),
+    onSuccess: (data) => queryClient.setQueryData(PLATFORM_HEALTH_KEYS.costs(), data),
   });
 }
