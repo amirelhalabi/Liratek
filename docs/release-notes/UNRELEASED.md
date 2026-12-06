@@ -33,3 +33,7 @@
   becomes the GitHub release body (shown by the desktop updater) and the in-app "What's new".
   WhatsApp copy: `yarn release-notes:whatsapp unreleased` (or a version).
 -->
+
+## 🧮 Checkpoint
+
+- The Checkpoint window no longer crashes for shops with a Loto drawer.

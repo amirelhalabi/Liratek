@@ -22,7 +22,7 @@ import { Ltr } from "@liratek/ui/components/ui/Ltr";
 import { BrandedLabel } from "@/shared/components/BrandedLabel";
 import { PROVIDER_BRANDS, brandOf } from "@/shared/brand/providerBrands";
 import type { DrawerType, Currency } from "../types";
-import { DRAWER_CONFIGS } from "../config/drawers";
+import { drawerConfigFor } from "../config/drawers";
 import { useDrawerText } from "../hooks/useDrawerText";
 import {
   getVarianceStatus,
@@ -107,7 +107,7 @@ export function DrawerCard({
 }: DrawerCardProps) {
   const { t } = useTranslation("closing");
   const drawerText = useDrawerText();
-  const config = DRAWER_CONFIGS[drawer];
+  const config = drawerConfigFor(drawer);
   // Branded drawers take their frame and title colour from the provider
   // brand (same as the Dashboard cards); General keeps its config colours.
   const brandKey = brandOf(drawer);
