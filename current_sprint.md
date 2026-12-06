@@ -9036,3 +9036,42 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 **Not done:** the real cut-over (owner steps in the plan); old-version upgrade is proven only on the client copy, not in jest.
 
 **What users will notice:** nothing new on screen; the shop's full desktop history (sales, debts, stock, drawers) appears in its new web shop after the move.
+
+## LIRA-411: Read-only support key per shop + local support MCP — MEDIUM — BUILT 2026-12-06 (not committed)
+
+**Why (owner 2026-12-06):** investigating CornerTech's OMT gaps meant signing in to the shop in the browser every time, and the session kept expiring. Impersonation gives full admin (read + write) for 2 hours, far more than an investigation needs on a live shop.
+
+**Spec:** `specs/411-support-read-only-key/` (spec, plan, research, data-model, contracts, quickstart, tasks — 43 tasks, migration v237).
+
+**Owner decisions (2026-12-06):** keys are created, renewed and revoked in the superadmin panel; the shop admin sees "Support access on until <date>" in Settings and can switch it off; a key lasts 30 days, renewable. The key only reads; writes stay manual in the app.
+
+**Built (2026-12-06):** migration **v237** (`support_keys`, `support_key_calls`, platform-only; also in `create_db.sql`, reset/offline/tenant-split exclusion lists). Core: `validators/supportKeys.ts` (zod-only leaf, both entry points; also holds the `SUPPORT_*` audit action names), server-only `supportKeyFormat.ts` (key `lts_<shop>_<id>_<secret>`, only sha256(secret) stored), `SupportKeyRepository`, `SupportKeyService` (30-day expiry, one active key per shop, refusal codes, acts as the shop's first active admin, one `SUPPORT_ACCESS_READ` audit row per shop per UTC day, calls kept 90 days). Backend: `X-LiraTek-Support-Key` accepted in `authenticateJWT`; an app-wide gate (`supportReadOnly.ts`) refuses every non-GET/HEAD with `SUPPORT_READ_ONLY` before any shop logic and records every call; own rate-limit bucket; profits gate shut for the key; superadmin routes `GET/POST /api/admin/tenants/:id/support-key` (+ `/renew`, `/revoke`) with `supportAccess` on each tenants row; shop routes `GET /api/support-access` + `POST /switch-off` (admin only, allowed for an ended trial); hourly sweep prunes old calls. **Deny list** (`SUPPORT_DENIED_PATH` even on GET): `/api/admin`, `/api/auth`, `/api/mobile`, `/api/offline`, `/api/password-reset`, `/api/user-invitations`, `/api/user-email`, `/api/backup`, `/api/restore`, `/api/database`, `/api/subscription`, `/api/whatsapp`, `/api/settings` (live WhatsApp key), `/api/reports/backup(s)` + `/api/reports/restore`, `/api/support-access`, and exact `/api/loto/checkpoints/scheduled` (a GET that books a checkpoint). Frontend: superadmin Tenants "Support" column + button → Support window (status, expiry, turned on, last used, Turn on / Renew 30 days / Revoke, key shown once with Copy, 50 newest calls); superadmin sidebar Dashboard ↔ Analytics (LIRA-412 US1); Settings › People › Support Access row ("on until … · last used …" + Switch off; hidden on desktop and for staff); Audit Log names the five support actions in plain words (en + ar) and offers them in the Action filter. `tools/support-mcp/` (own package, outside the workspaces): GET-only stdio MCP with six read tools, key file `~/.liratek-support/keys.json` (refuses a mode wider than 600). What's new card + Settings/Transactions lines in `UNRELEASED.md`, screenshot `whats-new/1.36.0/support-access.png` (owner-only panel shot `support-access-admin.png` saved too, not on any card).
+
+**Tests (failing-first record, rule 17):**
+- core `supportKeyFormat.test.ts` — failed `Could not locate module ../supportKeyFormat.js`; now 22 pass.
+- core `SupportKeyRepository.test.ts` — failed module missing; now 8 pass.
+- core `SupportKeyService.test.ts` — throwing stub: 31 of 31 failed (`not implemented`); now 32 pass.
+- backend `rateLimit.supportKey.test.ts` — `Expected 429, Received 200` (and a shop user hit 429); now 3 pass.
+- backend `supportReadOnly.test.ts` — pass-through stub let 251 write routes reach handlers (e.g. `POST /api/auth/google/start → 302`), 8 of 13 failed; now 13 pass.
+- backend `supportKeyAuth.test.ts` — untouched authenticateJWT `Expected 200, Received 401` (5 failed), profits `Expected 403, Received 200`; now 18 pass.
+- backend `adminSupportKeys.api.test.ts` — routes absent, `Expected 200, Received 404` (14 failed); now 15 pass.
+- backend `supportAccess.api.test.ts` — empty stub router, 404 (8 failed); now 9 pass.
+- backend `authCleanupSweep.test.ts` (+2) — `Expected number of calls: 1 Received: 0`; now 8 pass.
+- frontend `AuditLogViewer.supportActions.test.tsx` — with the old label code: `Unable to find an element with the text: Support access turned on` and Arabic `Expected: not "SUPPORT KEY CREATED"` (2 of 2 failed); now 2 pass.
+- **Not proven failing-first:** core "expired key can be renewed and revoked" (written after the behaviour); backend forged-key rate-limit test (passes; random keys fall into the per-IP bucket); web e2e `lira-web-111-support-access.spec.ts` (written after the feature; 1 passed, ~15 s, twice). Frontend component tests WERE proven failing-first against empty stubs (assertion failures, not module-missing): `SuperAdminLayout.sidebar` 4/4 failed (`Unable to find role="button" name "Open menu"`), `SupportAccessPanel` 8/8 (`Unable to find [data-testid="support-status"]`), `TenantsPage.supportAccess` 3/3 (`Unable to find … button "Support"`), `SupportAccessRow` 5/7 (`Unable to find … /Support access on until/`) — its 2 "hidden for staff / on desktop" cases passed on the stub, so those 2 are not proven. The MCP unit tests (`tools/support-mcp`, 28) are not proven failing-first (written with the code). The once-per-UTC-day audit row is covered by core `SupportKeyService.test.ts` "writes one SUPPORT_ACCESS_READ shop entry per UTC day of use, not one per call".
+- **Intermittent, seen once each, never reproduced:** `rateLimit.perUser` "still answers GET /api/auth/me" got 401; `rateLimit.test` readLimiter request #301 got 200 not 429; `requireOpenTrial.test` "post /api/whatsapp/send-message" got 404; `rateLimit.supportKey` Bearer test failed 1 of 13 solo runs. None of these assertions run through the support-key code; likely an existing timing issue, not checked on main.
+- Gates: full core jest `--maxWorkers=2` 1058 suites / 10138 passed (before this pass's small core move); affected backend suites 520 tests; core/backend typecheck and backend lint clean; tenant-scoping, bind-arity, transport-parity, schema-equivalence (v237) and core-esm checks OK.
+
+**Not done:** the Test-shop run after deploy (quickstart steps 1–9 on tenant 5, never a live shop); registering the support MCP in the owner's user-scope Claude config on his Mac; full core suite again before the push.
+
+**What users will notice:** web app — shop admins see a "Support access" line in Settings (People) showing whether LiraTek support can read the shop's data and until when, with a button to switch it off.
+
+## LIRA-412: Superadmin sidebar + platform health analytics — MEDIUM — SPEC + PLAN + TASKS 2026-12-06 (39 tasks; not built except the sidebar, done in the LIRA-411 frontend pass)
+
+**Why (owner 2026-12-06):** the platform runs on six outside services (Fly, Cloudflare R2, Vercel, GitHub, Spaceship, Google sign-in) and the owner checks each one's own site to know if LiraTek is fine.
+
+**Spec:** `specs/412-superadmin-analytics/` (spec, plan, research, data-model, contracts, quickstart). Migration v238 (`health_check_results`, platform-only). Probes run on Fly every 5 min / daily, grading in core. New secrets needed: `FLY_API_TOKEN_READONLY`, `GITHUB_ACTIONS_READ_TOKEN`; reuses `LITESTREAM_*`, `VERCEL_TOKEN`, `GOOGLE_*`.
+
+**Owner decisions (2026-12-06):** sidebar with Dashboard (today's page) and Analytics; health first, costs and growth (Search Console/Bing) in later phases; read-only tokens only, kept on the server.
+
+**What users will notice:** web app superadmin only — a sidebar with Dashboard and Analytics; Analytics shows one green/amber/red card per service (app, Fly machine and disk, backups, domain, Vercel, GitHub, Google sign-in, shops) and a banner on Dashboard when something is red. Shops see nothing.

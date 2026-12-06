@@ -10,6 +10,7 @@ import {
 import { parseDbDate } from "@/shared/utils/parseDbDate";
 import { formatCreatedAt } from "../transactionCellText";
 import logger from "@/utils/logger";
+import { auditActionLabel } from "../auditConstants";
 
 const ACTION_COLORS: Record<string, string> = {
   CREATE: "text-green-400",
@@ -185,7 +186,7 @@ export default function AuditLogViewer({
             </td>
             <td className="p-2" style={{ width: 120 }}>
               <span className={ACTION_COLORS[row.action] || "text-slate-300"}>
-                {row.action.replace(/_/g, " ")}
+                {auditActionLabel(row.action, t)}
               </span>
             </td>
             <td className="p-2 truncate" style={{ width: 160 }}>

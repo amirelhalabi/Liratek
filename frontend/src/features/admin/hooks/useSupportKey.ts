@@ -23,6 +23,8 @@ export function useSupportKeyQuery(tenantId: number) {
   return useQuery({
     queryKey: SUPPORT_KEY_KEYS.detail(tenantId),
     queryFn: () => adminGetSupportKey(tenantId),
+    // The window is opened to see fresh last-used and calls; never show a cached read.
+    refetchOnMount: "always",
   });
 }
 

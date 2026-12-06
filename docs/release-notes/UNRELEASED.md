@@ -33,3 +33,18 @@
   becomes the GitHub release body (shown by the desktop updater) and the in-app "What's new".
   WhatsApp copy: `yarn release-notes:whatsapp unreleased` (or a version).
 -->
+
+## ✨ Highlights
+
+### Support access
+
+On the web app, **Settings → Support Access** shows whether LiraTek support can look at your shop's data to help you, and until which date. Support can only look, never change anything. Click **Switch off** to end it at once; LiraTek has to turn it on again before support can look another time.
+![Settings, Support Access: "Support access on until Jan 5, 2027 · last used just now" with a red Switch off button](whats-new/1.36.0/support-access.png)
+
+## ⚙️ Settings
+
+- Web app: Settings → Support Access shows whether LiraTek support can read your shop's data and until when, and admins can switch it off at any time.
+
+## 🧾 Transactions
+
+- Web app: the Audit Log on Audit & Transactions lists support access in plain words — when it was turned on, extended, ended or switched off, and each day LiraTek support looked at your data. You can also pick these in the Action filter.

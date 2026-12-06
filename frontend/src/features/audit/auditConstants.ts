@@ -5,7 +5,9 @@
 // react-refresh/only-export-components lint rule (which forbids a component
 // file from also exporting non-component values).
 
+import type { TFunction } from "i18next";
 import {
+  SUPPORT_AUDIT_ACTIONS,
   isAutoRow,
   isExpenseVisible,
   isSupplierPaymentVisible,
@@ -32,6 +34,33 @@ export const ACTION_OPTIONS = [
   "RESTORE",
   "SEED",
 ];
+
+/** LIRA-411 — the support-access entries the server writes to the shop's
+ *  log, in plain words (`audit:actionLabels.*`). */
+const SUPPORT_ACTION_LABEL_KEYS = {
+  [SUPPORT_AUDIT_ACTIONS.created]: "actionLabels.SUPPORT_KEY_CREATED",
+  [SUPPORT_AUDIT_ACTIONS.renewed]: "actionLabels.SUPPORT_KEY_RENEWED",
+  [SUPPORT_AUDIT_ACTIONS.revoked]: "actionLabels.SUPPORT_KEY_REVOKED",
+  [SUPPORT_AUDIT_ACTIONS.switchedOff]: "actionLabels.SUPPORT_KEY_SWITCHED_OFF",
+  [SUPPORT_AUDIT_ACTIONS.read]: "actionLabels.SUPPORT_ACCESS_READ",
+} as const;
+
+/** The Action filter also offers the support-access entries. */
+export const SUPPORT_ACTION_OPTIONS: readonly string[] = Object.values(
+  SUPPORT_AUDIT_ACTIONS,
+);
+
+/** How an audit action reads on screen — the ONE derivation the table cell
+ *  and the Action filter both use (rule 14). An action with no label keeps
+ *  its code with spaces ("SETTINGS CHANGE"). */
+export function auditActionLabel(
+  action: string,
+  t: TFunction<"audit">,
+): string {
+  const key =
+    SUPPORT_ACTION_LABEL_KEYS[action as keyof typeof SUPPORT_ACTION_LABEL_KEYS];
+  return key ? t(key) : action.replace(/_/g, " ");
+}
 
 export const ENTITY_TYPE_OPTIONS = [
   "user",

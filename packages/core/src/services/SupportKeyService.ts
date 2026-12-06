@@ -28,7 +28,11 @@ import {
   type CreateAuditLogData,
 } from "../repositories/AuditRepository.js";
 import { getUserRepository } from "../repositories/UserRepository.js";
-import { generateSupportKey, parseSupportKey, supportSecretMatches } from "./supportKeyFormat.js";
+import {
+  generateSupportKey,
+  parseSupportKey,
+  supportSecretMatches,
+} from "./supportKeyFormat.js";
 import { authLogger } from "../utils/logger.js";
 import { SUPPORT_AUDIT_ACTIONS } from "../validators/supportKeys.js";
 import type {
@@ -128,14 +132,20 @@ const DEFAULT_AUDIT: SupportKeyAuditSink = {
     try {
       runWithoutTenant(() => getAuditRepository().log(entry));
     } catch (error) {
-      authLogger.error({ error, action: entry.action }, "support key platform audit failed");
+      authLogger.error(
+        { error, action: entry.action },
+        "support key platform audit failed",
+      );
     }
   },
   shop(tenantId, entry) {
     try {
       runWithTenant(tenantId, () => getAuditRepository().log(entry));
     } catch (error) {
-      authLogger.error({ error, tenantId, action: entry.action }, "support key shop audit failed");
+      authLogger.error(
+        { error, tenantId, action: entry.action },
+        "support key shop audit failed",
+      );
     }
   },
 };
@@ -156,7 +166,9 @@ function pathOnly(path: string): string {
 export class SupportKeyService {
   private readonly repo: SupportKeyRepository;
   private readonly shopStatus: (tenantId: number) => SupportShopStatus;
-  private readonly firstActiveAdmin: (tenantId: number) => SupportActingAdmin | null;
+  private readonly firstActiveAdmin: (
+    tenantId: number,
+  ) => SupportActingAdmin | null;
   private readonly audit: SupportKeyAuditSink;
   private readonly now: () => Date;
 
@@ -174,10 +186,17 @@ export class SupportKeyService {
   // ---------------------------------------------------------------------------
 
   /** Turn support access on: a new 30-day key, replacing any active one. */
-  mint(tenantId: number, actor: SupportActor): SupportKeyResult<SupportKeyCreated> {
+  mint(
+    tenantId: number,
+    actor: SupportActor,
+  ): SupportKeyResult<SupportKeyCreated> {
     const status = this.shopStatus(tenantId);
     if (status === null) {
-      return { success: false, code: "NO_WEB_SHOP", error: "There is no web shop with this id" };
+      return {
+        success: false,
+        code: "NO_WEB_SHOP",
+        error: "There is no web shop with this id",
+      };
     }
     if (status !== "active") {
       return {
@@ -198,28 +217,49 @@ export class SupportKeyService {
       createdBy: actor.userId,
       now: nowIso,
     });
-    this.auditSuperadmin(tenantId, actor, SUPPORT_AUDIT_ACTIONS.created, row, {
-      expiresAt,
-      replacedKeyId: replaced?.key_id ?? null,
-    }, `Support access turned on until ${expiresAt}`);
+    this.auditSuperadmin(
+      tenantId,
+      actor,
+      SUPPORT_AUDIT_ACTIONS.created,
+      row,
+      {
+        expiresAt,
+        replacedKeyId: replaced?.key_id ?? null,
+      },
+      `Support access turned on until ${expiresAt}`,
+    );
     authLogger.info({ tenantId, keyId: row.key_id }, "Support key created");
     return { success: true, data: { key: gen.key, expiresAt } };
   }
 
   /** Same key, expiry = 30 days from now. */
-  renew(tenantId: number, actor: SupportActor): SupportKeyResult<SupportKeyRenewed> {
+  renew(
+    tenantId: number,
+    actor: SupportActor,
+  ): SupportKeyResult<SupportKeyRenewed> {
     const row = this.repo.findActiveForTenant(tenantId);
     if (!row) return this.noActiveKey();
     const expiresAt = this.expiryFrom(this.now());
-    if (!this.repo.renew(row.id, { expiresAt, now: this.now().toISOString() })) {
+    if (
+      !this.repo.renew(row.id, { expiresAt, now: this.now().toISOString() })
+    ) {
       return this.noActiveKey();
     }
-    this.auditSuperadmin(tenantId, actor, SUPPORT_AUDIT_ACTIONS.renewed, row, { expiresAt },
-      `Support access renewed until ${expiresAt}`);
+    this.auditSuperadmin(
+      tenantId,
+      actor,
+      SUPPORT_AUDIT_ACTIONS.renewed,
+      row,
+      { expiresAt },
+      `Support access renewed until ${expiresAt}`,
+    );
     return { success: true, data: { expiresAt } };
   }
 
-  revoke(tenantId: number, actor: SupportActor): SupportKeyResult<Record<string, never>> {
+  revoke(
+    tenantId: number,
+    actor: SupportActor,
+  ): SupportKeyResult<Record<string, never>> {
     const row = this.repo.findActiveForTenant(tenantId);
     if (!row) return this.noActiveKey();
     const ok = this.repo.endActive(row.id, {
@@ -229,8 +269,14 @@ export class SupportKeyService {
       now: this.now().toISOString(),
     });
     if (!ok) return this.noActiveKey();
-    this.auditSuperadmin(tenantId, actor, SUPPORT_AUDIT_ACTIONS.revoked, row, null,
-      "Support access turned off by LiraTek");
+    this.auditSuperadmin(
+      tenantId,
+      actor,
+      SUPPORT_AUDIT_ACTIONS.revoked,
+      row,
+      null,
+      "Support access turned off by LiraTek",
+    );
     return { success: true, data: {} };
   }
 
@@ -239,7 +285,10 @@ export class SupportKeyService {
   // ---------------------------------------------------------------------------
 
   /** The shop's own admin switches support access off (FR-013). */
-  switchOff(tenantId: number, shopAdmin: SupportActor): SupportKeyResult<Record<string, never>> {
+  switchOff(
+    tenantId: number,
+    shopAdmin: SupportActor,
+  ): SupportKeyResult<Record<string, never>> {
     const row = this.repo.findActiveForTenant(tenantId);
     if (!row) return this.noActiveKey();
     const ok = this.repo.endActive(row.id, {
@@ -311,7 +360,10 @@ export class SupportKeyService {
   summaries(): Record<number, SupportAccessSummary> {
     const out: Record<number, SupportAccessSummary> = {};
     for (const row of this.repo.latestPerTenant()) {
-      out[row.target_tenant_id] = { status: this.statusOf(row), expiresAt: row.expires_at };
+      out[row.target_tenant_id] = {
+        status: this.statusOf(row),
+        expiresAt: row.expires_at,
+      };
     }
     return out;
   }
@@ -320,7 +372,11 @@ export class SupportKeyService {
   shopView(tenantId: number): ShopSupportAccess {
     const row = this.repo.findActiveForTenant(tenantId);
     if (!row || this.statusOf(row) !== "active") return { status: "off" };
-    return { status: "on", expiresAt: row.expires_at, lastUsedAt: row.last_used_at };
+    return {
+      status: "on",
+      expiresAt: row.expires_at,
+      lastUsedAt: row.last_used_at,
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -333,7 +389,10 @@ export class SupportKeyService {
    * Never throws for a bad key; the tenant always comes from the key's own
    * row, never from the request.
    */
-  verify(key: unknown, opts: { expectedTenantId?: number | null } = {}): SupportVerifyResult {
+  verify(
+    key: unknown,
+    opts: { expectedTenantId?: number | null } = {},
+  ): SupportVerifyResult {
     const parsed = parseSupportKey(key);
     if (!parsed) return this.refuse("INVALID_SUPPORT_KEY", null, null);
     const row = this.repo.findByKeyId(parsed.keyId);
@@ -351,15 +410,18 @@ export class SupportKeyService {
     ) {
       return this.refuse("INVALID_SUPPORT_KEY", row.id, tenantId);
     }
-    if (row.status !== "active") return this.refuse("SUPPORT_OFF", row.id, tenantId);
-    if (this.isExpired(row)) return this.refuse("SUPPORT_EXPIRED", row.id, tenantId);
+    if (row.status !== "active")
+      return this.refuse("SUPPORT_OFF", row.id, tenantId);
+    if (this.isExpired(row))
+      return this.refuse("SUPPORT_EXPIRED", row.id, tenantId);
     let status: SupportShopStatus;
     try {
       status = this.shopStatus(tenantId);
     } catch {
       return this.refuse("SUPPORT_SHOP_INACTIVE", row.id, tenantId);
     }
-    if (status !== "active") return this.refuse("SUPPORT_SHOP_INACTIVE", row.id, tenantId);
+    if (status !== "active")
+      return this.refuse("SUPPORT_SHOP_INACTIVE", row.id, tenantId);
     let admin: SupportActingAdmin | null;
     try {
       admin = this.firstActiveAdmin(tenantId);
@@ -411,13 +473,18 @@ export class SupportKeyService {
         });
       }
     } catch (error) {
-      authLogger.error({ error, tenantId: input.tenantId }, "support key call record failed");
+      authLogger.error(
+        { error, tenantId: input.tenantId },
+        "support key call record failed",
+      );
     }
   }
 
   /** Daily sweep: delete call records older than 90 days. */
   pruneCalls(): number {
-    const cutoff = new Date(this.now().getTime() - SUPPORT_CALL_RETENTION_DAYS * DAY_MS);
+    const cutoff = new Date(
+      this.now().getTime() - SUPPORT_CALL_RETENTION_DAYS * DAY_MS,
+    );
     return this.repo.pruneCallsBefore(cutoff.toISOString());
   }
 
@@ -434,7 +501,8 @@ export class SupportKeyService {
   }
 
   private statusOf(row: SupportKeyRow): Exclude<SupportKeyStatus, "none"> {
-    if (row.status === "active") return this.isExpired(row) ? "expired" : "active";
+    if (row.status === "active")
+      return this.isExpired(row) ? "expired" : "active";
     return row.status;
   }
 
@@ -443,11 +511,21 @@ export class SupportKeyService {
     supportKeyId: number | null,
     tenantId: number | null,
   ): SupportVerifyResult {
-    return { ok: false, code, error: SUPPORT_REFUSAL_MESSAGES[code], supportKeyId, tenantId };
+    return {
+      ok: false,
+      code,
+      error: SUPPORT_REFUSAL_MESSAGES[code],
+      supportKeyId,
+      tenantId,
+    };
   }
 
   private noActiveKey(): { success: false; code: string; error: string } {
-    return { success: false, code: "NO_ACTIVE_KEY", error: "Support access is not on for this shop" };
+    return {
+      success: false,
+      code: "NO_ACTIVE_KEY",
+      error: "Support access is not on for this shop",
+    };
   }
 
   private auditSuperadmin(

@@ -118,7 +118,7 @@ description: "Task list for LIRA-411 read-only support key and local support MCP
 
 ## Phase 6: US5 — Records visible (P2)
 
-- [ ] T031 [US5] Shop activity log: confirm the `SUPPORT_*` actions render with readable labels in ActivityLogViewer (add labels if missing). Test one row per day of use.
+- [x] T031 [US5] Shop activity log: confirm the `SUPPORT_*` actions render with readable labels in ActivityLogViewer (add labels if missing). Test one row per day of use.
 - [x] T032 [P] [US5] Prune calls older than 90 days in the existing daily maintenance job. Repository test covered in T008; wire the job and test the call.
 
 ---
@@ -142,14 +142,14 @@ description: "Task list for LIRA-411 read-only support key and local support MCP
 
 ## Phase 8: Polish and gates
 
-- [ ] T039 Web e2e `frontend/tests/e2e-web/lira-web-0xx-support-access.spec.ts`:
+- [x] T039 Web e2e `frontend/tests/e2e-web/lira-web-0xx-support-access.spec.ts`:
   - superadmin turns on → API read with the key works → a write is refused → shop admin switches off → read refused → superadmin re-enables.
   - Save the screenshots used by T040.
-- [ ] T040 Release notes (rule 30):
+- [x] T040 Release notes (rule 30):
   - `docs/release-notes/UNRELEASED.md` Settings + Web app lines;
   - a `### Support access` Highlights card with a real landscape PNG at `frontend/public/whats-new/<next version>/support-access.png`;
   - then run `node scripts/build-release-notes.cjs --check`.
-- [ ] T041 Update `current_sprint.md` LIRA-411 status with Built / Tests (failing-first record per test) / Not done.
+- [x] T041 Update `current_sprint.md` LIRA-411 status with Built / Tests (failing-first record per test) / Not done.
 - [ ] T042 Gates:
   - `yarn typecheck`, `yarn lint`, `yarn check:bind-arity`, tenant-scoping check;
   - affected tests (`yarn test:changed`);
