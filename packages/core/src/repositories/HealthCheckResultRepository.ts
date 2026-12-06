@@ -46,6 +46,11 @@ export interface InsertHealthCheckResultInput {
   checkedAt: string;
 }
 
+export type HealthTrendSourceRow = Pick<
+  HealthCheckResultRow,
+  "check_id" | "status" | "value" | "details_json" | "checked_at"
+>;
+
 const COLUMNS = `
   id, check_id, status, value, summary, details_json, trigger, duration_ms,
   checked_at, created_at, updated_at
@@ -108,6 +113,25 @@ export class HealthCheckResultRepository {
               LIMIT ?`,
           )
           .all(checkId, limit) as HealthCheckResultRow[],
+    );
+  }
+
+  /**
+   * Every check's rows at or after `sinceIso`, oldest first, with only the
+   * columns the Analytics charts read (no summary text).
+   */
+  trendRowsSince(sinceIso: string): HealthTrendSourceRow[] {
+    return runWithoutTenant(
+      () =>
+        this.db
+          .prepare(
+            /* tenant-exempt: platform-only table; one read across all checks for the charts */
+            `SELECT check_id, status, value, details_json, checked_at
+               FROM health_check_results
+              WHERE checked_at >= ?
+              ORDER BY checked_at ASC, id ASC`,
+          )
+          .all(sinceIso) as HealthTrendSourceRow[],
     );
   }
 

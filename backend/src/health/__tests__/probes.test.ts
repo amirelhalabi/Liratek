@@ -165,6 +165,17 @@ describe("domain (T019)", () => {
     expect(r.value.missingRecords).toEqual(["www.liratek.shop", "api.liratek.shop"]);
   });
 
+  // rdap.org answers 403 to Node's default `User-Agent: node` (seen live
+  // 2026-12-06), so the lookup must name itself.
+  it("sends a named User-Agent to RDAP, not Node's default", async () => {
+    const calls: Call[] = [];
+    await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(fakeFetch({ "https://rdap.org/": [200, rdap] }, calls)),
+    );
+    const ua = calls.find((c) => c.url.startsWith("https://rdap.org/"))?.headers["user-agent"];
+    expect(ua).toMatch(/^LiraTek-HealthCheck\//);
+  });
+
   it("RDAP without an expiration event is 'unexpected'", async () => {
     await expect(
       createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(

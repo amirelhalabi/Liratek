@@ -76,6 +76,24 @@ export const HEALTH_CHECKS: readonly HealthCheckDefinition[] = [
   { id: "shops", label: "Shops", service: "LiraTek", interval: "slow", link: "https://www.liratek.shop/admin" },
 ];
 
+/**
+ * The Analytics page shows the cards in these sections, in this order. Each
+ * check is in exactly one group (a core test guards it); labels are the
+ * frontend's `analytics.groups.<id>` strings.
+ */
+export type HealthCheckGroupId = "liratek" | "server" | "backups" | "deploys" | "access";
+export interface HealthCheckGroup {
+  id: HealthCheckGroupId;
+  checks: readonly HealthCheckId[];
+}
+export const HEALTH_CHECK_GROUPS: readonly HealthCheckGroup[] = [
+  { id: "liratek", checks: ["app", "shops"] },
+  { id: "server", checks: ["fly_machine", "fly_volume"] },
+  { id: "backups", checks: ["backups", "shop_backups"] },
+  { id: "deploys", checks: ["vercel", "github_ci"] },
+  { id: "access", checks: ["domain", "google_signin"] },
+];
+
 export function isHealthCheckId(value: string): value is HealthCheckId {
   return (HEALTH_CHECK_IDS as readonly string[]).includes(value);
 }
@@ -516,4 +534,120 @@ export interface HealthHistoryEntry {
   value: number | null;
   summary: string;
   trigger: HealthCheckTrigger;
+}
+
+// =============================================================================
+// Trends for the Analytics charts (7-day status strip + 24-hour line)
+// =============================================================================
+
+/** Days the status strip covers (the same window as the history list). */
+export const HEALTH_TREND_DAYS = HEALTH_HISTORY_MAX_DAYS;
+/** Strip bucket size: fast checks get 4-hour buckets, slow (daily) ones a day. */
+export const HEALTH_TREND_BUCKET_HOURS: Record<HealthCheckInterval, number> = {
+  fast: 4,
+  slow: 24,
+};
+/** The line covers the last 24 hours in 15-minute steps. */
+export const HEALTH_TREND_SERIES_HOURS = 24;
+export const HEALTH_TREND_STEP_MINUTES = 15;
+
+export interface HealthTrendChart {
+  unit: "ms" | "%" | "min";
+  /** Dashed lines on the chart; null = no such band for this check. */
+  amber: number | null;
+  red: number | null;
+}
+
+/**
+ * Checks whose figure is worth a line chart, with their bands taken from
+ * HEALTH_THRESHOLDS (rule 14). Higher is worse for every one of them. The
+ * Fly machine line is memory % (read from the stored details), not the
+ * machine count the card grades on.
+ */
+export const HEALTH_TREND_CHARTS: Partial<Record<HealthCheckId, HealthTrendChart>> = {
+  app: { unit: "ms", amber: HEALTH_THRESHOLDS.appSlowMs, red: null },
+  fly_machine: { unit: "%", amber: HEALTH_THRESHOLDS.memoryAmberPct, red: HEALTH_THRESHOLDS.memoryRedPct },
+  fly_volume: { unit: "%", amber: HEALTH_THRESHOLDS.diskAmberPct, red: HEALTH_THRESHOLDS.diskRedPct },
+  backups: { unit: "min", amber: HEALTH_THRESHOLDS.backupAmberMinutes, red: HEALTH_THRESHOLDS.backupRedMinutes },
+};
+
+/** One stored result, reduced to what the charts need. */
+export interface HealthTrendRow {
+  checkId: string;
+  status: HealthStatus;
+  /** The charted figure (see HEALTH_TREND_CHARTS); null = none. */
+  metric: number | null;
+  checkedAt: string;
+}
+
+export interface HealthTrendBucket {
+  /** UTC ISO start of the bucket. */
+  start: string;
+  /** Worst status seen in the bucket; null = no result in it. */
+  status: HealthStatus | null;
+}
+
+export interface HealthTrendPoint {
+  /** UTC ISO start of the 15-minute step. */
+  t: string;
+  /** Highest figure in the step. */
+  v: number;
+}
+
+export interface HealthCheckTrend {
+  id: HealthCheckId;
+  /** Oldest first. */
+  buckets: HealthTrendBucket[];
+  /** Share of results over the strip's days that were green; null = none. */
+  healthyPct: number | null;
+  /** Oldest first; null = this check has no chart. */
+  series: HealthTrendPoint[] | null;
+}
+
+const STATUS_RANK: Record<HealthStatus, number> = { green: 0, grey: 1, amber: 2, red: 3 };
+
+/** Groups stored results into each card's strip, healthy share and line. */
+export function buildHealthTrends(rows: readonly HealthTrendRow[], now: string): HealthCheckTrend[] {
+  const nowMs = Date.parse(now);
+  const fromMs = nowMs - HEALTH_TREND_DAYS * 86_400_000;
+  const seriesFromMs = nowMs - HEALTH_TREND_SERIES_HOURS * 3_600_000;
+  const stepMs = HEALTH_TREND_STEP_MINUTES * 60_000;
+
+  return HEALTH_CHECKS.map((def) => {
+    const bucketMs = HEALTH_TREND_BUCKET_HOURS[def.interval] * 3_600_000;
+    const count = Math.round((nowMs - fromMs) / bucketMs);
+    const buckets: HealthTrendBucket[] = Array.from({ length: count }, (_, i) => ({
+      start: new Date(nowMs - (count - i) * bucketMs).toISOString(),
+      status: null,
+    }));
+    const chart = HEALTH_TREND_CHARTS[def.id];
+    const steps = new Map<number, number>();
+    let total = 0;
+    let green = 0;
+
+    for (const r of rows) {
+      if (r.checkId !== def.id) continue;
+      const ms = Date.parse(r.checkedAt);
+      if (!(ms > fromMs && ms <= nowMs)) continue;
+      total += 1;
+      if (r.status === "green") green += 1;
+      const i = Math.min(count - 1, Math.floor((ms - fromMs) / bucketMs));
+      const b = buckets[i]!;
+      if (b.status === null || STATUS_RANK[r.status] > STATUS_RANK[b.status]) b.status = r.status;
+      if (chart && r.metric !== null && Number.isFinite(r.metric) && ms > seriesFromMs) {
+        const step = Math.floor(ms / stepMs) * stepMs;
+        const prev = steps.get(step);
+        if (prev === undefined || r.metric > prev) steps.set(step, r.metric);
+      }
+    }
+
+    return {
+      id: def.id,
+      buckets,
+      healthyPct: total === 0 ? null : Math.round((green / total) * 1000) / 10,
+      series: chart
+        ? [...steps.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ t: new Date(t).toISOString(), v }))
+        : null,
+    };
+  });
 }

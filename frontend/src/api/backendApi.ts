@@ -100,6 +100,7 @@ import type {
 import type {
   HealthCheckId,
   HealthCheckView,
+  HealthCheckTrend,
   HealthHistoryEntry,
   HealthRunBody,
   PlatformHealthSummary,
@@ -9044,6 +9045,16 @@ export async function getHealthHistory(
     `/api/admin/health/${encodeURIComponent(checkId)}/history?days=${days}`,
     undefined,
     "Failed to load health history",
+  );
+}
+
+/** GET — every card's 7-day status strip, healthy share and 24-hour line. */
+export async function getHealthTrends(): Promise<HealthCheckTrend[]> {
+  assertWebOnly("Reading health trends");
+  return healthData<HealthCheckTrend[]>(
+    `/api/admin/health/trends`,
+    undefined,
+    "Failed to load health trends",
   );
 }
 

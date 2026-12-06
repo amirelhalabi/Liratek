@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   HEALTH_CHECKS,
   type HealthCheckId,
+  type HealthCheckTrend,
   type HealthCheckView,
   type HealthHistoryEntry,
   type PlatformHealthSummary,
@@ -25,10 +26,12 @@ import { AnalyticsPage } from "../index";
 const mockGetHealth = jest.fn<Promise<PlatformHealthSummary>, []>();
 const mockGetHistory = jest.fn<Promise<HealthHistoryEntry[]>, [HealthCheckId]>();
 const mockRun = jest.fn<Promise<HealthCheckView>, [HealthCheckId]>();
+const mockGetTrends = jest.fn<Promise<HealthCheckTrend[]>, []>();
 jest.mock("@/api/backendApi", () => ({
   getPlatformHealth: () => mockGetHealth(),
   getHealthHistory: (id: HealthCheckId) => mockGetHistory(id),
   runHealthCheck: (id: HealthCheckId) => mockRun(id),
+  getHealthTrends: () => mockGetTrends(),
 }));
 
 const NOW = Date.now();
@@ -110,7 +113,22 @@ function renderPage() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockGetTrends.mockResolvedValue([]);
 });
+
+function trend(id: HealthCheckId, over: Partial<HealthCheckTrend> = {}): HealthCheckTrend {
+  return {
+    id,
+    buckets: [
+      { start: minutesAgo(12 * 60), status: null },
+      { start: minutesAgo(8 * 60), status: "red" },
+      { start: minutesAgo(4 * 60), status: "green" },
+    ],
+    healthyPct: 97.5,
+    series: null,
+    ...over,
+  };
+}
 
 describe("AnalyticsPage", () => {
   it("all green: says all systems are healthy, one card per check", async () => {
@@ -274,5 +292,47 @@ describe("AnalyticsPage", () => {
     expect(await screen.findByTestId("health-overall")).toHaveTextContent(
       "All systems healthy",
     );
+  });
+
+  it("charts: each card shows its 7-day strip and healthy share; charted cards show the figure with its unit", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    mockGetTrends.mockResolvedValue(
+      HEALTH_CHECKS.map((c) =>
+        trend(c.id, c.id === "fly_volume" ? { series: [{ t: minutesAgo(30), v: 70 }, { t: minutesAgo(15), v: 78.4 }] } : {}),
+      ),
+    );
+    renderPage();
+    const volume = await screen.findByRole("article", { name: "Fly volume" });
+    const strip = await within(volume).findByTestId("health-trend-strip");
+    expect(within(strip).getByRole("img")).toHaveAccessibleName("Last 7 days: 97.5% healthy");
+    expect(strip.querySelectorAll('[data-status="red"]')).toHaveLength(1);
+    expect(within(volume).getByTestId("health-sparkline")).toHaveTextContent("Disk used");
+    expect(within(volume).getByTestId("health-sparkline")).toHaveTextContent("78.4%");
+    // A check with no line gets the strip only, and no raw "Value" line.
+    const github = card("GitHub");
+    expect(within(github).queryByTestId("health-sparkline")).toBeNull();
+    expect(within(github).getByTestId("health-trend-strip")).toBeInTheDocument();
+    expect(screen.queryByText(/^Value:/)).toBeNull();
+  });
+
+  it("charts that fail to load leave the cards working", async () => {
+    mockGetHealth.mockResolvedValue(ALL_GREEN);
+    mockGetTrends.mockRejectedValue(new Error("boom"));
+    renderPage();
+    expect(await screen.findByTestId("health-overall")).toHaveTextContent("All systems healthy");
+    expect(screen.queryByTestId("health-trend-strip")).toBeNull();
+  });
+
+  it("groups the cards into sections, each with the worst status of its cards", async () => {
+    mockGetHealth.mockResolvedValue(MIXED);
+    renderPage();
+    const backupsGroup = await screen.findByRole("region", { name: /Backups · Cloudflare R2/ });
+    expect(within(backupsGroup).getAllByRole("article").map((a) => a.getAttribute("data-testid"))).toEqual([
+      "health-card-backups",
+      "health-card-shop_backups",
+    ]);
+    expect(within(backupsGroup).getAllByText("Problem")[0]).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["LiraTek", "Server · Fly.io", "Backups · Cloudflare R2", "Deploys · Vercel & GitHub", "Domain & sign-in"]);
   });
 });

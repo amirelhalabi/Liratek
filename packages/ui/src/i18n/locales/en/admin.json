@@ -215,7 +215,6 @@
     "noResult": "No result yet",
     "staleSince": "Stale since {{date}}",
     "lastChecked": "Checked {{when}}",
-    "value": "Value: {{value}}",
     "justNow": "just now",
     "minutesAgo": "{{n}} min ago",
     "hoursAgo": "{{n}} h ago",
@@ -240,7 +239,33 @@
     },
     "banner_one": "{{count}} service needs attention",
     "banner_other": "{{count}} services need attention",
-    "bannerLink": "Open Analytics"
+    "bannerLink": "Open Analytics",
+    "trend": {
+      "last7Days": "Last 7 days",
+      "last24h": "last 24 h",
+      "healthyShare": "{{pct}}% healthy",
+      "noData": "No results yet",
+      "noResult": "No result",
+      "notEnough": "Not enough results yet for a chart",
+      "metric": {
+        "app": "Response time",
+        "fly_machine": "Memory",
+        "fly_volume": "Disk used",
+        "backups": "Backup lag"
+      },
+      "unit": {
+        "ms": "{{value}} ms",
+        "%": "{{value}}%",
+        "min": "{{value}} min"
+      }
+    },
+    "groups": {
+      "liratek": "LiraTek",
+      "server": "Server · Fly.io",
+      "backups": "Backups · Cloudflare R2",
+      "deploys": "Deploys · Vercel & GitHub",
+      "access": "Domain & sign-in"
+    }
   },
   "supportAccess": {
     "button": "Support",

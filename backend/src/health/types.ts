@@ -42,6 +42,8 @@ export function requireEnv(env: HealthEnv, name: string): string {
   return v;
 }
 
+export const HEALTH_USER_AGENT = "LiraTek-HealthCheck/1.0 (+https://www.liratek.shop)";
+
 /**
  * GET a JSON document. Non-2xx and non-JSON throw "unexpected". The body is
  * never echoed into the error (it could carry anything); only the status.
@@ -51,7 +53,13 @@ export async function getJson(
   url: string,
   headers: Record<string, string> = {},
 ): Promise<unknown> {
-  const res = await ctx.fetch(url, { method: "GET", headers, signal: ctx.signal });
+  // Name ourselves: some public services (rdap.org) refuse Node's default
+  // `User-Agent: node` with 403. A caller's own User-Agent wins.
+  const res = await ctx.fetch(url, {
+    method: "GET",
+    headers: { "User-Agent": HEALTH_USER_AGENT, ...headers },
+    signal: ctx.signal,
+  });
   if (!res.ok) throw new HealthProbeError("unexpected", `HTTP ${res.status}`);
   const text = await res.text();
   try {

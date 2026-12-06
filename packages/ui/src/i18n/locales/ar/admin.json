@@ -219,7 +219,6 @@
     "noResult": "لا نتيجة بعد",
     "staleSince": "قديم منذ {{date}}",
     "lastChecked": "فُحص {{when}}",
-    "value": "القيمة: {{value}}",
     "justNow": "الآن",
     "minutesAgo": "منذ {{n}} دقيقة",
     "hoursAgo": "منذ {{n}} ساعة",
@@ -248,7 +247,33 @@
     "banner_few": "{{count}} خدمات تحتاج انتباهاً",
     "banner_many": "{{count}} خدمة تحتاج انتباهاً",
     "banner_other": "{{count}} خدمة تحتاج انتباهاً",
-    "bannerLink": "فتح التحليلات"
+    "bannerLink": "فتح التحليلات",
+    "trend": {
+      "last7Days": "آخر 7 أيام",
+      "last24h": "آخر 24 ساعة",
+      "healthyShare": "{{pct}}% سليم",
+      "noData": "لا نتائج بعد",
+      "noResult": "لا نتيجة",
+      "notEnough": "لا توجد نتائج كافية للرسم بعد",
+      "metric": {
+        "app": "زمن الاستجابة",
+        "fly_machine": "الذاكرة",
+        "fly_volume": "القرص المستخدم",
+        "backups": "تأخر النسخ الاحتياطي"
+      },
+      "unit": {
+        "ms": "{{value}} ms",
+        "%": "{{value}}%",
+        "min": "{{value}} د"
+      }
+    },
+    "groups": {
+      "liratek": "LiraTek",
+      "server": "الخادم · Fly.io",
+      "backups": "النسخ الاحتياطية · Cloudflare R2",
+      "deploys": "النشر · Vercel و GitHub",
+      "access": "النطاق وتسجيل الدخول"
+    }
   },
   "supportAccess": {
     "button": "الدعم",

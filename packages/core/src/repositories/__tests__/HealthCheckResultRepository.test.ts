@@ -132,4 +132,15 @@ describe("HealthCheckResultRepository", () => {
     expect(runWithTenant(5, () => repo().pruneBefore("2026-11-06T10:00:00.000Z"))).toBe(2);
     expect(count(platformDb)).toBe(1);
   });
+  it("trendRowsSince returns every check's rows at or after an instant, oldest first, inside a shop scope too", () => {
+    repo().insert(row({ checkedAt: "2026-11-28T10:00:00.000Z", value: 1 }));
+    repo().insert(row({ checkId: "backups", checkedAt: "2026-12-06T10:05:00.000Z", value: 9 }));
+    repo().insert(row({ checkedAt: "2026-12-06T10:00:00.000Z", value: 3 }));
+    const rows = runWithTenant(5, () => repo().trendRowsSince("2026-11-29T10:00:00.000Z"));
+    expect(rows.map((r) => [r.check_id, r.value])).toEqual([
+      ["fly_volume", 3],
+      ["backups", 9],
+    ]);
+    expect(Object.keys(rows[0]!).sort()).toEqual(["check_id", "checked_at", "details_json", "status", "value"]);
+  });
 });

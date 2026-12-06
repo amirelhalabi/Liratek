@@ -137,6 +137,7 @@ describe("super admin only", () => {
     const t = await token("a_admin");
     expect((await get("/api/admin/health", t)).status).toBe(403);
     expect((await get("/api/admin/health/fly_volume/history", t)).status).toBe(403);
+    expect((await get("/api/admin/health/trends", t)).status).toBe(403);
     expect((await post("/api/admin/health/fly_volume/run", t)).status).toBe(403);
     expect(db.prepare(`SELECT COUNT(*) AS n FROM health_check_results`).get()).toEqual({ n: 0 });
   });
@@ -236,6 +237,19 @@ describe("GET /api/admin/health/:checkId/history", () => {
     const bad = await get("/api/admin/health/fly_volume/history?days=abc");
     expect(bad.status).toBe(200);
     expect(bad.body.success).toBe(false);
+  });
+});
+
+describe("GET /api/admin/health/trends", () => {
+  it("returns one trend per check: strip, healthy share and the 24-hour line", async () => {
+    const res = await get("/api/admin/health/trends");
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toHaveLength(core.HEALTH_CHECKS.length);
+    const vol = res.body.data.find((t: { id: string }) => t.id === "fly_volume");
+    expect(vol.buckets).toHaveLength(42);
+    expect(vol.healthyPct).toBe(0);
+    expect(vol.series.map((p: { v: number }) => p.v)).toEqual([88]);
   });
 });
 

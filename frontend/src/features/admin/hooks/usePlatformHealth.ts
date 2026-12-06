@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HealthCheckId } from "@liratek/core";
 import {
   getHealthHistory,
+  getHealthTrends,
   getPlatformHealth,
   runHealthCheck,
 } from "@/api/backendApi";
@@ -17,6 +18,7 @@ export const PLATFORM_HEALTH_KEYS = {
   summary: () => ["admin", "platform-health", "summary"] as const,
   history: (checkId: HealthCheckId) =>
     ["admin", "platform-health", "history", checkId] as const,
+  trends: () => ["admin", "platform-health", "trends"] as const,
 };
 
 /** How often an open page re-reads the cards (the sweep runs every 5 min). */
@@ -27,6 +29,16 @@ export function usePlatformHealthQuery() {
     queryKey: PLATFORM_HEALTH_KEYS.summary(),
     queryFn: () => getPlatformHealth(),
     // Opened to see the current state; never show a cached read first.
+    refetchOnMount: "always",
+    refetchInterval: PLATFORM_HEALTH_REFETCH_MS,
+  });
+}
+
+/** Every card's chart data (7-day strip + 24-hour line), re-read with the cards. */
+export function useHealthTrendsQuery() {
+  return useQuery({
+    queryKey: PLATFORM_HEALTH_KEYS.trends(),
+    queryFn: () => getHealthTrends(),
     refetchOnMount: "always",
     refetchInterval: PLATFORM_HEALTH_REFETCH_MS,
   });
@@ -54,6 +66,9 @@ export function useRunHealthCheckMutation() {
       });
       void queryClient.invalidateQueries({
         queryKey: PLATFORM_HEALTH_KEYS.history(checkId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: PLATFORM_HEALTH_KEYS.trends(),
       });
     },
   });

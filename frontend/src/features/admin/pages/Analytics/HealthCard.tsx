@@ -7,12 +7,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, ExternalLink, RefreshCw } from "lucide-react";
-import type { HealthCheckView } from "@liratek/core";
-import { formatNumber } from "@liratek/ui/i18n/format";
+import type { HealthCheckTrend, HealthCheckView } from "@liratek/core";
 import { useFormat } from "@/i18n/useFormat";
 import { parseDbDate } from "@/shared/utils/parseDbDate";
 import { useRunHealthCheckMutation } from "../../hooks/usePlatformHealth";
 import { HealthHistory } from "./HealthHistory";
+import { HealthSparkline } from "./HealthSparkline";
+import { HealthTrendStrip } from "./HealthTrendStrip";
 import { HealthStatusBadge } from "./HealthStatusBadge";
 import { formatHealthAgo } from "./healthStatus";
 
@@ -24,7 +25,14 @@ const CARD_BORDER: Record<HealthCheckView["shownStatus"], string> = {
   grey: "border-slate-700/50",
 };
 
-export function HealthCard({ check }: { check: HealthCheckView }) {
+export function HealthCard({
+  check,
+  trend,
+}: {
+  check: HealthCheckView;
+  /** The card's charts; undefined while loading or if they failed. */
+  trend?: HealthCheckTrend | undefined;
+}) {
   const { t } = useTranslation("admin");
   const { formatDateTime } = useFormat();
   const run = useRunHealthCheckMutation();
@@ -70,9 +78,9 @@ export function HealthCard({ check }: { check: HealthCheckView }) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-sm font-semibold text-white">
+          <h3 id={titleId} className="text-sm font-semibold text-white">
             {check.label}
-          </h2>
+          </h3>
           <p className="text-xs text-slate-500">{check.service}</p>
         </div>
         <HealthStatusBadge status={check.shownStatus} testId="health-status" />
@@ -80,14 +88,16 @@ export function HealthCard({ check }: { check: HealthCheckView }) {
 
       <p className="text-sm text-slate-200">{check.summary}</p>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <span>{when}</span>
-        {check.value !== null && (
-          <span className="tabular-nums">
-            {t("analytics.value", { value: formatNumber(check.value) })}
-          </span>
-        )}
-      </div>
+      <HealthSparkline
+        checkId={check.id}
+        status={check.shownStatus}
+        value={check.value}
+        series={trend?.series ?? undefined}
+      />
+
+      {trend && <HealthTrendStrip trend={trend} />}
+
+      <p className="text-xs text-slate-400">{when}</p>
 
       {runError && (
         <p role="alert" className="text-xs text-red-400">

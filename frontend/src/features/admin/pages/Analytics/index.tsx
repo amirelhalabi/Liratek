@@ -1,8 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
-import type { PlatformHealthSummary } from "@liratek/core";
-import { usePlatformHealthQuery } from "../../hooks/usePlatformHealth";
+import {
+  HEALTH_CHECK_GROUPS,
+  overallHealthStatus,
+  type HealthCheckTrend,
+  type HealthCheckView,
+  type PlatformHealthSummary,
+} from "@liratek/core";
+import {
+  useHealthTrendsQuery,
+  usePlatformHealthQuery,
+} from "../../hooks/usePlatformHealth";
 import { HealthCard } from "./HealthCard";
+import { HealthStatusBadge } from "./HealthStatusBadge";
 import { HEALTH_ICONS, HEALTH_TEXT_CLASSES } from "./healthStatus";
 
 /** The one line at the top (US2): healthy, N need attention, or unknown. */
@@ -32,6 +42,40 @@ function OverallLine({ overall }: { overall: PlatformHealthSummary["overall"] })
   );
 }
 
+/** One section of cards (HEALTH_CHECK_GROUPS), with the worst status of its cards. */
+function HealthGroup({
+  groupId,
+  checks,
+  trends,
+}: {
+  groupId: (typeof HEALTH_CHECK_GROUPS)[number]["id"];
+  checks: HealthCheckView[];
+  trends: HealthCheckTrend[] | undefined;
+}) {
+  const { t } = useTranslation("admin");
+  const headingId = `health-group-${groupId}`;
+  if (checks.length === 0) return null;
+  return (
+    <section aria-labelledby={headingId} data-testid={headingId}>
+      <div className="flex items-center gap-2 mb-2">
+        <h2 id={headingId} className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          {t(`analytics.groups.${groupId}`)}
+        </h2>
+        <HealthStatusBadge status={overallHealthStatus(checks.map((c) => c.shownStatus))} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {checks.map((check) => (
+          <HealthCard
+            key={check.id}
+            check={check}
+            trend={trends?.find((tr) => tr.id === check.id)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * LIRA-412 US2 — the superadmin Analytics tab: platform health at a glance.
  * One overall line and one card per check; re-read every 60 s while open.
@@ -39,13 +83,19 @@ function OverallLine({ overall }: { overall: PlatformHealthSummary["overall"] })
 export function AnalyticsPage() {
   const { t } = useTranslation("admin");
   const { data, isLoading, isError, refetch, isFetching } = usePlatformHealthQuery();
+  // Charts load on their own: the cards never wait for them, and a failed
+  // read only hides the charts.
+  const trends = useHealthTrendsQuery();
 
   return (
     <div className="h-full p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">{t("analytics.title")}</h1>
         <button
-          onClick={() => refetch()}
+          onClick={() => {
+            void refetch();
+            void trends.refetch();
+          }}
           disabled={isFetching}
           className="p-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-800 disabled:opacity-50 transition-colors"
           title={t("tenants.refresh")}
@@ -71,9 +121,16 @@ export function AnalyticsPage() {
       ) : (
         <>
           <OverallLine overall={data.overall} />
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {data.checks.map((check) => (
-              <HealthCard key={check.id} check={check} />
+          <div className="grid gap-x-6 gap-y-8 2xl:grid-cols-2">
+            {HEALTH_CHECK_GROUPS.map((g) => (
+              <HealthGroup
+                key={g.id}
+                groupId={g.id}
+                checks={g.checks
+                  .map((id) => data.checks.find((c) => c.id === id))
+                  .filter((c): c is HealthCheckView => c !== undefined)}
+                trends={trends.data}
+              />
             ))}
           </div>
         </>

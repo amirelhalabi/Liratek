@@ -7,6 +7,7 @@
  * Already covered by the support-key deny prefix `/api/admin`.
  *
  *   GET  /                      every card + the overall line (stored only)
+ *   GET  /trends                every card's 7-day strip + 24-hour line (charts)
  *   GET  /:checkId/history      ?days= (≤ 7), newest first
  *   POST /:checkId/run          "Check now": once a minute per check
  *
@@ -50,6 +51,15 @@ router.get("/", (_req, res) => {
     res.json({ success: true, data: getPlatformHealthService().summary(new Date().toISOString()) });
   } catch (error) {
     failed(res, "GET /api/admin/health", error);
+  }
+});
+
+// Static path before the `/:checkId` routes.
+router.get("/trends", (_req, res) => {
+  try {
+    res.json({ success: true, data: getPlatformHealthService().trends(new Date().toISOString()) });
+  } catch (error) {
+    failed(res, "GET /api/admin/health/trends", error);
   }
 });
 

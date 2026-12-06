@@ -60,6 +60,7 @@ interface SeedRow {
   trigger: "schedule" | "manual";
   /** Minutes before now. */
   ageMinutes: number;
+  details?: Record<string, unknown>;
 }
 
 function seedHealthResults(rows: SeedRow[]): void {
@@ -68,7 +69,7 @@ function seedHealthResults(rows: SeedRow[]): void {
     const insert = db.prepare(
       `INSERT INTO health_check_results
          (check_id, status, value, summary, details_json, trigger, duration_ms, checked_at)
-       VALUES (?, ?, ?, ?, NULL, ?, 120, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, 120, ?)`,
     );
     const now = Date.now();
     for (const r of rows) {
@@ -77,6 +78,7 @@ function seedHealthResults(rows: SeedRow[]): void {
         r.status,
         r.value,
         r.summary,
+        r.details ? JSON.stringify(r.details) : null,
         r.trigger,
         // UTC ISO with Z — the format the service writes and reads.
         new Date(now - r.ageMinutes * 60_000).toISOString(),
@@ -180,5 +182,68 @@ test.describe("LIRA-412 — superadmin Analytics", () => {
     await expect(page).toHaveURL(/\/admin\/tenants/);
     await expect(page.getByRole("heading", { name: "Tenants" })).toBeVisible();
     await expect(banner).toBeVisible();
+  });
+
+  test("charts: 7-day strip on every card, 24-hour line on the charted ones", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1600, height: 1250 });
+    const ts = Date.now();
+    const su = `l412_charts_${ts}`;
+    const suPass = "L412ChartsPass!1";
+    seedSuperAdmin(su, suPass);
+
+    // 24 h of results every 15 min for the four charted checks, a gentle
+    // wave so the line has a shape, plus one amber and one red block days ago.
+    const rows: SeedRow[] = [];
+    for (let i = 95; i >= 0; i--) {
+      const wave = Math.sin(i / 8);
+      rows.push(
+        { checkId: "app", status: "green", value: Math.round(360 + 90 * wave + (i % 7) * 6), summary: "Up", trigger: "schedule", ageMinutes: i * 15 },
+        { checkId: "fly_machine", status: "green", value: 1, summary: "1 machine running", trigger: "schedule", ageMinutes: i * 15, details: { memoryUsedPct: Math.round((44 + 6 * wave) * 10) / 10 } },
+        { checkId: "fly_volume", status: "green", value: Math.round((2.6 + (95 - i) * 0.004) * 100) / 100, summary: "Disk used", trigger: "schedule", ageMinutes: i * 15 },
+        { checkId: "backups", status: "green", value: Math.round(Math.abs(wave) * 3 * 10) / 10, summary: "Backups up to date", trigger: "schedule", ageMinutes: i * 15 },
+      );
+    }
+    rows.push(
+      { checkId: "app", status: "amber", value: 2400, summary: "Slow", trigger: "schedule", ageMinutes: 3 * 24 * 60 },
+      { checkId: "github_ci", status: "red", value: 1, summary: "CI failed", trigger: "schedule", ageMinutes: 2 * 24 * 60 },
+      ...HEALTH_CHECKS.filter((c) => !["app", "fly_machine", "fly_volume", "backups"].includes(c.id)).map((c) => ({
+        checkId: c.id,
+        status: "green" as const,
+        value: null,
+        summary: "OK",
+        trigger: "schedule" as const,
+        ageMinutes: 0,
+      })),
+    );
+    seedHealthResults(rows);
+
+    await loginAsUser(page, su, suPass);
+    await expect(page).toHaveURL(/\/admin\/tenants/, { timeout: 15_000 });
+    await page
+      .getByRole("navigation", { name: "Admin sections" })
+      .getByRole("link", { name: "Analytics" })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/analytics/);
+
+    const card = (id: HealthCheckId) =>
+      page.getByRole("article", { name: label(id), exact: true });
+
+    for (const c of HEALTH_CHECKS) {
+      await expect(card(c.id).getByTestId("health-trend-strip")).toBeVisible({ timeout: 15_000 });
+    }
+    for (const id of ["app", "fly_machine", "fly_volume", "backups"] as const) {
+      const spark = card(id).getByTestId("health-sparkline");
+      await expect(spark.locator("svg path.recharts-area-curve")).toBeVisible();
+    }
+    await expect(card("fly_machine").getByTestId("health-sparkline")).toContainText("Memory");
+    await expect(card("github_ci").getByTestId("health-sparkline")).toHaveCount(0);
+    await expect(card("github_ci").locator('[data-status="red"]')).not.toHaveCount(0);
+
+    if (process.env.L412_SCREENSHOT) {
+      await page.screenshot({ path: process.env.L412_SCREENSHOT, fullPage: true });
+    }
   });
 });

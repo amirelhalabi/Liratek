@@ -27,12 +27,15 @@ import {
   HEALTH_MANUAL_RUN_COOLDOWN_SECONDS,
   HEALTH_PROBE_TIMEOUT_MS,
   HEALTH_RETENTION_DAYS,
+  HEALTH_TREND_DAYS,
+  buildHealthTrends,
   getHealthCheckDefinition,
   gradeHealthCheck,
   isHealthResultStale,
   overallHealthStatus,
   type GradeResult,
   type HealthCheckId,
+  type HealthCheckTrend,
   type HealthCheckTrigger,
   type HealthCheckView,
   type HealthHistoryEntry,
@@ -52,7 +55,7 @@ const healthLogger = createChildLogger({ module: "platform-health" });
 /** The repository surface this service uses (a fake in tests). */
 export type HealthResultStore = Pick<
   HealthCheckResultRepository,
-  "insert" | "history" | "recent" | "pruneBefore"
+  "insert" | "history" | "recent" | "pruneBefore" | "trendRowsSince"
 >;
 
 export type HealthProbeErrorKind = "not_connected" | "timeout" | "unexpected";
@@ -159,6 +162,21 @@ function rowFailure(row: HealthCheckResultRow): string | null {
   }
 }
 
+/**
+ * The charted figure of one stored row. The Fly machine card grades on the
+ * machine count, but its line shows memory %, kept in the row's details.
+ */
+function trendMetric(checkId: string, value: number | null, details: string | null): number | null {
+  if (checkId !== "fly_machine") return value;
+  if (!details) return null;
+  try {
+    const mem = (JSON.parse(details) as { memoryUsedPct?: unknown }).memoryUsedPct;
+    return typeof mem === "number" && Number.isFinite(mem) ? mem : null;
+  } catch {
+    return null;
+  }
+}
+
 export class PlatformHealthService {
   /** Last manual run per check (ms). One machine, so memory is enough. */
   private readonly lastManualRun = new Map<HealthCheckId, number>();
@@ -259,6 +277,18 @@ export class PlatformHealthService {
       summary: r.summary,
       trigger: r.trigger,
     }));
+  }
+
+  /** The Analytics charts: every card's 7-day strip, healthy share and 24-hour line. */
+  trends(now: string): HealthCheckTrend[] {
+    const since = new Date(Date.parse(now) - HEALTH_TREND_DAYS * 86_400_000).toISOString();
+    const rows = this.store.trendRowsSince(since).map((r) => ({
+      checkId: r.check_id,
+      status: r.status,
+      metric: trendMetric(r.check_id, r.value, r.details_json),
+      checkedAt: r.checked_at,
+    }));
+    return buildHealthTrends(rows, now);
   }
 
   /** Deletes results older than 30 days; returns how many. */

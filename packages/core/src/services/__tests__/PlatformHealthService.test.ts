@@ -53,6 +53,11 @@ class FakeStore implements HealthResultStore {
   recent(checkId: string, limit: number): HealthCheckResultRow[] {
     return this.sorted().filter((r) => r.check_id === checkId).slice(0, limit);
   }
+  trendRowsSince(sinceIso: string) {
+    return [...this.rows]
+      .filter((r) => r.checked_at >= sinceIso)
+      .sort((a, b) => (a.checked_at === b.checked_at ? a.id - b.id : a.checked_at < b.checked_at ? -1 : 1));
+  }
   pruneBefore(iso: string): number {
     const before = this.rows.length;
     this.rows = this.rows.filter((r) => r.checked_at >= iso);
@@ -266,5 +271,29 @@ describe("Check now limit", () => {
     expect(svc.claimManualRun("fly_volume", at(0.5))).toEqual({ ok: false, retryAfterSeconds: 30 });
     expect(svc.claimManualRun("backups", at(0.5))).toEqual({ ok: true });
     expect(svc.claimManualRun("fly_volume", at(1))).toEqual({ ok: true });
+  });
+});
+
+describe("trends", () => {
+  it("charts Fly memory % from the stored details, and other checks from their value", () => {
+    svc.record(
+      "fly_machine",
+      { ok: true, value: { totalMachines: 1, runningMachines: 1, memoryUsedPct: 44.4 }, details: { memoryUsedPct: 44.4 } },
+      opts({ now: at(-10) }),
+    );
+    svc.record("fly_volume", { ok: true, value: { usedPct: 2.9 } }, opts({ now: at(-10) }));
+    const trends = svc.trends(NOW);
+    expect(trends.find((t) => t.id === "fly_machine")!.series!.map((p) => p.v)).toEqual([44.4]);
+    expect(trends.find((t) => t.id === "fly_volume")!.series!.map((p) => p.v)).toEqual([2.9]);
+    expect(trends.find((t) => t.id === "fly_volume")!.healthyPct).toBe(100);
+  });
+
+  it("a Fly row without readable memory has no point", () => {
+    svc.record(
+      "fly_machine",
+      { ok: true, value: { totalMachines: 1, runningMachines: 1, memoryUsedPct: null } },
+      opts({ now: at(-10) }),
+    );
+    expect(svc.trends(NOW).find((t) => t.id === "fly_machine")!.series).toEqual([]);
   });
 });
