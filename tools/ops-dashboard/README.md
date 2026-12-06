@@ -4,6 +4,10 @@ A one-page read-only view of prod: `yarn ops`, open http://127.0.0.1:4500.
 No build step, no dependencies, nothing here can change anything (GET only,
 and non-GET is rejected with 405).
 
+Platform health (green/amber/red per service, with history) now lives in
+superadmin › Analytics (LIRA-412, `docs/OPERATIONS.md` "Health checks"). This
+dashboard stays for the logs panel and the DNS/Vercel drift block.
+
 ## Panels
 
 | Panel                    | Shows                                                                                                                                                                                                            | Source                                                                                                                 |

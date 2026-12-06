@@ -29,6 +29,12 @@ jest.mock("@liratek/core", () => ({
   getAuthService: jest.fn(),
   runWithTenant: jest.fn(),
   runWithoutTenant: jest.fn(),
+  // LIRA-411: auth.ts -> supportKey.ts -> tenantHost.ts load these at import.
+  createChildLogger: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }),
+  SUPPORT_KEY_HEADER: "x-liratek-support-key",
+  SUPPORT_REFUSAL_MESSAGES: {},
+  getSupportKeyService: jest.fn(),
+  SupportKeyService: class {},
 }));
 
 import express, { type Express } from "express";

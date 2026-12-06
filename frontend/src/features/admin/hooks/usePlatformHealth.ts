@@ -1,0 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { HealthCheckId } from "@liratek/core";
+import {
+  getHealthHistory,
+  getPlatformHealth,
+  runHealthCheck,
+} from "@/api/backendApi";
+
+/**
+ * LIRA-412 US2/US5 — the superadmin's platform health (Analytics page and
+ * the Dashboard banner). Web-only, like the rest of the control plane, so
+ * these wrap the `@/api/backendApi` admin functions directly (the LIRA-411
+ * `useSupportKey` pattern), not `useApi()`.
+ */
+export const PLATFORM_HEALTH_KEYS = {
+  all: ["admin", "platform-health"] as const,
+  summary: () => ["admin", "platform-health", "summary"] as const,
+  history: (checkId: HealthCheckId) =>
+    ["admin", "platform-health", "history", checkId] as const,
+};
+
+/** How often an open page re-reads the cards (the sweep runs every 5 min). */
+export const PLATFORM_HEALTH_REFETCH_MS = 60_000;
+
+export function usePlatformHealthQuery() {
+  return useQuery({
+    queryKey: PLATFORM_HEALTH_KEYS.summary(),
+    queryFn: () => getPlatformHealth(),
+    // Opened to see the current state; never show a cached read first.
+    refetchOnMount: "always",
+    refetchInterval: PLATFORM_HEALTH_REFETCH_MS,
+  });
+}
+
+/** One check's last 7 days. Fetched only while its card is open. */
+export function useHealthHistoryQuery(checkId: HealthCheckId, enabled: boolean) {
+  return useQuery({
+    queryKey: PLATFORM_HEALTH_KEYS.history(checkId),
+    queryFn: () => getHealthHistory(checkId),
+    enabled,
+    refetchOnMount: "always",
+  });
+}
+
+/** "Check now". Refreshes on a refusal too (settled, not success): another
+ *  tab or the timer may have stored a newer result. */
+export function useRunHealthCheckMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (checkId: HealthCheckId) => runHealthCheck(checkId),
+    onSettled: (_data, _err, checkId) => {
+      void queryClient.invalidateQueries({
+        queryKey: PLATFORM_HEALTH_KEYS.summary(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: PLATFORM_HEALTH_KEYS.history(checkId),
+      });
+    },
+  });
+}

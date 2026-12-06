@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
- * Shop-wide payment adjustment policy (LIRA-412).
+ * Shop-wide payment adjustment policy (LIRA-413).
  *
  * Read by MultiPaymentInput to decide whether the Discount and Extra sides of
  * its adjustment line are offered. Pages never pass these switches; the app

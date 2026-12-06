@@ -902,13 +902,13 @@ export default function SuppliersPage() {
   // CQ-10 / LIRA-372: bundled discount on the Pay/Receive form, in
   // payCurrency (the totals here are ALWAYS single-currency — the
   // mixed-balance case already collapses to one net USD figure).
-  // LIRA-372 — the shared Discount, both directions. LIRA-412 (T031): it
+  // LIRA-372 — the shared Discount, both directions. LIRA-413 (T031): it
   // lives in the payment box (labelled "Discount", Waive inside); this holds
   // what the box reports. No Extra here: core's cashflow schema has none.
   const [cashflowDiscountReport, setCashflowDiscountReport] = useState<
     Money[]
   >([]);
-  // LIRA-412 (FR-003) — the shop's "Allow discount" switch: while it is off
+  // LIRA-413 (FR-003) — the shop's "Allow discount" switch: while it is off
   // the settle Discount lines are not drawn and apply nothing.
   const { allowDiscount: settleDiscountAllowed } = usePaymentPolicy();
   const [cashflowDiscountReason, setCashflowDiscountReason] = useState("");
@@ -1006,7 +1006,7 @@ export default function SuppliersPage() {
   const [settleCashDrawer, setSettleCashDrawer] =
     useState<CashDrawerChoiceValue>("SYSTEM");
   // LIRA-372 — the batch Settle's Discount (shop pays only) + optional
-  // reason, in `settleNetPayCurrency`. LIRA-412 (T031): it lives in the
+  // reason, in `settleNetPayCurrency`. LIRA-413 (T031): it lives in the
   // payment box (Waive inside); this holds what the box reports. No Extra:
   // core's batch-settle schema has none.
   const [settleDiscountReport, setSettleDiscountReport] = useState<Money[]>(
@@ -1443,7 +1443,7 @@ export default function SuppliersPage() {
   // LIRA-372 — the Discount line on Pay AND Receive: capped at $5 / 450,000
   // LBP and at what is owed in this direction (measured before the
   // payment); the payment line follows it.
-  // LIRA-412 — the box caps it (`adjust.discount.max`); the server re-checks.
+  // LIRA-413 — the box caps it (`adjust.discount.max`); the server re-checks.
   const cashflowDiscountRoom = settleDiscountRoom(payCurrency, cashflowOwed);
   const cashflowDiscount = settleDiscountAllowed
     ? Math.min(
@@ -1956,7 +1956,7 @@ export default function SuppliersPage() {
   // bills-only batch has nothing owed to discount, R7). Capped at $5 /
   // 450,000 LBP and at the net pay; the legs then pay net pay − discount
   // (the server reconciles the same `amount − waive`).
-  // LIRA-412 — the box caps it at `room` (`adjust.discount.max`).
+  // LIRA-413 — the box caps it at `room` (`adjust.discount.max`).
   const settleDiscountOffered =
     !isBillsOnlyBatch && settleOwesCash && settleDiscountAllowed;
   const settleDiscountRoomNow = settleOwesCash
@@ -3158,7 +3158,7 @@ export default function SuppliersPage() {
                       // supplier who already owes us (or collecting from one we
                       // owe) owes nothing, so the whole amount is extra and
                       // goes to the account.
-                      // LIRA-412 — the GROSS owed: the box takes its own
+                      // LIRA-413 — the GROSS owed: the box takes its own
                       // Discount off.
                       totals: [{ amount: cashflowOwed, currency: payCurrency }],
                       totalAmountCurrency: payCurrency,
@@ -3188,7 +3188,7 @@ export default function SuppliersPage() {
                         ],
                         key: `discount:${cashflowDiscount}`,
                       },
-                      // LIRA-412 (T031) — the Discount in the box, labelled
+                      // LIRA-413 (T031) — the Discount in the box, labelled
                       // "Discount", Waive inside (replaces the 2026-10-12
                       // "no Waive" decision), capped at min($5 / 450,000
                       // LBP, owed). No Extra: the cashflow schema has none
@@ -4295,7 +4295,7 @@ export default function SuppliersPage() {
                   // leg currency now follow settleNetPayCurrency instead of
                   // being hardcoded to USD, so a Katsh-style LBP commission
                   // settlement defaults to LBP the way the owner expects.
-                  // LIRA-412 — the GROSS net pay: the box takes its own
+                  // LIRA-413 — the GROSS net pay: the box takes its own
                   // Discount off.
                   totals: [
                     {
@@ -4318,7 +4318,7 @@ export default function SuppliersPage() {
                     ],
                     key: `discount:${settleDiscount.applied}`,
                   },
-                  // LIRA-412 (T031) — the Discount in the box when the shop
+                  // LIRA-413 (T031) — the Discount in the box when the shop
                   // pays, labelled "Discount", Waive inside (replaces the
                   // 2026-10-12 "no Waive" decision), capped at min($5 /
                   // 450,000 LBP, net pay). No Extra: the batch-settle

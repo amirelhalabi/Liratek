@@ -3,6 +3,7 @@
  * logs counts, and never lets a failure escape the interval.
  */
 const mockSweepAll = jest.fn();
+const mockPruneCalls = jest.fn();
 
 jest.mock("../../server.js", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -10,6 +11,8 @@ jest.mock("../../server.js", () => ({
 
 jest.mock("@liratek/core", () => ({
   getAuthTokenCleanupService: () => ({ sweepAll: mockSweepAll }),
+  // LIRA-411: support-key call records older than 90 days.
+  getSupportKeyService: () => ({ pruneCalls: mockPruneCalls }),
 }));
 
 import { logger } from "../../server.js";
@@ -92,6 +95,28 @@ describe("authCleanupSweep", () => {
     stopAuthCleanupSweep();
     jest.advanceTimersByTime(3 * AUTH_CLEANUP_INTERVAL_MS);
     expect(mockSweepAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("LIRA-411: prunes old support-key call records on every run, logging only when it deleted some", () => {
+    mockPruneCalls.mockReturnValue(0);
+    runAuthCleanupOnce();
+    expect(mockPruneCalls).toHaveBeenCalledTimes(1);
+    expect(logger.info).not.toHaveBeenCalled();
+    mockPruneCalls.mockReturnValue(4);
+    runAuthCleanupOnce();
+    expect(logger.info).toHaveBeenCalledWith({ deleted: 4 }, "support key call cleanup completed");
+  });
+
+  it("LIRA-411: a failing support-call prune never stops the auth cleanup", () => {
+    mockPruneCalls.mockImplementation(() => {
+      throw new Error("locked");
+    });
+    expect(() => runAuthCleanupOnce()).not.toThrow();
+    expect(mockSweepAll).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.any(Error) }),
+      "support key call cleanup failed",
+    );
   });
 
   it("stopping before the boot run fires cancels it too", () => {

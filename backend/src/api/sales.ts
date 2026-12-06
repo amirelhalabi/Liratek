@@ -248,7 +248,7 @@ router.post("/:id/refund", requireRole(["admin"]), (req, res) => {
     keptChange: req.body?.keptChange ?? undefined,
     // LIRA-342 — the customer gives money back (same schema as IPC).
     addedChange: req.body?.addedChange ?? undefined,
-    // LIRA-412 — refund Discount / Extra (same schema keys as IPC).
+    // LIRA-413 — refund Discount / Extra (same schema keys as IPC).
     refundDiscount: req.body?.refundDiscount,
     refundExtra: req.body?.refundExtra,
   });
@@ -332,7 +332,7 @@ router.post("/:id/refund-item", requireRole(["admin"]), (req, res) => {
     // Owner decision 2026-10-07 — refund kept change (same field the IPC
     // channel takes; built field by field here, so it must be named).
     keptChange: req.body?.keptChange ?? undefined,
-    // LIRA-412 — refund Discount / Extra (same schema keys as IPC).
+    // LIRA-413 — refund Discount / Extra (same schema keys as IPC).
     refundDiscount: req.body?.refundDiscount,
     refundExtra: req.body?.refundExtra,
   });

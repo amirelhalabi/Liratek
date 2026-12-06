@@ -466,7 +466,7 @@ describe("Recharge page — Binance cash-out, Customer pays (LIRA-321 US4)", () 
     );
   });
 
-  // LIRA-412 T037 — the "Customer pays" Discount on a Binance cash-out
+  // LIRA-413 T037 — the "Customer pays" Discount on a Binance cash-out
   // obeys the shop's "Allow discount" switch (no cap = no Discount field).
   it("Allow discount off: the Customer pays section offers no Discount", async () => {
     render(

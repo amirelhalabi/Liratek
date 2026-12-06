@@ -224,12 +224,12 @@ describe("Partners.lira310Waive (LIRA-310)", () => {
     );
   }
 
-  // LIRA-412 (FR-007, owner 2026-12-06) — rule 24 rewrite: Waive is back,
+  // LIRA-413 (FR-007, owner 2026-12-06) — rule 24 rewrite: Waive is back,
   // INSIDE the Discount side of the payment box. What these guard now: the
   // button is offered on a short payment, but nothing is waived unless it
   // is clicked — the $2 stays owed and no discount is invented for the gap.
   // (Clicking it is covered in `Partners.lira412Adjust` below.)
-  describe("Partners page — Waive only when clicked (LIRA-310 → LIRA-372 → LIRA-412)", () => {
+  describe("Partners page — Waive only when clicked (LIRA-310 → LIRA-372 → LIRA-413)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockApi.partners.getAllBalances.mockResolvedValue([PARTNER]);
@@ -730,7 +730,7 @@ describe("Partners.lira372 (LIRA-372)", () => {
         expect(screen.getByText("Confirm Settlement")).not.toBeDisabled();
       });
 
-      // LIRA-412 — Waive is offered inside the Discount only for a gap of
+      // LIRA-413 — Waive is offered inside the Discount only for a gap of
       // $5 / 450,000 LBP or less; a $100 gap gets none.
       it("no Waive button when the gap is above $5", async () => {
         await openSettle();
@@ -959,11 +959,11 @@ describe("Partners.settleRate", () => {
   });
 });
 
-describe("Partners.lira412Adjust (LIRA-412)", () => {
+describe("Partners.lira412Adjust (LIRA-413)", () => {
   beforeAll(resetBetweenFiles);
 
   /**
-   * LIRA-412 US2 (T032) — the settle Discount moves into the payment box:
+   * LIRA-413 US2 (T032) — the settle Discount moves into the payment box:
    * one field per currency owed, labelled "Discount", Waive inside it
    * (FR-006 / FR-007). The by-day sheet also gets the Extra side (FR-011):
    * the payer pays more than owed, the days close exactly. The old "Settle
@@ -975,7 +975,7 @@ describe("Partners.lira412Adjust (LIRA-412)", () => {
    * Renders the REAL page + real MultiPaymentInput.
    *
    * Rule 17: written before the page change and run against it — see the
-   * LIRA-412 report for the recorded failures.
+   * LIRA-413 report for the recorded failures.
    */
   type DaysSection = NonNullable<
     PartnerSettleDaysPayload["per_currency"]["USD"]

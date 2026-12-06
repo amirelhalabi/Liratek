@@ -507,7 +507,7 @@ describe("OmtWhishAppTransferForm — Customer pays (LIRA-321 US3)", () => {
     );
   });
 
-  // LIRA-412 T037 — the "Customer pays" Discount on a wallet cash-out obeys
+  // LIRA-413 T037 — the "Customer pays" Discount on a wallet cash-out obeys
   // the shop's "Allow discount" switch (no cap = no Discount field), like
   // the Exchange customer-pays box. Wallet receives keep the LIRA-269
   // booking otherwise (no payout_adjustment).

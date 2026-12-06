@@ -1,5 +1,5 @@
 /**
- * LIRA-412 (T021) — Settle Account "Extra": the payer pays MORE than owed
+ * LIRA-413 (T021) — Settle Account "Extra": the payer pays MORE than owed
  * (owner decision 2026-12-06).
  *
  *   (a) The supplier pays the shop (COLLECT): the days close at what was
@@ -21,7 +21,7 @@
  * COLLECT case uses the real Loto ticket / prize writers.
  *
  * Rule 17: written before the implementation; the first run's failures are
- * recorded in the LIRA-412 hand-off report.
+ * recorded in the LIRA-413 hand-off report.
  */
 import Database from "better-sqlite3";
 import {
@@ -245,7 +245,7 @@ const overpayRows = (supplierId: number) =>
 
 // ── (b) the shop pays the supplier ─────────────────────────────────────────
 
-describe("LIRA-412 — supplier settle Extra, the shop pays (PAY, USD)", () => {
+describe("LIRA-413 — supplier settle Extra, the shop pays (PAY, USD)", () => {
   let acme: number;
 
   beforeEach(() => {
@@ -346,7 +346,7 @@ describe("LIRA-412 — supplier settle Extra, the shop pays (PAY, USD)", () => {
   });
 });
 
-describe("LIRA-412 — settle Extra schema refusals", () => {
+describe("LIRA-413 — settle Extra schema refusals", () => {
   const base = (section: Record<string, unknown>, currency = "USD") => ({
     account_supplier_id: 1,
     expected_owed: { usd: 100, lbp: 0 },
@@ -386,7 +386,7 @@ describe("LIRA-412 — settle Extra schema refusals", () => {
 
 // ── (a) the supplier pays the shop — Loto (real writers) ───────────────────
 
-describe("LIRA-412 — supplier settle Extra, Loto pays the shop (COLLECT, LBP)", () => {
+describe("LIRA-413 — supplier settle Extra, Loto pays the shop (COLLECT, LBP)", () => {
   const SALE = 120_000;
   const COMMISSION = 5_340;
   let lotoId: number;

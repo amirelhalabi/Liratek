@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 /**
- * Exchange page — the payout's "− Discount | + Extra" line (LIRA-412 T037,
+ * Exchange page — the payout's "− Discount | + Extra" line (LIRA-413 T037,
  * owner 2026-12-06), with the REAL payment sheet. It REPLACES the LIRA-382
  * "− Less | + Extra" line on this fee payout: $100 in, 8,900,000 LBP owed;
  * Discount 5,000 → 8,905,000 handed out, Extra 5,000 → 8,895,000. The
@@ -312,7 +312,7 @@ const CASES: {
   },
 ];
 
-describe("Exchange page — payout '− Discount | + Extra' line, real sheet (LIRA-412)", () => {
+describe("Exchange page — payout '− Discount | + Extra' line, real sheet (LIRA-413)", () => {
   beforeEach(() => {
     mockAddExchangeTransaction.mockClear();
     mockCurrencyContext.activeCurrencies = mockActiveCurrencies;

@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /**
- * LIRA-412 T042 — refund Discount / Extra on the Transactions page's
+ * LIRA-413 T042 — refund Discount / Extra on the Transactions page's
  * whole-transaction refund. The refund window is opened with
  * `allowRefundDiscount` (only for `REFUND_KEPT_CHANGE_TYPES`, the server's
  * own list, on a refund that hands money out) and `allowRefundExtra` (any
@@ -161,7 +161,7 @@ async function openRefund() {
   await screen.findByTestId("refund-method-modal");
 }
 
-describe("TransactionsViewer — refund Discount / Extra (LIRA-412)", () => {
+describe("TransactionsViewer — refund Discount / Extra (LIRA-413)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetRefundBookedRate.mockResolvedValue({

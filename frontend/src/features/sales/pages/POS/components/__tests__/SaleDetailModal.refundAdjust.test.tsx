@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /**
- * LIRA-412 T042 — refund Discount / Extra on the POS refunds. The refund
+ * LIRA-413 T042 — refund Discount / Extra on the POS refunds. The refund
  * window is opened with `allowRefundDiscount` / `allowRefundExtra` (a POS
  * sale is a `REFUND_KEPT_CHANGE_TYPES` type, so both apply), and what it
  * reports (onConfirm's 6th argument, the core `RefundAdjustInput`) reaches

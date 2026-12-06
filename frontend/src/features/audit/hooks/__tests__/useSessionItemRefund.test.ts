@@ -271,7 +271,7 @@ describe("useSessionItemRefund.keptChange", () => {
       });
     });
 
-    // LIRA-412 T042 — written before the hook took the 6th argument (rule
+    // LIRA-413 T042 — written before the hook took the 6th argument (rule
     // 17; recorded failure in the change report).
     it("refund Discount / Extra ride as the schema's FLAT keys on the same payload", async () => {
       mockGetPreview.mockResolvedValue({

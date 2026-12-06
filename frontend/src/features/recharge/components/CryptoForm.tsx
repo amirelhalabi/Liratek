@@ -997,7 +997,7 @@ export function CryptoForm({
                   totalAmount: customerTotal,
                   currency: "USD",
                   seedLines: customerSeedLines,
-                  // LIRA-412 T037 — no cap = no Discount field: the
+                  // LIRA-413 T037 — no cap = no Discount field: the
                   // "Customer pays" Discount follows the shop's "Allow
                   // discount" switch (as on Exchange).
                   ...(allowDiscount ? { maxForgive: SHORTFALL_MAX.USD } : {}),

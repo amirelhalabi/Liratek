@@ -13,7 +13,7 @@ import {
 import { settleDiscountInputSchema } from "./counterparty.js";
 import { extraChargeCapRefusal } from "./discount.js";
 
-/** LIRA-412 — a repayment's bundled discount carries an amount (the ONE
+/** LIRA-413 — a repayment's bundled discount carries an amount (the ONE
  *  "discount present" test for the discount-or-extra refusal). */
 export function anyPositiveDiscount(
   d:
@@ -123,7 +123,7 @@ export const addRepaymentSchema = z
     // would be routed to the system cash drawer in General. Refused by
     // DebtRepository.addRepayment when nothing would be routed.
     cashDrawer: cashDrawerChoiceSchema.optional(),
-    // LIRA-412 — an Extra the customer pays on top of what is owed, per
+    // LIRA-413 — an Extra the customer pays on top of what is owed, per
     // currency: cash in (the legs cover owed + extra), the debt coverage
     // stays the amount owed, and the extra is stamped on the DEBT_REPAYMENT
     // row (`extra_*`, Profits → Extra charges). Never with `discount`;

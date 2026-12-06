@@ -305,7 +305,7 @@ export const createFinancialServiceSchema = z
     kept_change_lbp: z.number().nonnegative().optional(),
     // LIRA-334 — payout round-up (handed more than owed).
     ...roundingGivenFields,
-    // LIRA-412 US3 — the round-up / kept change are the fee-view line's
+    // LIRA-413 US3 — the round-up / kept change are the fee-view line's
     // Discount / Extra (system RECEIVE only; refused elsewhere).
     ...payoutAdjustmentField,
     // LIRA-336 — change the customer adds on a payout (payout currency).

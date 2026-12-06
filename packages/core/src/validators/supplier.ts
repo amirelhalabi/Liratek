@@ -236,7 +236,7 @@ const settleAccountCurrencySectionSchema = z.object({
   payments: z.array(supplierPaymentLegSchema),
   commission: z.number().nonnegative().optional(),
   waive: z.number().nonnegative().optional(),
-  // LIRA-412 (FR-011) — Extra: the payer pays MORE than owed, in this
+  // LIRA-413 (FR-011) — Extra: the payer pays MORE than owed, in this
   // section's currency. The rows close at what was owed; the extra is shop
   // income when the supplier pays (COLLECT: `extra_*` on the settlement)
   // or a books-only "Extra paid" expense when the shop pays (PAY). Never
@@ -283,7 +283,7 @@ const settleAccountPerCurrencySchema = z
           path: [currency, "waive"],
         });
       }
-      // LIRA-412 — the extra: capped like the discount, never with it.
+      // LIRA-413 — the extra: capped like the discount, never with it.
       const extra = pc[currency]?.extra;
       const extraCap = settleExtraCapError(extra, currency);
       if (extraCap) {

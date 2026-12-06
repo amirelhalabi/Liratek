@@ -522,6 +522,17 @@ h2 {
   color: var(--muted);
 }
 
+.footer-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer-social svg {
+  display: block;
+  flex-shrink: 0;
+}
+
 /* ---- narrow screens ---- */
 @media (max-width: 960px) {
   .feature-grid {

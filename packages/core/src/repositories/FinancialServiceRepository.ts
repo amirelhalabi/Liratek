@@ -574,7 +574,7 @@ export interface CreateFinancialServiceData {
    *  expense; refused everywhere else. */
   rounding_given_usd?: number;
   rounding_given_lbp?: number;
-  /** LIRA-412 US3 — `rounding_given_*` / `kept_change_*` are the fee-view
+  /** LIRA-413 US3 — `rounding_given_*` / `kept_change_*` are the fee-view
    *  line's Discount / Extra: the round-up is booked as "Discount given"
    *  and both obey the shop switches (FinancialService). OMT/Whish system
    *  RECEIVE only; refused with no claim, on a wallet receive or a SEND. */
@@ -3302,7 +3302,7 @@ export class FinancialServiceRepository extends BaseRepository<FinancialServiceE
           paid_currency: paidCurrency,
           item_key: data.itemKey,
           ...(hasExtra ? { extra_usd: extraUsd, extra_lbp: extraLbp } : {}),
-          // LIRA-412 US3 (FR-015): the fee-view line's Discount / Extra
+          // LIRA-413 US3 (FR-015): the fee-view line's Discount / Extra
           // (only with `payout_adjustment`). The claim is verified by the
           // cashout branch below or the whole write rolls back.
           ...payoutAdjustmentMeta(data),
@@ -3589,7 +3589,7 @@ export class FinancialServiceRepository extends BaseRepository<FinancialServiceE
         return { usd: r.keptUsd, lbp: r.keptLbp };
       };
 
-      // ── LIRA-412 US3 fee-view Discount / Extra marker ───────────────────
+      // ── LIRA-413 US3 fee-view Discount / Extra marker ───────────────────
       // Only the system RECEIVE offers the line (wallet receives keep the
       // LIRA-269 lower-commission booking); the marker must carry a claim.
       // Everything else about the claim (partner, session, account cashout,
@@ -6211,7 +6211,7 @@ export class FinancialServiceRepository extends BaseRepository<FinancialServiceE
           exchangeRate: stampedExchangeRate,
           userId: createdBy,
           transactionTime: data.transaction_time,
-          // LIRA-412 US3: the fee-view Discount → "Discount given".
+          // LIRA-413 US3: the fee-view Discount → "Discount given".
           asDiscount: data.payout_adjustment === true,
         });
       }

@@ -76,7 +76,7 @@ import {
  *   "You pay Karim"); a For and a Through on the picked days net together.
  * - "Use Karim's credit" per currency, pre-filled by the builder; a payment
  *   typed later never moves it.
- * - LIRA-412 — the payment box owns the settle Discount (sent as `forgive`,
+ * - LIRA-413 — the payment box owns the settle Discount (sent as `forgive`,
  *   Waive inside it) and the Extra, per currency, for either payer.
  * - Every payload comes from ONE builder, `buildPartnerSettleDaysPayload`
  *   (rule 22); "Settle old history up to…" uses the same builder with no
@@ -272,13 +272,13 @@ export function PartnerSettleSheet({
   const [lines, setLines] = useState<PerCurrency<PaymentLine[]>>(EMPTY_LINES);
   const [returnLegs, setReturnLegs] =
     useState<PerCurrency<PaymentLine[]>>(EMPTY_LINES);
-  // LIRA-412 (T032) — what each currency's payment box reports for its
+  // LIRA-413 (T032) — what each currency's payment box reports for its
   // Discount / Extra (`adjust.perCurrency`, one entry in its own currency).
   const [discountReport, setDiscountReport] =
     useState<PerCurrency<Money[]>>(EMPTY_REPORT);
   const [extraReport, setExtraReport] =
     useState<PerCurrency<Money[]>>(EMPTY_REPORT);
-  // LIRA-412 (FR-003) — the shop's switches (the box hides the sides too;
+  // LIRA-413 (FR-003) — the shop's switches (the box hides the sides too;
   // this keeps a value reported before a switch flipped out of the payload).
   const { allowDiscount, allowExtra } = usePaymentPolicy();
   const [forgiveReason, setForgiveReason] = useState<PerCurrency<string>>({
@@ -301,7 +301,7 @@ export function PartnerSettleSheet({
       due: number;
       net: number;
       forgive: number;
-      /** LIRA-412 — the settle Extra (0 with a discount). */
+      /** LIRA-413 — the settle Extra (0 with a discount). */
       extra: number;
       /** LIRA-372 — min($5 / 450,000 LBP, due), measured before the
        *  payment (the payment follows the discount). */
@@ -327,7 +327,7 @@ export function PartnerSettleSheet({
       const partnerPays = p.payer === "PARTNER";
       // LIRA-372 — the Discount works for both payers: the partner pays
       // (shop accepts less, "given") or the shop pays (partner accepts
-      // less, "received"). LIRA-412 — typed in the box's own per-currency
+      // less, "received"). LIRA-413 — typed in the box's own per-currency
       // field (capped there too); re-capped here at $5 / 450,000 LBP and at
       // the due, the same core clamp as before (rule 14). A box that went
       // away leaves its last report in state, so only a shown box counts.
@@ -335,11 +335,11 @@ export function PartnerSettleSheet({
         ? capPartnerDiscount(
             c,
             due,
-            // LIRA-412 (FR-003) — "Allow discount" off applies nothing.
+            // LIRA-413 (FR-003) — "Allow discount" off applies nothing.
             allowDiscount ? adjustByCurrency(discountReport[c], c) : 0,
           )
         : 0;
-      // LIRA-412 (FR-011) — the Extra: paid ON TOP of the due (the lines
+      // LIRA-413 (FR-011) — the Extra: paid ON TOP of the due (the lines
       // include it), capped at $5 / 450,000 LBP. The server takes it off
       // the money before closing the days, so the preview does the same.
       const extra =
@@ -886,7 +886,7 @@ export function PartnerSettleSheet({
               const p = m.plan;
               const partnerPays = p.payer === "PARTNER";
               const noMoney = m.due < PARTNER_SETTLE_EPS[c];
-              // LIRA-412 (T032) — what the lines fill to: the due, less the
+              // LIRA-413 (T032) — what the lines fill to: the due, less the
               // Discount or plus the Extra (owner option B, LIRA-372: a new
               // amount re-fills the line, even one typed by hand).
               const fillAmount = roundPartnerMoney(
@@ -948,10 +948,10 @@ export function PartnerSettleSheet({
                   {!noMoney && (
                     <MultiPaymentInput
                       key={`${c}-${p.payer}-${scopeKey}`}
-                      // LIRA-412 — the GROSS due: the box takes its own
+                      // LIRA-413 — the GROSS due: the box takes its own
                       // Discount off (or adds the Extra) itself.
                       totals={[{ amount: m.due, currency: c }]}
-                      // LIRA-412 (T032, FR-006/007/011) — the settle Discount
+                      // LIRA-413 (T032, FR-006/007/011) — the settle Discount
                       // lives in the box, labelled "Discount", for either
                       // payer (sent as `forgive`), capped at min($5 /
                       // 450,000 LBP, due); Waive inside it closes a short

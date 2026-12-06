@@ -24,7 +24,7 @@ export interface SettleAccountAuditSection {
   payments?: readonly SettleAccountAuditLeg[];
   commission?: number;
   waive?: number;
-  /** LIRA-412 — the settle Extra (paid on top of what was owed). */
+  /** LIRA-413 — the settle Extra (paid on top of what was owed). */
   extra?: number;
   /** LIRA-370 — OMT's SMS figure (OMT's sign). */
   sms_amount?: number;

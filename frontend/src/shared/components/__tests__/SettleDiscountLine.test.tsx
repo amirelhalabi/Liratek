@@ -87,7 +87,7 @@ describe("SettleDiscountLine (LIRA-372)", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  // LIRA-412 (FR-003) — the line is page-owned, so MultiPaymentInput's
+  // LIRA-413 (FR-003) — the line is page-owned, so MultiPaymentInput's
   // policy check never reached it. Rule 17: run before the fix — failed (the
   // line rendered with "Allow discount" off).
   it("is not drawn while the shop's Allow discount switch is off", () => {

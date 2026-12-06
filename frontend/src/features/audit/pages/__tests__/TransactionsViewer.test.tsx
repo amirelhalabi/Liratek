@@ -1564,7 +1564,7 @@ describe("TransactionsViewer.extraCurrencyDrawerMove", () => {
       expect(tagsIn(REVERSAL_SUMMARY)).toEqual(["↩ #504", "−$3 credits back"]);
     });
 
-    // LIRA-412 FR-015 — the Discount / Extra tag reaches the real table.
+    // LIRA-413 FR-015 — the Discount / Extra tag reaches the real table.
     it("a row with an Extra shows an Extra tag; its refund does not", async () => {
       const EXTRA_SUMMARY = "Voucher sold with extra";
       const EXTRA_REFUND_SUMMARY = "Refund of voucher with extra";

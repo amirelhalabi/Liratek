@@ -122,7 +122,7 @@ export class ExchangeService {
    */
   addTransaction(input: AddExchangeInput): ExchangeOpResult {
     try {
-      // LIRA-412 (FR-004): the customer-pays "Discount" (forgiven leftover).
+      // LIRA-413 (FR-004): the customer-pays "Discount" (forgiven leftover).
       const adjustmentRefusal = exchangeAdjustmentRefusal(input);
       if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (input.transaction_time) {
@@ -229,7 +229,7 @@ export class ExchangeService {
    */
   addDirectTransaction(data: CreateExchangeData): ExchangeOpResult {
     try {
-      // LIRA-412 (FR-004): the customer-pays "Discount" (forgiven leftover).
+      // LIRA-413 (FR-004): the customer-pays "Discount" (forgiven leftover).
       const adjustmentRefusal = exchangeAdjustmentRefusal(data);
       if (adjustmentRefusal) return { success: false, error: adjustmentRefusal };
       if (data.transaction_time) {
@@ -427,7 +427,7 @@ export function resetExchangeService(): void {
   exchangeServiceInstance = null;
 }
 
-/** LIRA-412 — an exchange's discounts: the customer-pays forgiven leftover
+/** LIRA-413 — an exchange's discounts: the customer-pays forgiven leftover
  *  (`customer_waived_amount`) and, with `payout_adjustment` (US3), the
  *  payout round-up; its extra: the payout kept change with that marker.
  *  Without the marker the LIRA-382 rounding line is never refused. */

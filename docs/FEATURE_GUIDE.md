@@ -346,7 +346,7 @@ Example: $197 owed. The customer hands $3 (or 268,500 LBP) and the shop hands ou
   - **Wallet payout.** When the payout is made by wallet (e.g. Whish_App −200), the customer's cash lines go into their own drawer. On OMT/Whish system receive the wallet payout posts line by line only when added change is claimed; without a claim, the legacy single wallet debit is unchanged.
   - **Sessions:** separate ticket.
 
-### 4.2.3 Discount and Extra on every payment form (LIRA-412, owner decisions 2026-12-06)
+### 4.2.3 Discount and Extra on every payment form (LIRA-413, owner decisions 2026-12-06)
 
 - **Switches.** Shop Config has "Allow discount" (`allow_payment_discount`) and "Allow extra" (`allow_payment_extra`), admin only, missing = on. The screen hides the side (and Waive with Discount) through `PaymentPolicyProvider` / `usePaymentPolicy` in `@liratek/ui`, read by `MultiPaymentInput` and the few page-drawn lines (POS/Maintenance checkout, `SettleDiscountLine`, Exchange "Customer pays"). The server refuses a payment carrying a switched-off side with `paymentAdjustmentRefusal` (`services/paymentAdjustmentPolicy.ts`, server-only), called by every writer that accepts a discount or extra. Offline replay is never refused. Admin write-offs are not gated.
 - **One line.** `MultiPaymentInput` takes one `adjust` group (`discount`, `extra`, `waive`, `mode`, `perCurrency`). A payment carries a Discount OR an Extra, never both. New adjustments cap at `SHORTFALL_MAX` ($5 / 450,000 LBP).

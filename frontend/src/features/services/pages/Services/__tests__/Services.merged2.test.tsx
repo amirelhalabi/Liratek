@@ -373,7 +373,7 @@ describe("Services.sendExtra (LIRA-319)", () => {
       expect(receiveButton).toBeDefined();
       fireEvent.click(receiveButton!);
       await waitFor(() => expect(mockSeen.payer).toBe("payout"));
-      // LIRA-412 T037: a CASH RECEIVE's line is the fee-view payout line
+      // LIRA-413 T037: a CASH RECEIVE's line is the fee-view payout line
       // (its Extra hands out LESS), never the SEND's extra.
       expect(mockSeen.adjust?.mode).toBe("payout");
 

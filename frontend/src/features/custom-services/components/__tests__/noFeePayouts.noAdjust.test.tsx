@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 /**
- * LIRA-412 T038 (FR-012, owner 2026-12-06) — no-fee payouts get NO
+ * LIRA-413 T038 (FR-012, owner 2026-12-06) — no-fee payouts get NO
  * "− Discount | + Extra" line: Hold Money pickup and Voucher cancel pass no
  * `adjust` group (and no explicit `mode: "payout"`) to the payment box, so
  * the box keeps the LIRA-382 "− Less | + Extra" line there (guarded in
@@ -58,7 +58,7 @@ beforeEach(() => {
   mockCaptured.props = [];
 });
 
-describe("no-fee payouts pass no adjust group (LIRA-412 T038)", () => {
+describe("no-fee payouts pass no adjust group (LIRA-413 T038)", () => {
   it("Hold Money pickup: a payout box with no `adjust`", () => {
     render(
       <HoldMoneyPickupSheet

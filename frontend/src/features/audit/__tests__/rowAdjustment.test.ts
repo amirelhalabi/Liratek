@@ -1,5 +1,5 @@
 /**
- * LIRA-412 (FR-015) — the Transactions list shows the Discount or Extra a
+ * LIRA-413 (FR-015) — the Transactions list shows the Discount or Extra a
  * row carried, as a tag in its Summary cell (`rowBadges` key "adjust").
  *
  * Sources, one per kind, never summed:

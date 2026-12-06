@@ -1,5 +1,5 @@
 /**
- * lira-web-111 — LIRA-412: Discount + Extra on every payment form, and the
+ * lira-web-111 — LIRA-413: Discount + Extra on every payment form, and the
  * two Shop Config switches that turn each side off, over the web transport
  * (rule 19). Table-driven (rule 28d).
  *
@@ -291,7 +291,7 @@ const SWITCH_STATES = [
   { discount: true, extra: true, how: "ui" as const },
 ];
 
-// ── Settle screens (LIRA-412 US2) ───────────────────────────────────────────
+// ── Settle screens (LIRA-413 US2) ───────────────────────────────────────────
 type SettleCtx = { id: number; name: string };
 type SettleBody = { success: boolean; id?: number; error?: string };
 type Payload = Record<string, unknown>;
@@ -662,7 +662,7 @@ const SETTLE_SCREENS: SettleScreen[] = [
   },
 ];
 
-// ── Payout screens (LIRA-412 T037) ──────────────────────────────────────────
+// ── Payout screens (LIRA-413 T037) ──────────────────────────────────────────
 // The shop pays the customer $100. Discount $2 → hands out $102 (booked
 // "Discount given"); Extra $2 → hands out $98 (the shop keeps $2).
 interface PayoutScreen {
@@ -796,7 +796,7 @@ const PAYOUT_SCREENS: PayoutScreen[] = [
   },
 ];
 
-test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
+test.describe.serial("LIRA-413 discount and extra everywhere (web)", () => {
   test.afterAll(async ({ playwright }) => {
     // Always leave both switches ON for the specs that run after this one.
     if (!adminToken) return;
@@ -820,7 +820,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
     }
   });
 
-  test("LIRA-412: Shop Config switches decide what POS checkout and Vouchers offer; the server refuses a side that is off", async ({
+  test("LIRA-413: Shop Config switches decide what POS checkout and Vouchers offer; the server refuses a side that is off", async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -963,7 +963,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
     { side: "extra" as const, amount: 2, pay: 22 },
   ];
   for (const c of POS_CASES) {
-    test(`LIRA-412: POS sale of a $20 item with a $${c.amount} ${c.side === "discount" ? "Discount" : "Extra"}, paid $${c.pay} — drawer +${c.pay}`, async ({
+    test(`LIRA-413: POS sale of a $20 item with a $${c.amount} ${c.side === "discount" ? "Discount" : "Extra"}, paid $${c.pay} — drawer +${c.pay}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -1034,7 +1034,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
     });
   }
 
-  test("LIRA-412: Vouchers — a $50 voucher with a $2 Extra, paid $52; the voucher keeps $50, drawer +52", async ({
+  test("LIRA-413: Vouchers — a $50 voucher with a $2 Extra, paid $52; the voucher keeps $50, drawer +52", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1092,7 +1092,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
     expect(r.transaction.extra_usd ?? 0).toBeCloseTo(2, 2);
   });
 
-  test("LIRA-412: POS sale details → Refund Sale with a $2 Discount hands back $2 less; drawer moves by exactly that", async ({
+  test("LIRA-413: POS sale details → Refund Sale with a $2 Discount hands back $2 less; drawer moves by exactly that", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1188,7 +1188,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
   // identity, then the settlement is voided and every delta is back to 0.
   for (const sc of SETTLE_SCREENS) {
     for (const side of ["discount", "extra"] as const) {
-      test(`LIRA-412: ${sc.name} settle with a $2 ${side === "discount" ? "Discount (via Waive)" : "Extra"} — payload, deltas, void back to 0`, async ({
+      test(`LIRA-413: ${sc.name} settle with a $2 ${side === "discount" ? "Discount (via Waive)" : "Extra"} — payload, deltas, void back to 0`, async ({
         page,
       }) => {
         test.setTimeout(120_000);
@@ -1266,7 +1266,7 @@ test.describe.serial("LIRA-412 discount and extra everywhere (web)", () => {
   for (const ps of PAYOUT_SCREENS) {
     for (const side of ["discount", "extra"] as const) {
       const out = side === "discount" ? 102 : 98;
-      test(`LIRA-412: ${ps.name} with a $2 ${side === "discount" ? "Discount" : "Extra"} hands out $${out} — payload, drawers, void back to 0`, async ({
+      test(`LIRA-413: ${ps.name} with a $2 ${side === "discount" ? "Discount" : "Extra"} hands out $${out} — payload, drawers, void back to 0`, async ({
         page,
       }) => {
         test.setTimeout(120_000);

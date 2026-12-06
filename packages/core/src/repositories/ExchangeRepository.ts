@@ -199,7 +199,7 @@ export interface CreateExchangeData {
   rounding_given_usd?: number;
   rounding_given_lbp?: number;
   /**
-   * LIRA-412 US3 — `rounding_given_*` / `kept_change_*` are the payout's
+   * LIRA-413 US3 — `rounding_given_*` / `kept_change_*` are the payout's
    * fee-view Discount / Extra: the round-up is booked as "Discount given"
    * (not "Change rounding") and both obey the shop switches
    * (ExchangeService). Refused without a claim and on a basket line.
@@ -580,7 +580,7 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
       const added = this._resolveAddedChange(data, isForPartner);
       const addedOut = data.toCurrency === "LBP" ? added.lbp : added.usd;
 
-      // LIRA-412 US3 — the fee-view marker must carry a Discount or an
+      // LIRA-413 US3 — the fee-view marker must carry a Discount or an
       // Extra (rule 23); the claim itself is checked by the rules below.
       if (data.payout_adjustment === true) {
         const claim = payoutAdjustmentClaim(data);
@@ -967,7 +967,7 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
                 kept_profit_usd: kept.profitUsd,
               }
             : {}),
-          // LIRA-412 US3 (FR-015): the payout's fee-view Discount / Extra
+          // LIRA-413 US3 (FR-015): the payout's fee-view Discount / Extra
           // (only with `payout_adjustment`), from the VERIFIED amounts.
           ...payoutAdjustmentMeta({
             payout_adjustment: data.payout_adjustment,
@@ -1227,7 +1227,7 @@ export class ExchangeRepository extends BaseRepository<ExchangeTransactionEntity
           exchangeRate: rounding.rate,
           userId: createdBy,
           transactionTime: data.transaction_time,
-          // LIRA-412 US3: the fee-view Discount → "Discount given".
+          // LIRA-413 US3: the fee-view Discount → "Discount given".
           asDiscount: data.payout_adjustment === true,
         });
       }

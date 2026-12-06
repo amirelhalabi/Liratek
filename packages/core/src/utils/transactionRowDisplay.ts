@@ -178,7 +178,7 @@ function refundKeptChange(
 }
 
 
-/** LIRA-412 — the refund Discount a REFUND row booked (handed back less;
+/** LIRA-413 — the refund Discount a REFUND row booked (handed back less;
  *  the shop keeps it as profit). Only refunds write `REFUND_DISCOUNT_META`,
  *  so a copied original's metadata never carries it. */
 function refundDiscountText(

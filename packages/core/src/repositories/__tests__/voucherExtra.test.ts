@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US2 (T019) — an Extra on a voucher sale.
+ * LIRA-413 US2 (T019) — an Extra on a voucher sale.
  *
  * A $50 voucher sold with a $3 Extra (owner decisions 2026-12-06, research
  * R5/R6):
@@ -121,7 +121,7 @@ function extraProfit(): { usd: number; lbp: number } {
   return { usd: t.profit_usd, lbp: t.profit_lbp };
 }
 
-describe("LIRA-412 T019 — a voucher sale with an Extra", () => {
+describe("LIRA-413 T019 — a voucher sale with an Extra", () => {
   it("$50 voucher + $3 extra, $53 cash: sale = $53, extra_usd = 3, voucher = $50, +$3 extra profit", () => {
     const before = snapshotLedgers(db);
     const profitBefore = extraProfit();
@@ -258,7 +258,7 @@ describe("LIRA-412 T019 — a voucher sale with an Extra", () => {
   });
 });
 
-describe("LIRA-412 T019 — refusals (schema AND repository)", () => {
+describe("LIRA-413 T019 — refusals (schema AND repository)", () => {
   const sellDirect = (
     extra: { extra_usd?: number; extra_lbp?: number },
     discount?: number,

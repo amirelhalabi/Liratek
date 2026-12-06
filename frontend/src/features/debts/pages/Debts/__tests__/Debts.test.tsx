@@ -150,7 +150,7 @@ describe("Debts.lira310Waive (LIRA-310)", () => {
    * any more; the cashier types the discount in the shared Discount line and
    * the payment follows it.
    *
-   * LIRA-412 (FR-007, owner 2026-12-06) brings Waive BACK, as a button inside
+   * LIRA-413 (FR-007, owner 2026-12-06) brings Waive BACK, as a button inside
    * the payment box's own Discount side: it adds each currency's gap to that
    * currency's Discount. These cases now check Waive is offered for a small
    * short payment (mixed currency, picker, after a typed discount) and never
@@ -420,7 +420,7 @@ describe("Debts.lira310WaiveTicked (LIRA-310)", () => {
     expect(box(SALE).checked).toBe(false);
   }
 
-  it('owner example: $18.50 paid on the ticked $20 Loto ticket → "$1.50 on ticked" with Waive (LIRA-412); a $1.50 discount settles it', async () => {
+  it('owner example: $18.50 paid on the ticked $20 Loto ticket → "$1.50 on ticked" with Waive (LIRA-413); a $1.50 discount settles it', async () => {
     await openWithLotoTicked();
     typeAmount("18.5");
     await waitFor(() => expect(tickedRow()).toBeInTheDocument());
@@ -578,7 +578,7 @@ describe("Debts.lira318Forgive (LIRA-318)", () => {
     expect(screen.queryByText("Forgive (no cash)")).toBeNull();
     expect(screen.getByTestId("settle-discount-line")).toBeInTheDocument();
     expect(screen.getByTestId("settle-discount-usd")).toBeInTheDocument();
-    // LIRA-412 — one field per currency OWED: a USD-only debt has no LBP one.
+    // LIRA-413 — one field per currency OWED: a USD-only debt has no LBP one.
     expect(screen.queryByTestId("settle-discount-lbp")).toBeNull();
   });
 
@@ -777,7 +777,7 @@ describe("Debts.lira372Discount (LIRA-372)", () => {
     await waitFor(() => expect(amountValue()).toBe("412.5"));
   }
 
-  it("the line is labelled Discount, with a field per currency owed (LIRA-412)", async () => {
+  it("the line is labelled Discount, with a field per currency owed (LIRA-413)", async () => {
     await openSettle(100);
     const line = screen.getByTestId("settle-discount-line");
     expect(line.textContent).toContain("Discount");
@@ -836,7 +836,7 @@ describe("Debts.lira372Discount (LIRA-372)", () => {
     expect(confirm().disabled).toBe(false);
   });
 
-  it("LIRA-412 — Waive inside the Discount closes a payment $2 short", async () => {
+  it("LIRA-413 — Waive inside the Discount closes a payment $2 short", async () => {
     await openSettle(100);
     typeAmount("98");
     await screen.findByTestId("remaining-row");

@@ -72,7 +72,7 @@ export interface PartnerSettleSectionMoney {
   returnLegs?: readonly PartnerSettleLeg[];
   /** The settle Discount (sent as `forgive`), for either payer. */
   forgive?: { amount: number; reason?: string };
-  /** LIRA-412 (FR-011) — the settle Extra: the payer pays this much more
+  /** LIRA-413 (FR-011) — the settle Extra: the payer pays this much more
    *  than owed, in this section's currency (the lines already include it).
    *  Never with `forgive`. */
   extra?: number;
@@ -262,7 +262,7 @@ export function buildPartnerSettleDaysPayload(
             },
           }
         : {}),
-      // LIRA-412 — the Extra closes the days at what was owed; the server
+      // LIRA-413 — the Extra closes the days at what was owed; the server
       // books it as income (partner pays) or an expense (shop pays).
       ...(extraAmount > 0 ? { extra: extraAmount } : {}),
     };

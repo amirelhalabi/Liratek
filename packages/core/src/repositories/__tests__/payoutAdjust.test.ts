@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US3 (T035, FR-012, research R5) — the "fee view" Discount / Extra
+ * LIRA-413 US3 (T035, FR-012, research R5) — the "fee view" Discount / Extra
  * on the two fee payouts that hand cash out: the OMT/Whish system RECEIVE
  * (CASH cashout) and the Exchange payout. Customer owed $100:
  *
@@ -350,7 +350,7 @@ const omtReceive = (
   ...extra,
 });
 
-describe("LIRA-412 US3 — OMT system RECEIVE (CASH), fee view", () => {
+describe("LIRA-413 US3 — OMT system RECEIVE (CASH), fee view", () => {
   it("Discount $2 on $100 → hands $102, one $2 'Discount given' expense, void nets 0", () => {
     expectAdjust({
       control: () => fsCreate(omtReceive(100, "USD", 100)),
@@ -551,7 +551,7 @@ const usdPayout = (amount: number) => [
   { method: "CASH", currencyCode: "USD", amount },
 ];
 
-describe("LIRA-412 US3 — Exchange payout, fee view", () => {
+describe("LIRA-413 US3 — Exchange payout, fee view", () => {
   it("Discount $2 on $100 → hands $102, one $2 'Discount given' expense, refund nets 0", () => {
     expectAdjust({
       control: () =>
@@ -713,7 +713,7 @@ describe("LIRA-412 US3 — Exchange payout, fee view", () => {
 
 // ─── (c) the shop switches (FR-004) ─────────────────────────────────────────
 
-describe("LIRA-412 US3 — the shop switches on fee payouts", () => {
+describe("LIRA-413 US3 — the shop switches on fee payouts", () => {
   const fsService = (p: Body) =>
     new FinancialService(new FinancialServiceRepository()).addTransaction({
       exchangeRate: RATE,
@@ -832,7 +832,7 @@ describe("LIRA-412 US3 — the shop switches on fee payouts", () => {
 // failed (no payout_* key on the parent row); the no-marker guard passed,
 // as it must.
 
-describe("LIRA-412 US3 — the parent's metadata_json records the line's Discount / Extra (FR-015)", () => {
+describe("LIRA-413 US3 — the parent's metadata_json records the line's Discount / Extra (FR-015)", () => {
   function meta(t: ParentTxn): Record<string, unknown> {
     const row = db
       .prepare(`SELECT metadata_json FROM transactions WHERE id = ?`)

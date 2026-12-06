@@ -332,7 +332,7 @@ export const saleRefundSchema = z.object({
   // LIRA-342 — the customer gives money back during the refund: the SAME
   // object `transactions:refund` takes (`refundAddedChangeSchema`).
   addedChange: refundAddedChangeSchema.optional(),
-  // LIRA-412 — refund Discount / Extra (`refundAdjustFields`, rule 14).
+  // LIRA-413 — refund Discount / Extra (`refundAdjustFields`, rule 14).
   ...refundAdjustFields,
 });
 export type SaleRefundInput = z.infer<typeof saleRefundSchema>;
@@ -361,7 +361,7 @@ export const saleRefundItemSchema = z.object({
   // rule 14). Zod only shapes it; `SalesRepository.refundSaleItem` checks
   // the claim (`resolveKeptChange`, payer "payout").
   keptChange: refundKeptChangeSchema.optional(),
-  // LIRA-412 — refund Discount / Extra (`refundAdjustFields`, rule 14).
+  // LIRA-413 — refund Discount / Extra (`refundAdjustFields`, rule 14).
   ...refundAdjustFields,
 });
 export type SaleRefundItemInput = z.infer<typeof saleRefundItemSchema>;

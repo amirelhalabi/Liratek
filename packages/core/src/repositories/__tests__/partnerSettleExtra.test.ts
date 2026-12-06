@@ -1,5 +1,5 @@
 /**
- * LIRA-412 (T022) — Partners settle-by-day "Extra": the payer pays MORE
+ * LIRA-413 (T022) — Partners settle-by-day "Extra": the payer pays MORE
  * than owed (owner decision 2026-12-06).
  *
  *   (a) PARTNER payer (the partner owes the shop): the days close at what
@@ -17,7 +17,7 @@
  * 0 per currency on drawers, partner balance, profit, extras and expenses.
  *
  * Rule 17: written before the implementation; the first run's failures are
- * recorded in the LIRA-412 hand-off report.
+ * recorded in the LIRA-413 hand-off report.
  */
 import Database from "better-sqlite3";
 import {
@@ -198,7 +198,7 @@ function expectNetZero(
 
 // ── (b) SHOP payer ─────────────────────────────────────────────────────────
 
-describe("LIRA-412 — partner settle Extra, SHOP payer (USD)", () => {
+describe("LIRA-413 — partner settle Extra, SHOP payer (USD)", () => {
   beforeEach(() => {
     ledgerRow("THROUGH_OMT_SEND", "CREDIT", 300, "USD", "2026-10-20 10:00:00", 9001);
   });
@@ -282,7 +282,7 @@ describe("LIRA-412 — partner settle Extra, SHOP payer (USD)", () => {
 
 // ── (a) PARTNER payer ──────────────────────────────────────────────────────
 
-describe("LIRA-412 — partner settle Extra, PARTNER payer (LBP)", () => {
+describe("LIRA-413 — partner settle Extra, PARTNER payer (LBP)", () => {
   beforeEach(() => {
     ledgerRow("FOR_OMT_SEND", "DEBIT", 900_000, "LBP", "2026-10-21 10:00:00", 9101);
   });
@@ -339,7 +339,7 @@ describe("LIRA-412 — partner settle Extra, PARTNER payer (LBP)", () => {
   });
 });
 
-describe("LIRA-412 — partner settle Extra schema", () => {
+describe("LIRA-413 — partner settle Extra schema", () => {
   const raw = (section: Record<string, unknown>, currency: "USD" | "LBP" = "USD") => ({
     partnerId: 1,
     selections: [1],

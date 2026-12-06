@@ -51,7 +51,7 @@ export function registerVoucherHandlers(): void {
           transaction_time: v.data.transaction_time,
           // LIRA-365: the sale's discount.
           discount_amount: v.data.discount_amount,
-          // LIRA-412: the sale's Extra (rule 23 — every schema key reaches
+          // LIRA-413: the sale's Extra (rule 23 — every schema key reaches
           // the service).
           extra_usd: v.data.extra_usd,
           extra_lbp: v.data.extra_lbp,

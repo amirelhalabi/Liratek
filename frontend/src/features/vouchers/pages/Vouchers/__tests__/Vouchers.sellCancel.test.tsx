@@ -266,7 +266,7 @@ describe("LIRA-365 US3 — a discount on the voucher sale", () => {
   });
 });
 
-describe("LIRA-412 T033 — an Extra on the voucher sale", () => {
+describe("LIRA-413 T033 — an Extra on the voucher sale", () => {
   it("$50 voucher, $2 Extra, $52 paid: extra_usd 2, no discount_amount", async () => {
     const { container } = render(<VouchersPage />);
     await pickAliAndAmount(container, "50");

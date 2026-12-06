@@ -1,5 +1,5 @@
 /**
- * LIRA-412 — reading and driving MultiPaymentInput's `adjust` group from a
+ * LIRA-413 — reading and driving MultiPaymentInput's `adjust` group from a
  * test that stubs the payment box (or PaymentSheet) and keeps its props.
  *
  * Every key is reached through the exported `MultiPaymentAdjust` type

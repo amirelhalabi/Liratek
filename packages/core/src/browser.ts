@@ -607,3 +607,7 @@ export type {
   PartnerDayDetailRow,
   PartnerDaySettlement,
 } from "./repositories/PartnerSettlementRepository.js";
+// LIRA-412 — superadmin platform health: check definitions, the grading
+// table and the response shapes (PlatformHealthSummary, HealthCheckView,
+// HealthHistoryEntry). Pure leaf with no imports (rule 29).
+export * from "./constants/platformHealth.js";

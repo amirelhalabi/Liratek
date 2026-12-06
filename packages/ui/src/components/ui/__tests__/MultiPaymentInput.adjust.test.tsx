@@ -1,6 +1,6 @@
 /**
- * LIRA-412 T009 — the `adjust` group of MultiPaymentInput
- * (specs/412-discount-extra-everywhere/contracts/multi-payment-adjust.md).
+ * LIRA-413 T009 — the `adjust` group of MultiPaymentInput
+ * (specs/413-discount-extra-everywhere/contracts/multi-payment-adjust.md).
  *
  * One Discount / Extra line, whose sides follow BOTH what the page offers
  * (`adjust.discount` / `adjust.extra` present) AND the shop switches
@@ -395,7 +395,7 @@ describe('mode "payout" (fee view)', () => {
   });
 });
 
-// LIRA-412 T037 (owner 2026-12-06) — on a fee payout the page passes an
+// LIRA-413 T037 (owner 2026-12-06) — on a fee payout the page passes an
 // explicit `mode: "payout"` and the line REPLACES the LIRA-382
 // "− Less | + Extra" line. Owed $100: Discount $2 → $102 handed out (the
 // shop gives up margin); Extra $2 → $98. Round-up / kept change are measured

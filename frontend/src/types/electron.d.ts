@@ -1285,7 +1285,7 @@ export interface ElectronAPI {
       keptChange?: RefundKeptChangeInput,
       /** LIRA-342 — the customer gave change back. */
       addedChange?: RefundAddedChangeInput,
-      /** LIRA-412 — refund Discount / Extra (7th / 8th positional). */
+      /** LIRA-413 — refund Discount / Extra (7th / 8th positional). */
       refundDiscount?: RefundAdjustInput["refundDiscount"],
       refundExtra?: RefundAdjustInput["refundExtra"],
     ) => Promise<{
@@ -1310,7 +1310,7 @@ export interface ElectronAPI {
       exchangeRate?: number,
       /** Owner decision 2026-10-07 — refund kept change. */
       keptChange?: RefundKeptChangeInput,
-      /** LIRA-412 — refund Discount / Extra. */
+      /** LIRA-413 — refund Discount / Extra. */
       refundDiscount?: RefundAdjustInput["refundDiscount"],
       refundExtra?: RefundAdjustInput["refundExtra"],
     ) => Promise<{
@@ -1486,7 +1486,7 @@ export interface ElectronAPI {
       creditUseLBP?: number;
       /** LIRA-371 — "OMT Cash Drawer | General" (addRepaymentSchema). */
       cashDrawer?: "SYSTEM" | "GENERAL";
-      /** LIRA-412 — an Extra on top of what is owed (addRepaymentSchema). */
+      /** LIRA-413 — an Extra on top of what is owed (addRepaymentSchema). */
       extra_usd?: number;
       extra_lbp?: number;
     }) => Promise<{ success: boolean; id?: number; error?: string }>;
@@ -3297,7 +3297,7 @@ export interface ElectronAPI {
       keptChange?: RefundKeptChangeInput,
       /** LIRA-342 — the customer gave change back (6th positional arg). */
       addedChange?: RefundAddedChangeInput,
-      /** LIRA-412 — refund Discount / Extra (7th / 8th positional). */
+      /** LIRA-413 — refund Discount / Extra (7th / 8th positional). */
       refundDiscount?: RefundAdjustInput["refundDiscount"],
       refundExtra?: RefundAdjustInput["refundExtra"],
     ) => Promise<{

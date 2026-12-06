@@ -1352,11 +1352,11 @@ describe("RefundMethodModal (LIRA-078)", () => {
   });
 });
 
-describe("RefundMethodModal.refundAdjust (LIRA-412 T042)", () => {
+describe("RefundMethodModal.refundAdjust (LIRA-413 T042)", () => {
   beforeAll(resetBetweenFiles);
 
   /**
-   * LIRA-412 — a refund may hand back less (Discount: the shop keeps it as
+   * LIRA-413 — a refund may hand back less (Discount: the shop keeps it as
    * profit) or more (Extra: booked as an expense). The cashier types it in
    * the box's own Discount / Extra line; the hand-back line follows, and
    * onConfirm's SIXTH argument carries it under the core schema's own keys

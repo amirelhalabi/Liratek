@@ -350,7 +350,7 @@ export class MaintenanceService {
         if (params.id && wantsToCharge && this.repo.isJobCharged(params.id)) {
           throw new Error(MAINTENANCE_ALREADY_PAID_ERROR);
         }
-        // LIRA-412 (FR-004): the owner's discount / extra switches — only on
+        // LIRA-413 (FR-004): the owner's discount / extra switches — only on
         // the save that books the charge, so a status / notes edit of a job
         // saved with a discount stays possible (a switch never changes past
         // bookings). Thrown inside the transaction: nothing above commits.

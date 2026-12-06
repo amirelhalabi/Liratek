@@ -1,5 +1,5 @@
 /**
- * LIRA-412 T015 (FR-004) — every existing core writer that accepts a
+ * LIRA-413 T015 (FR-004) — every existing core writer that accepts a
  * discount (incl. Waive / Forgive) or an extra refuses it, BEFORE writing,
  * when the owner turned that side off — and is unchanged when it is on.
  *
@@ -95,7 +95,7 @@ function writesIn(calls: string[]): string[] {
 }
 
 
-describe("LIRA-412 — writers refuse a turned-off discount / extra", () => {
+describe("LIRA-413 — writers refuse a turned-off discount / extra", () => {
   // ── POS ────────────────────────────────────────────────────────────────
   describe("POS (SalesService.processSale)", () => {
     const sale = (extra: Partial<Record<string, number>>) =>

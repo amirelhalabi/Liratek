@@ -1,10 +1,10 @@
 ---
-description: "Task list for LIRA-412 Discount and Extra on every payment form"
+description: "Task list for LIRA-413 Discount and Extra on every payment form"
 ---
 
-# Tasks: Discount and Extra on every payment form (LIRA-412)
+# Tasks: Discount and Extra on every payment form (LIRA-413)
 
-**Input**: `specs/412-discount-extra-everywhere/` (plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md)
+**Input**: `specs/413-discount-extra-everywhere/` (plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md)
 
 **Tests**: REQUIRED. Project rule 17 — every guard test is written FIRST, run against the unfixed code, its real failure recorded, then the fix. Never re-break finished code to prove a test. Money tests assert create + reverse nets to 0 per ledger per currency (rule 20). Run only affected test files, `--maxWorkers=2`; full core suite before push.
 
@@ -17,7 +17,7 @@ description: "Task list for LIRA-412 Discount and Extra on every payment form"
 ## Phase 1: Setup
 
 - [x] T001 Build and sync core in the worktree: `yarn workspace @liratek/core build` then `cp -r packages/core/dist/. node_modules/@liratek/core/dist/`; confirm `yarn typecheck` runs for real (elapsed time > 30s, rule 28a)
-- [x] T002 Before touching any schema, write the rule-23 three-way key diff (schema / `electron-app/preload.ts` data type / handler-forwarded fields) for `voucherCreateSchema`, `addRepaymentSchema`, `settleAccountCurrencySectionSchema`, the partner per-currency settle section and the refund bodies into `specs/412-discount-extra-everywhere/research.md` as section R8
+- [x] T002 Before touching any schema, write the rule-23 three-way key diff (schema / `electron-app/preload.ts` data type / handler-forwarded fields) for `voucherCreateSchema`, `addRepaymentSchema`, `settleAccountCurrencySectionSchema`, the partner per-currency settle section and the refund bodies into `specs/413-discount-extra-everywhere/research.md` as section R8
 
 ---
 
@@ -115,8 +115,8 @@ description: "Task list for LIRA-412 Discount and Extra on every payment form"
 ## Phase 7: Polish & proof
 
 - [x] T043 [P] FR-015: Transactions list shows the Discount / Extra on each row; auto rows hidden by default via `auditConstants.ts` helpers; test in `frontend/src/features/audit/__tests__/`
-- [x] T044 Web e2e variant spec `frontend/tests/e2e-web/lira-web-0NN-discount-extra-everywhere.spec.ts`, table-driven over every screen type (rule 28d) per `quickstart.md` §2; run `node scripts/run-e2e.mjs web -g "LIRA-412"`; save What's new screenshots (POS line, a settle screen, Shop Config switches)
-- [x] T045 [P] Release note lines + `### Discount and Extra everywhere` Highlights card with the landscape PNG in `docs/release-notes/UNRELEASED.md` and `frontend/public/whats-new/<next>/`; "What users will notice" line on LIRA-412 in `current_sprint.md`; run `node scripts/build-release-notes.cjs --check`
+- [x] T044 Web e2e variant spec `frontend/tests/e2e-web/lira-web-0NN-discount-extra-everywhere.spec.ts`, table-driven over every screen type (rule 28d) per `quickstart.md` §2; run `node scripts/run-e2e.mjs web -g "LIRA-413"`; save What's new screenshots (POS line, a settle screen, Shop Config switches)
+- [x] T045 [P] Release note lines + `### Discount and Extra everywhere` Highlights card with the landscape PNG in `docs/release-notes/UNRELEASED.md` and `frontend/public/whats-new/<next>/`; "What users will notice" line on LIRA-413 in `current_sprint.md`; run `node scripts/build-release-notes.cjs --check`
 - [x] T046 [P] Update `docs/FEATURE_GUIDE.md` (new bookings + reversal owners) and `docs/plans/ongoing_plans/MULTI_PAYMENT_INPUT_PROPS_CLEANUP.md` (phase 2 done)
 - [x] T047 `yarn typecheck`, `yarn lint`, `yarn check:transport-parity`, full core suite `--maxWorkers=2`; record results in the ticket
 

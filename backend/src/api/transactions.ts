@@ -561,7 +561,7 @@ router.post(
         addedChange = parsed.data;
       }
 
-      // LIRA-412 — refund Discount / Extra: the SAME core schema the IPC
+      // LIRA-413 — refund Discount / Extra: the SAME core schema the IPC
       // handler's 7th / 8th positional arguments use (rule 14); the
       // repository checks the amounts, the service the Settings switches.
       const adjustParsed = refundAdjustSchema.safeParse({
@@ -817,7 +817,7 @@ router.post(
         added_change_usd: req.body?.added_change_usd,
         added_change_lbp: req.body?.added_change_lbp,
         customerPayments: req.body?.customerPayments,
-        // LIRA-412 — refund Discount / Extra (schema keys).
+        // LIRA-413 — refund Discount / Extra (schema keys).
         refundDiscount: req.body?.refundDiscount,
         refundExtra: req.body?.refundExtra,
       });

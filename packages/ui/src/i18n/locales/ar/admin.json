@@ -1,7 +1,15 @@
 {
   "layout": {
     "title": "LiraTek Admin",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "nav": {
+      "sections": "أقسام الإدارة",
+      "menu": "قائمة الإدارة",
+      "openMenu": "فتح القائمة",
+      "closeMenu": "إغلاق القائمة",
+      "dashboard": "لوحة التحكم",
+      "analytics": "التحليلات"
+    }
   },
   "tenants": {
     "title": "المحلات",
@@ -187,6 +195,108 @@
       "acceptedAt": "قُبلت {{at}}",
       "retrying": "إعادة المحاولة ({{count}} محاولات حتى الآن)",
       "waiting": "بانتظار الإرسال"
+    }
+  },
+  "analytics": {
+    "title": "التحليلات",
+    "loading": "جارٍ تحميل الفحوصات...",
+    "loadFailed": "تعذّر تحميل الفحوصات",
+    "retry": "حاول مجدداً",
+    "allHealthy": "كل الأنظمة سليمة",
+    "attention_zero": "لا شيء يحتاج انتباهاً",
+    "attention_one": "خدمة واحدة تحتاج انتباهاً",
+    "attention_two": "خدمتان تحتاجان انتباهاً",
+    "attention_few": "{{count}} خدمات تحتاج انتباهاً",
+    "attention_many": "{{count}} خدمة تحتاج انتباهاً",
+    "attention_other": "{{count}} خدمة تحتاج انتباهاً",
+    "someUnknown": "لا مشاكل، لكن بعض الفحوصات بلا جواب",
+    "status": {
+      "green": "سليم",
+      "amber": "تحذير",
+      "red": "مشكلة",
+      "grey": "غير معروف"
+    },
+    "noResult": "لا نتيجة بعد",
+    "staleSince": "قديم منذ {{date}}",
+    "lastChecked": "فُحص {{when}}",
+    "value": "القيمة: {{value}}",
+    "justNow": "الآن",
+    "minutesAgo": "منذ {{n}} دقيقة",
+    "hoursAgo": "منذ {{n}} ساعة",
+    "daysAgo": "منذ {{n}} يوم",
+    "openService": "فتح {{service}}",
+    "checkNow": "افحص الآن",
+    "checking": "جارٍ الفحص...",
+    "tooSoon": "حاول مجدداً بعد {{seconds}} ثانية",
+    "checksOff": "الفحوصات متوقفة على هذا الخادم",
+    "runFailed": "تعذّر تشغيل الفحص",
+    "showHistory": "عرض السجل",
+    "hideHistory": "إخفاء السجل",
+    "history": {
+      "title": "آخر 7 أيام",
+      "loading": "جارٍ تحميل السجل...",
+      "empty": "لا نتائج في آخر 7 أيام",
+      "failed": "تعذّر تحميل السجل",
+      "trigger": {
+        "manual": "افحص الآن",
+        "schedule": "تلقائي"
+      }
+    },
+    "banner_zero": "لا خدمات تحتاج انتباهاً",
+    "banner_one": "خدمة واحدة تحتاج انتباهاً",
+    "banner_two": "خدمتان تحتاجان انتباهاً",
+    "banner_few": "{{count}} خدمات تحتاج انتباهاً",
+    "banner_many": "{{count}} خدمة تحتاج انتباهاً",
+    "banner_other": "{{count}} خدمة تحتاج انتباهاً",
+    "bannerLink": "فتح التحليلات"
+  },
+  "supportAccess": {
+    "button": "الدعم",
+    "title": "وصول الدعم — {{name}}",
+    "close": "إغلاق",
+    "onUntil": "مفعّل حتى {{date}}",
+    "status": {
+      "active": "مفعّل",
+      "expired": "منتهي",
+      "revoked": "ملغى",
+      "switched_off": "أوقفه المحل",
+      "none": "متوقف"
+    },
+    "expires": "ينتهي",
+    "created": "تم التفعيل",
+    "lastUsed": "آخر استخدام",
+    "never": "أبداً",
+    "switchedOffByShop": "أوقف المحل وصول الدعم. التفعيل من جديد يُنشئ مفتاحاً جديداً.",
+    "turnOn": "تفعيل",
+    "renew": "تجديد 30 يوماً",
+    "revoke": "إلغاء",
+    "turnOnTitle": "تفعيل وصول الدعم؟",
+    "turnOnMessage": "يُنشأ مفتاح للقراءة فقط لـ {{name}} صالح لمدة 30 يوماً. أي مفتاح أقدم يتوقف عن العمل.",
+    "renewTitle": "تجديد وصول الدعم؟",
+    "renewMessage": "يبقى مفتاح {{name}} صالحاً لمدة 30 يوماً من الآن.",
+    "revokeTitle": "إلغاء وصول الدعم؟",
+    "revokeMessage": "يتوقف مفتاح {{name}} عن العمل فوراً.",
+    "keyTitle": "انسخ هذا المفتاح الآن",
+    "keyHint": "يظهر هذه المرة فقط. ضعه في ملف مفاتيح الدعم.",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "hideKey": "نسخته",
+    "recentCalls": "آخر الطلبات",
+    "noCalls": "لا طلبات بعد.",
+    "col": {
+      "at": "الوقت",
+      "method": "النوع",
+      "path": "المسار",
+      "result": "النتيجة"
+    },
+    "allowed": "مسموح",
+    "loading": "جارٍ التحميل…",
+    "loadFailed": "تعذّر تحميل وصول الدعم",
+    "actionFailed": "فشلت العملية",
+    "errors": {
+      "SHOP_INACTIVE": "هذا المحل موقوف أو مؤرشف.",
+      "NO_WEB_SHOP": "هذا المحل ليس لديه تطبيق ويب.",
+      "NO_ACTIVE_KEY": "وصول الدعم متوقف أصلاً."
     }
   }
 }

@@ -1,5 +1,5 @@
 /**
- * AccountSettleSheet — LIRA-412 US2 (T031): the settle Discount moves into
+ * AccountSettleSheet — LIRA-413 US2 (T031): the settle Discount moves into
  * the payment box (one field per currency owed, labelled "Discount", Waive
  * inside) and gains an Extra side where core accepts one (per-currency
  * section `extra`: never with `waive`, never with `sms_amount`, only on an
@@ -9,7 +9,7 @@
  * parsed through `supplierSettleAccountSchema` (rule 24).
  *
  * Rule 17: written before the sheet change and run against it — see the
- * LIRA-412 T031 report for the recorded failure.
+ * LIRA-413 T031 report for the recorded failure.
  */
 import {
   render,
@@ -154,7 +154,7 @@ async function submitAndParse() {
   });
 }
 
-describe("AccountSettleSheet — Discount / Extra in the payment box (LIRA-412)", () => {
+describe("AccountSettleSheet — Discount / Extra in the payment box (LIRA-413)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();

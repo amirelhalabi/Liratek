@@ -117,7 +117,7 @@ export interface PaymentSheetProps {
    *  on submit, instead of re-sending the static `exchangeRate` prop (which
    *  is wrong the moment the operator edits the field). */
   onExchangeRateChange?: (rate: number) => void;
-  /** LIRA-412 — pass-through to MultiPaymentInput's `adjust` (the one
+  /** LIRA-413 — pass-through to MultiPaymentInput's `adjust` (the one
    *  Discount / Extra line and its Waive). Absent = no line. */
   adjust?: MultiPaymentAdjust;
   showPmFee?: boolean;

@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US2 (T023/T028) — the Discount on the Exchange main lines (what
+ * LIRA-413 US2 (T023/T028) — the Discount on the Exchange main lines (what
  * the customer hands over for `amountIn`) is booked exactly like the
  * existing Exchange "Customer pays" Discount: the customer's lines bring in
  * `amountIn − d`, `customer_waived_amount: d` records the gap, and the

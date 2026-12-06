@@ -250,7 +250,7 @@ function transactionColumns(t: TFunction<"audit">): DataTableColumn[] {
   }));
 }
 
-/** LIRA-412 — a refund Discount / Extra is read only by the generic refund
+/** LIRA-413 — a refund Discount / Extra is read only by the generic refund
  *  path; a page-owned reversal (voucher, hold pickup, warranty) is refused
  *  by the server, so it is not offered there (core's own plan, rule 14). */
 function refundAdjustOwnerOk(row: TransactionRow): boolean {
@@ -520,7 +520,7 @@ export default function TransactionsViewer({
       exchangeRate?: number,
       keptChange?: RefundKeptChangeInput,
       addedChange?: RefundAddedChangeInput,
-      // LIRA-412 — refund Discount / Extra, the LAST adapter argument
+      // LIRA-413 — refund Discount / Extra, the LAST adapter argument
       // (after the options); rides only when present.
       adjust?: RefundAdjustInput,
     ) => {
@@ -1356,7 +1356,7 @@ export default function TransactionsViewer({
             refundModalRow.payments,
             refundBookedRate?.bookedRate ?? fallbackRate ?? 89000,
           )}
-          // LIRA-412 — refund Discount / Extra, only on a refund the
+          // LIRA-413 — refund Discount / Extra, only on a refund the
           // generic path owns (the server refuses them on a page-owned
           // reversal) and that hands money out. Discount only where the
           // shop can keep it as profit (the kept-change rule above).
@@ -1465,7 +1465,7 @@ export default function TransactionsViewer({
           )}
           // LIRA-342 — the server refuses it where it does not apply.
           allowAddedChange
-          // LIRA-412 — refund Discount only on the same shared type list;
+          // LIRA-413 — refund Discount only on the same shared type list;
           // Extra on every type (the server refuses it where it does not
           // apply).
           allowRefundDiscount={REFUND_KEPT_CHANGE_TYPES.includes(

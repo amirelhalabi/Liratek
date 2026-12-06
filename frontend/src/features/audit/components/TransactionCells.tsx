@@ -144,7 +144,7 @@ export function SummaryCell({
                         })
                       : b.key === "adjust"
                         ? (() => {
-                            // LIRA-412 FR-015: the Discount / Extra tag.
+                            // LIRA-413 FR-015: the Discount / Extra tag.
                             const adj = rowAdjustment(row);
                             return adj
                               ? t(`badges.${adj.kind}`, {

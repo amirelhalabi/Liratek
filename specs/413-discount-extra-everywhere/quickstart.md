@@ -1,4 +1,4 @@
-# Quickstart — validating LIRA-412
+# Quickstart — validating LIRA-413
 
 Prerequisites: worktree `mpi-props-cleanup`, `yarn install`, core built and synced (`yarn workspace @liratek/core build`). Never launch Electron on the Mac (owner rule): desktop is proven through core/handler tests; web through the web e2e suite.
 
@@ -9,7 +9,7 @@ Prerequisites: worktree `mpi-props-cleanup`, `yarn install`, core built and sync
 - UI: `MultiPaymentInput` adjust tests — sides follow the switches, per-currency fields, Waive inside Discount, payout mode signs, mutual exclusion.
 - Frontend page tests: each newly covered page sends the box's values in its one payload builder.
 
-## 2. Web e2e (`node scripts/run-e2e.mjs web -g "LIRA-412"`)
+## 2. Web e2e (`node scripts/run-e2e.mjs web -g "LIRA-413"`)
 
 New spec `frontend/tests/e2e-web/lira-web-0NN-discount-extra-everywhere.spec.ts`, table-driven over every screen type (rule 28d):
 

@@ -980,7 +980,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
           );
         }
         const waive = s.forgive?.amount ?? 0;
-        // LIRA-412 (FR-011) — the settle Extra: the payer pays this much
+        // LIRA-413 (FR-011) — the settle Extra: the payer pays this much
         // more than owed. Taken off the money before allocation, so the
         // days close at what was owed and no partner credit is left for it.
         const settleExtra = round(Math.abs(s.extra ?? 0), s.currency);
@@ -1041,7 +1041,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
             .reduce((x, t) => x + t.amount, 0),
           s.currency,
         );
-        // LIRA-412 — an Extra goes on top of the WHOLE amount owed, owed
+        // LIRA-413 — an Extra goes on top of the WHOLE amount owed, owed
         // the payer's way: the picked days close exactly (no part payment,
         // no partner credit on top).
         if (hasSettleExtra) {
@@ -1102,7 +1102,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
           ...(anchor
             ? { reference_table: "partner_ledger", reference_id: anchor.id }
             : {}),
-          // LIRA-412 — what was applied to the balance (the settle Extra
+          // LIRA-413 — what was applied to the balance (the settle Extra
           // is income / an expense, never partner balance).
           amount: p.applyNet,
           currency: p.section.currency,
@@ -1132,7 +1132,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
         const p = plans.find((x) => x.section.currency === c);
         return p ? p.cashSigned : 0;
       };
-      // LIRA-412 — the settle Extra by who paid it: the partner (income,
+      // LIRA-413 — the settle Extra by who paid it: the partner (income,
       // `extra_*` on this transaction) or the shop (an expense, below).
       const extraBy = (payer: "PARTNER" | "SHOP", c: PartnerCurrency) =>
         plans
@@ -1186,7 +1186,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
         amount_lbp: signedOf("LBP"),
         profit_usd: 0,
         profit_lbp: 0,
-        // LIRA-412 (FR-011) — the partner paid an Extra: shop income,
+        // LIRA-413 (FR-011) — the partner paid an Extra: shop income,
         // counted by `extraChargeProfit`. Leaves with the ACTIVE row on
         // void; the REFUND row negates it (rule 20).
         ...(settleExtraIncome.usd > 0 || settleExtraIncome.lbp > 0
@@ -1271,7 +1271,7 @@ export class PartnerSettlementRepository extends BaseRepository<{
         });
       }
 
-      // ── 5b. LIRA-412 — the shop paid an Extra: a books-only "Extra paid"
+      // ── 5b. LIRA-413 — the shop paid an Extra: a books-only "Extra paid"
       //        expense linked to the anchor (the legs moved the drawer).
       //        Reversal owner: the settlement's void / refund →
       //        `_cascadeExpenseSiblingVoid` (rule 20). ───────────────────────

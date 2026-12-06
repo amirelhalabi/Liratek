@@ -1,4 +1,4 @@
-# Research — LIRA-412 Discount and Extra on every payment form
+# Research — LIRA-413 Discount and Extra on every payment form
 
 All file references are relative to the repo root (worktree `mpi-props-cleanup`, after commit 120d7a46).
 

@@ -113,7 +113,7 @@ const DISCOUNT_CLASS = `bg-emerald-900/40 text-emerald-300 ${TAG}`;
 const EXTRA_CLASS = `bg-amber-900/40 text-amber-300 ${TAG}`;
 
 /** The row's tags, in order: status, reversal, credits, then the Discount /
- *  Extra the row carried (LIRA-412 FR-015). Empty for a normal active row. */
+ *  Extra the row carried (LIRA-413 FR-015). Empty for a normal active row. */
 export function rowBadges(
   row: Parameters<typeof rowStatus>[0] &
     Parameters<typeof reversedTransactionId>[0] &

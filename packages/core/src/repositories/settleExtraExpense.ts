@@ -1,5 +1,5 @@
 /**
- * LIRA-412 (FR-011, owner decision 2026-12-06) — the settle "Extra" when the
+ * LIRA-413 (FR-011, owner decision 2026-12-06) — the settle "Extra" when the
  * SHOP is the payer: the shop pays its supplier / partner more than it owes.
  * The balance closes at what was owed; the extra is a cost of its own.
  *

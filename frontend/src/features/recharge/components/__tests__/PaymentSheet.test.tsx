@@ -562,7 +562,7 @@ describe("PaymentSheet.waive (LIRA-310)", () => {
   const waive = () => screen.queryByTestId("waive-remaining");
 
   describe("PaymentSheet — Waive pass-through (LIRA-310)", () => {
-    // LIRA-412: Waive lives inside the Discount side, so each case offers one.
+    // LIRA-413: Waive lives inside the Discount side, so each case offers one.
     const discountSide = { onChange: jest.fn() };
 
     it("forwards adjust.waive.onWaive: the click reaches the page with the gap", () => {

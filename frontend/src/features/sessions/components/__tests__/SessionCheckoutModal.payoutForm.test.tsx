@@ -313,7 +313,7 @@ describe("LIRA-402 — Session Checkout shows the payment box on a payout basket
     expect(screen.queryByTestId("payout-method-select-USD")).toBeNull();
   });
 
-  // LIRA-412 T038 (FR-012): the session payout carries no fee or margin, so
+  // LIRA-413 T038 (FR-012): the session payout carries no fee or margin, so
   // its box gets no "− Discount | + Extra" line (no `adjust`) and keeps the
   // LIRA-382 line. Regression guard, not proven failing-first (rule 17).
   it("the payout box gets no adjust group (no-fee payout keeps LIRA-382)", () => {

@@ -59,6 +59,11 @@
  *   sign-in codes, owned by an email address, never by a shop.
  *   `shop_restores` (v231, LIRA-377): the platform's record of every shop
  *   restore. A Reset Data must not erase the history of restores.
+ *   `support_keys` / `support_key_calls` (v237, LIRA-411): the platform's
+ *   read-only support keys and the record of every call made with one. A
+ *   Reset Data must neither revoke support access nor erase that record.
+ *   `health_check_results` (v238, LIRA-412): superadmin platform health
+ *   results — about the platform, never one shop.
  * - RESET_ZERO_TABLES: rows are KEPT and specific "balance-like" columns
  *   are set to 0, never deleted. `drawer_balances.balance` is the original
  *   member — zeroing (not deleting) is load-bearing:
@@ -158,18 +163,21 @@ export const RESET_KEEP_TABLES: readonly string[] = [
 ];
 
 /**
- * EXCLUDED — global, not tenant-scopable (7). No `tenant_id` column exists
+ * EXCLUDED — global, not tenant-scopable (11). No `tenant_id` column exists
  * on any of these tables (see `BaseRepository`'s "control-plane/global tables"
  * doc comment), so they are left alone entirely rather than risk an
  * unscoped cross-tenant DELETE.
  */
 export const RESET_EXCLUDED_TABLES: readonly string[] = [
   "email_outbox",
+  "health_check_results",
   "signup_invitations",
   "signin_codes",
   "signin_directory",
   "shop_restores",
   "sso_handoff_tokens",
+  "support_key_calls",
+  "support_keys",
   "sync_errors",
   "sync_queue",
 ];

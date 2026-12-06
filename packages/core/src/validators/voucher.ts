@@ -91,7 +91,7 @@ export const voucherCreateSchema = z
      *  and the shop books the gap as a "Discount given" expense. Capped at
      *  $5 / 450,000 LBP and below the face value. */
     discount_amount: z.number().nonnegative().optional(),
-    /** LIRA-412 — an Extra on top of the face value, per currency: the
+    /** LIRA-413 — an Extra on top of the face value, per currency: the
      *  customer pays face value + extra, the voucher keeps its face value and
      *  the extra is shop profit (`transactions.extra_*`). Never with a
      *  discount; capped at $5 / 450,000 LBP. */
@@ -99,7 +99,7 @@ export const voucherCreateSchema = z
   })
   // LIRA-365 — the repository repeats this (offline replay skips Zod).
   .superRefine((data, ctx) => {
-    // LIRA-412 — a discount or an extra, never both; the extra's cap.
+    // LIRA-413 — a discount or an extra, never both; the extra's cap.
     if (!discountAndExtraNotBoth(data, data.discount_amount)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

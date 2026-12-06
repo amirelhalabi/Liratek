@@ -651,7 +651,7 @@ export default function Expenses() {
                 // Owner rule 2026-10-12 (LIRA-310 follow-up): Waive only
                 // when money comes IN to the shop. An expense is money going
                 // OUT (the shop pays a vendor), so there is no Waive here —
-                // and (LIRA-412) no Discount / Extra line: no `adjust`.
+                // and (LIRA-413) no Discount / Extra line: no `adjust`.
                 paymentMethods={drawerAffectingMethods.map((m) => ({
                   code: m.code,
                   label: m.label,

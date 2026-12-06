@@ -113,6 +113,9 @@ const Vouchers = lazyWithReload(
 );
 // Super-admin control plane (web-only — plan §5). No Electron equivalent.
 const Tenants = lazyWithReload(() => import("@/features/admin/pages/Tenants"));
+const AdminAnalytics = lazyWithReload(
+  () => import("@/features/admin/pages/Analytics"),
+);
 import { ProfitsPasswordGate } from "@/features/profits/components/ProfitsPasswordGate";
 import MainLayout from "@/shared/components/layouts/MainLayout";
 import { SuperAdminLayout } from "@/features/admin/components/SuperAdminLayout";
@@ -508,6 +511,15 @@ function AppRoutes() {
           element={
             <SuperAdminRoute>
               <Tenants />
+            </SuperAdminRoute>
+          }
+        />
+        {/* LIRA-412 US1 — the Analytics tab of the same panel. */}
+        <Route
+          path="/admin/analytics"
+          element={
+            <SuperAdminRoute>
+              <AdminAnalytics />
             </SuperAdminRoute>
           }
         />

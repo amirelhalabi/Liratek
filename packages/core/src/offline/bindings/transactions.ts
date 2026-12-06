@@ -22,7 +22,7 @@ interface RefundPayload {
   refundUnitExtras?: unknown[] | null;
   exchangeRate?: number;
   keptChange?: { kept_change_usd?: number; kept_change_lbp?: number } | null;
-  /** LIRA-412 — refund Discount / Extra (`transactionRefundSchema` keys). */
+  /** LIRA-413 — refund Discount / Extra (`transactionRefundSchema` keys). */
   refundDiscount?: { usd?: number; lbp?: number } | null;
   refundExtra?: { usd?: number; lbp?: number } | null;
 }

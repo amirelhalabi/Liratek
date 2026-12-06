@@ -1,5 +1,5 @@
 /**
- * LIRA-412 T018 — the owner's "Allow discount" / "Allow extra" switches
+ * LIRA-413 T018 — the owner's "Allow discount" / "Allow extra" switches
  * (`allow_payment_discount` / `allow_payment_extra`) must be readable by a
  * cashier: every payment form reads them to hide the Discount / Extra side.
  * They are NOT admin-only (ADMIN_ONLY_SETTING_KEYS) and NOT redacted, and an
@@ -76,7 +76,7 @@ const rows = [
   { id: 3, key_name: "allow_payment_extra", value: "disabled" },
 ];
 
-describe("LIRA-412 payment switches reach a cashier", () => {
+describe("LIRA-413 payment switches reach a cashier", () => {
   const service = getSettingsService();
   const repo = (service as unknown as { repo: Record<string, unknown> }).repo;
 

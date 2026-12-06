@@ -433,14 +433,14 @@ describe("LIRA-367 — money already paid to the partner covers picked days", ()
 });
 
 /**
- * LIRA-412 (FR-011) — the settle Extra: the payer pays more than owed, in a
+ * LIRA-413 (FR-011) — the settle Extra: the payer pays more than owed, in a
  * section's own currency. The key comes from the core schema's input type
  * (rule 24); every payload parses through `partnerSettleDaysSchema`.
  *
- * Rule 17: written before the builder sent `extra` — see the LIRA-412
+ * Rule 17: written before the builder sent `extra` — see the LIRA-413
  * report for the recorded failure.
  */
-describe("buildPartnerSettleDaysPayload — settle Extra (LIRA-412)", () => {
+describe("buildPartnerSettleDaysPayload — settle Extra (LIRA-413)", () => {
   type Section = NonNullable<PartnerSettleDaysPayload["per_currency"]["USD"]>;
   const EXTRA: keyof Section = "extra";
   const FORGIVE: keyof Section = "forgive";

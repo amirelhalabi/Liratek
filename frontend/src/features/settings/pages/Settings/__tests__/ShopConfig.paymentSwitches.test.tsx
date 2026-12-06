@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /**
- * LIRA-412 (T017) — Shop Config's "Allow discount" / "Allow extra" switches.
+ * LIRA-413 (T017) — Shop Config's "Allow discount" / "Allow extra" switches.
  * Missing settings read as ON; saving writes "enabled" / "disabled".
  * The `useApi` mock returns ONE stable object (rule 25).
  */

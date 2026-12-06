@@ -244,7 +244,7 @@ export default function CheckoutModal({
   });
 
   // Payment State
-  // LIRA-412 — the shop switches. This modal draws its own line, so it reads
+  // LIRA-413 — the shop switches. This modal draws its own line, so it reads
   // them itself: a side that is off is not drawn and applies nothing.
   const paymentPolicy = usePaymentPolicy();
   const discountAllowed = paymentPolicy.allowDiscount;
@@ -275,7 +275,7 @@ export default function CheckoutModal({
     paymentPolicy.allowExtra;
   // With discounts off, the line (when drawn) is the Extra side only.
   const isExtraMode = canExtra && (lineMode === "extra" || !discountAllowed);
-  /** LIRA-412 — the discount that is actually applied and sent: none on
+  /** LIRA-413 — the discount that is actually applied and sent: none on
    *  the Extra side, none while the shop has discounts off. */
   const discount = discountAllowed && !isExtraMode ? discountTyped : 0;
   /** The line is drawn at all: some side is allowed here. */
@@ -1416,7 +1416,7 @@ export default function CheckoutModal({
                     rate={{ value: exchangeRate, onTyped: handleRateChange }}
                     // LIRA-318: the one Discount line, under "Total Amount".
                     // `totals` stay net of it; the payment line follows it.
-                    // LIRA-412: still the page's own line (`adjust.pageLine`)
+                    // LIRA-413: still the page's own line (`adjust.pageLine`)
                     // until US2 moves it into the box.
                     // LIRA-310: Waive adds the gap to this modal's discount,
                     // never past `maxDiscount` (Maintenance: labour); when the
@@ -1443,7 +1443,7 @@ export default function CheckoutModal({
                                       ? { capNote: discountCapNote }
                                       : {})}
                                   // LIRA-319: "− Discount | + Extra" (POS only);
-                                  // one side only (LIRA-412 switch off) = no switch.
+                                  // one side only (LIRA-413 switch off) = no switch.
                                   {...(canExtra && discountAllowed
                                     ? {
                                         allowExtra: true,

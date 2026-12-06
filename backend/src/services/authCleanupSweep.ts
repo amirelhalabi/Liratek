@@ -13,7 +13,11 @@
  * The boot run is delayed slightly rather than run inline: nothing is urgent
  * about a week-old expired row, so it should not compete with startup.
  */
-import { getAuthTokenCleanupService, getIdempotencyService } from "@liratek/core";
+import {
+  getAuthTokenCleanupService,
+  getIdempotencyService,
+  getSupportKeyService,
+} from "@liratek/core";
 import { logger } from "../server.js";
 
 /** Hourly — far more often than a 7-day grace needs; a missed hour is invisible. */
@@ -59,6 +63,17 @@ export function runAuthCleanupOnce(): void {
     }
   } catch (error) {
     logger.error({ error }, "idempotency key cleanup failed");
+  }
+
+  // LIRA-411: support-key call records are kept 90 days (policy in core's
+  // SupportKeyService.pruneCalls). Its own pass, like the one above.
+  try {
+    const deleted = getSupportKeyService().pruneCalls();
+    if (deleted > 0) {
+      logger.info({ deleted }, "support key call cleanup completed");
+    }
+  } catch (error) {
+    logger.error({ error }, "support key call cleanup failed");
   }
 }
 

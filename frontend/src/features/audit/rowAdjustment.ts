@@ -1,5 +1,5 @@
 /**
- * LIRA-412 (FR-015) — the Discount or Extra a Transactions row carried, for
+ * LIRA-413 (FR-015) — the Discount or Extra a Transactions row carried, for
  * the tag in its Summary cell (`rowBadges` key "adjust").
  *
  * The same fact is stored in several places per module, so each kind reads

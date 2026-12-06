@@ -211,7 +211,7 @@ export function registerTransactionHandlers(): void {
       keptChange?: unknown,
       // LIRA-342 — the customer gives money back (6th positional).
       addedChange?: unknown,
-      // LIRA-412 — refund Discount / Extra (7th / 8th positional).
+      // LIRA-413 — refund Discount / Extra (7th / 8th positional).
       refundDiscount?: unknown,
       refundExtra?: unknown,
     ) => {

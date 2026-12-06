@@ -56,7 +56,7 @@ export default function ShopConfig() {
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
   const [voiceBotEnabled, setVoiceBotEnabled] = useState(true);
   const [allowOutOfStockSales, setAllowOutOfStockSales] = useState(false);
-  // LIRA-412: shop-wide Discount / Extra switches; missing = on.
+  // LIRA-413: shop-wide Discount / Extra switches; missing = on.
   const [allowPaymentDiscount, setAllowPaymentDiscount] = useState(true);
   const [allowPaymentExtra, setAllowPaymentExtra] = useState(true);
 

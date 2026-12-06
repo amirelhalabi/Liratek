@@ -179,8 +179,8 @@ off. Works on desktop and web (rule 19).
 - **Refunds:** Refund due $100: Discount $10 → hand back $90 (+$10 profit); Extra $5 → hand back $105
   (−$5 expense).
 
-## 7. Phase 2 — done (LIRA-412, 2026-12-06)
+## 7. Phase 2 — done (LIRA-413, 2026-12-06)
 
 - The 12 discount/extra/waive props became one `adjust` group (`discount`, `extra`, `waive`, `mode`, `perCurrency`, plus `pageLine` for the screens that still draw their own line). Switches come from `PaymentPolicyProvider`, never from pages.
-- Bookings and reversal owners per screen: `docs/FEATURE_GUIDE.md` §4.2.3. Spec, plan and tasks: `specs/412-discount-extra-everywhere/`.
+- Bookings and reversal owners per screen: `docs/FEATURE_GUIDE.md` §4.2.3. Spec, plan and tasks: `specs/413-discount-extra-everywhere/`.
 - `SettleDiscountLine` stays only for paper settles (cash not moved), where there is no payment box.

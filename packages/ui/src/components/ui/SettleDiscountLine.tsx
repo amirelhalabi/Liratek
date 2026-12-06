@@ -53,7 +53,7 @@ export function SettleDiscountLine({
   hint,
 }: SettleDiscountLineProps) {
   const { t } = useTranslation("ui");
-  // LIRA-412 (FR-003) — the shop's "Allow discount" switch. The page also
+  // LIRA-413 (FR-003) — the shop's "Allow discount" switch. The page also
   // applies nothing while it is off (it gates its own applied value).
   const { allowDiscount } = usePaymentPolicy();
   const over = (c: SettleDiscountCurrencyCode): boolean =>

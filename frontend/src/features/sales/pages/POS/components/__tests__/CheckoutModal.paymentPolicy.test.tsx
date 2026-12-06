@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /**
  * CheckoutModal — the shop switches reach the checkout's own Discount line
- * (LIRA-412 FR-003). POS and Maintenance draw this line themselves, so
+ * (LIRA-413 FR-003). POS and Maintenance draw this line themselves, so
  * MultiPaymentInput's policy check never saw it: with "Allow discount" off
  * the field (and Waive) stayed, and a typed discount was still sent.
  *
@@ -9,7 +9,7 @@
  * it. Payload names from the shared sale schema (rule 24).
  *
  * Rule 17: written before the fix and run against the unfixed modal — see
- * the LIRA-412 report for the recorded failure.
+ * the LIRA-413 report for the recorded failure.
  */
 import {
   render,
@@ -102,7 +102,7 @@ async function complete(onComplete: jest.Mock) {
   });
 }
 
-describe("CheckoutModal — shop switches (LIRA-412)", () => {
+describe("CheckoutModal — shop switches (LIRA-413)", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("Allow discount off: the line is Extra only (no switch), no Waive", async () => {

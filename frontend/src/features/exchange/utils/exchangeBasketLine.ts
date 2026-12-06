@@ -19,7 +19,7 @@ const PAYMENT_SIDE_KEYS = [
   "kept_change_lbp",
   "rounding_given_usd",
   "rounding_given_lbp",
-  // LIRA-412 T037 — the payout line's marker rides only with its fields.
+  // LIRA-413 T037 — the payout line's marker rides only with its fields.
   "payout_adjustment",
   "added_change_usd",
   "added_change_lbp",

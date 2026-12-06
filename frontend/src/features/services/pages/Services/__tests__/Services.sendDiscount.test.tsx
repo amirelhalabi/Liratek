@@ -15,7 +15,7 @@
  * come from `createFinancialServiceSchema` (rule 24).
  *
  * Rule 17: rewritten before the page change; seen failing on the old page
- * (which passed `showDiscount={false}` everywhere — LIRA-412: now no
+ * (which passed `showDiscount={false}` everywhere — LIRA-413: now no
  * `adjust.discount`).
  */
 
@@ -286,7 +286,7 @@ describe("Services page — Discount on an OMT/Whish system SEND (LIRA-365)", ()
     expect(adjustOf(stubProps())?.discount).toBeDefined();
   });
 
-  // LIRA-412 T037 (owner 2026-12-06): a CASH RECEIVE no longer has NO line —
+  // LIRA-413 T037 (owner 2026-12-06): a CASH RECEIVE no longer has NO line —
   // it gets the fee-view payout line (`mode: "payout"`, Discount hands out
   // more), never the SEND's customer-side Discount.
   it("RECEIVE (a payout): the fee-view payout line, not the SEND Discount", async () => {

@@ -47,6 +47,13 @@
     "action": "العملية",
     "entity": "القسم"
   },
+  "actionLabels": {
+    "SUPPORT_KEY_CREATED": "تم تشغيل وصول الدعم",
+    "SUPPORT_KEY_RENEWED": "تم تمديد وصول الدعم",
+    "SUPPORT_KEY_REVOKED": "أنهت LiraTek وصول الدعم",
+    "SUPPORT_KEY_SWITCHED_OFF": "تم إيقاف وصول الدعم",
+    "SUPPORT_ACCESS_READ": "اطّلع دعم LiraTek على البيانات"
+  },
   "table": {
     "noTransactions": "لا توجد معاملات",
     "noAuditEntries": "لا توجد قيود في السجل",

@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US4 (FR-013) — the cashier adjusts a refund (owner decision
+ * LIRA-413 US4 (FR-013) — the cashier adjusts a refund (owner decision
  * 2026-12-06). The ONE check every refund writer calls (rule 14): the
  * generic refund (`TransactionRepository._refundTransactionInternal`), the
  * session basket item refund (`refundSessionBasketItem`) and the POS item

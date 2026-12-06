@@ -356,7 +356,7 @@ export default function Debts() {
   >();
   // CQ-10: bundled discount on the repayment modal — "repay" mode only
   // (forgiving part of a credit the shop is CASHING OUT has no defined
-  // semantics). LIRA-412 — the payment box owns the Discount / Extra fields
+  // semantics). LIRA-413 — the payment box owns the Discount / Extra fields
   // (`adjust.perCurrency`); these hold what it reports, per currency.
   const [repayDiscountReport, setRepayDiscountReport] = useState<Money[]>([]);
   const [repayExtraReport, setRepayExtraReport] = useState<Money[]>([]);
@@ -600,7 +600,7 @@ export default function Debts() {
   // applyDebtDiscount's header comment.
   const repayDiscountUsdNum = adjustByCurrency(repayDiscountReport, "USD");
   const repayDiscountLbpNum = adjustByCurrency(repayDiscountReport, "LBP");
-  // LIRA-412 — the settle Extra (capped by the box at $5 / 450,000 LBP per
+  // LIRA-413 — the settle Extra (capped by the box at $5 / 450,000 LBP per
   // currency; the server re-checks): paid ON TOP of what is owed, so it is
   // taken out of the paid amount before the reduction and sent as
   // `extra_usd` / `extra_lbp`. Never with a discount (the box clears one
@@ -842,7 +842,7 @@ export default function Debts() {
     const keptLbp = repayKeptChange?.lbp ?? 0;
     const { usd: keptUsdExact, lbp: keptLbpExact } =
       resolveKeptChangeForReduction(repayKeptChange);
-    // LIRA-412 — the extra is paid on top of the debt: like change, it
+    // LIRA-413 — the extra is paid on top of the debt: like change, it
     // never reduces what is owed.
     const returnedUsd =
       repayReturnLegs
@@ -965,7 +965,7 @@ export default function Debts() {
           ? [{ amount: repayRemainingDueLbp, currency: "LBP" }]
           : []),
       ];
-  // LIRA-412 — an Extra raises what the lines fill to, in its own currency.
+  // LIRA-413 — an Extra raises what the lines fill to, in its own currency.
   const repayFillWithExtra: Money[] =
     repayExtraUsd > 0 || repayExtraLbp > 0
       ? (["USD", "LBP"] as const)
@@ -1392,7 +1392,7 @@ export default function Debts() {
           },
         }
       : {};
-    // LIRA-412 — the settle Extra, per currency (`addRepaymentSchema`).
+    // LIRA-413 — the settle Extra, per currency (`addRepaymentSchema`).
     const extraFields = {
       ...(repayExtraUsd > 0 ? { extra_usd: repayExtraUsd } : {}),
       ...(repayExtraLbp > 0 ? { extra_lbp: repayExtraLbp } : {}),
@@ -3160,7 +3160,7 @@ export default function Debts() {
               // LBP is rate-invariant — editing the modal rate no longer
               // re-derives the LBP figure through a USD scalar
               // (docs/plans/done_plans/MULTI_CURRENCY_PAYMENT_PLAN.md, MCP-3).
-              // LIRA-412 — repay mode feeds the GROSS due: the box takes its
+              // LIRA-413 — repay mode feeds the GROSS due: the box takes its
               // own per-currency Discount off (and adds an Extra), so "Client
               // will owe" still reflects them.
               totals: [
@@ -3238,7 +3238,7 @@ export default function Debts() {
                       // currencies (an LBP tick seeds an LBP line).
                       followCurrencies: true,
                     },
-                    // LIRA-412 (T030) — the settle Discount lives in the box:
+                    // LIRA-413 (T030) — the settle Discount lives in the box:
                     // one field per currency owed, labelled "Discount", each
                     // capped at min($5 / 450,000 LBP, due) (the server
                     // re-checks); Waive inside it closes the gap (on the

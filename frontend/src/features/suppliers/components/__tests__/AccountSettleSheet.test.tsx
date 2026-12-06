@@ -442,10 +442,10 @@ describe("AccountSettleSheet.lira310Waive (LIRA-310)", () => {
     return { payload: payload as Record<string, unknown>, parsed };
   }
 
-  // LIRA-412 (FR-007, owner 2026-12-06) replaces the 2026-10-12 "no Waive on
+  // LIRA-413 (FR-007, owner 2026-12-06) replaces the 2026-10-12 "no Waive on
   // the Suppliers page" decision: Waive now sits inside the Discount side.
   // What stays true: nothing is waived unless the cashier presses it.
-  describe("AccountSettleSheet — Waive only inside the Discount, never automatic (LIRA-412)", () => {
+  describe("AccountSettleSheet — Waive only inside the Discount, never automatic (LIRA-413)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockSettleSupplierAccount.mockResolvedValue({ success: true, id: 1 });
@@ -996,7 +996,7 @@ describe("AccountSettleSheet.lira322Currency (LIRA-322)", () => {
         "OMT still owes$0.00 · 0 LBP",
       );
       fireEvent.change(lineInputs(box)[1], { target: { value: "300000" } });
-      // LIRA-412 (FR-007) — the row also carries the Discount's Waive
+      // LIRA-413 (FR-007) — the row also carries the Discount's Waive
       // button now (owner 2026-12-06 replaced "no Waive on Suppliers").
       await waitFor(() =>
         expect(within(box).getByTestId("remaining-row").textContent).toMatch(

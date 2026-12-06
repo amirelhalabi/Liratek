@@ -153,7 +153,7 @@ export interface CreateVoucherData {
    *  row records face value − discount (what was paid); `amount` stays the
    *  face value. Not a vouchers column. */
   discount_amount?: number;
-  /** LIRA-412 — an Extra on top of the face value, per currency. The sale
+  /** LIRA-413 — an Extra on top of the face value, per currency. The sale
    *  row records face value + extra (what was paid) and stamps
    *  `transactions.extra_*`; never with a discount. Not a vouchers column. */
   extra_usd?: number;
@@ -473,7 +473,7 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
       currency: data.currency_code,
     });
     if (discountRefusal) throw new Error(discountRefusal);
-    // LIRA-412 — the Extra: repeated here because offline replay skips Zod.
+    // LIRA-413 — the Extra: repeated here because offline replay skips Zod.
     if (!discountAndExtraNotBoth(data, data.discount_amount)) {
       throw new Error(DISCOUNT_AND_EXTRA_MESSAGE);
     }
@@ -547,7 +547,7 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
         amount_lbp: expected.lbp,
         profit_usd: 0,
         profit_lbp: 0,
-        // LIRA-412 — the Extra is shop profit of its own (the ONE
+        // LIRA-413 — the Extra is shop profit of its own (the ONE
         // `extraChargeProfit` fragment); `amount_*` includes it, `profit_*`
         // does not. Reversal owner: `cancelWithRefund` (negated share).
         ...(extra.usd > 0 ? { extra_usd: extra.usd } : {}),
@@ -875,7 +875,7 @@ export class VoucherRepository extends BaseRepository<VoucherEntity> {
         opts.cancelledBy,
       );
 
-      // LIRA-412 (rule 20) — the sale's Extra stops counting: the cancel row
+      // LIRA-413 (rule 20) — the sale's Extra stops counting: the cancel row
       // carries the negated share (the REFUND-row pattern, so the sale's own
       // day never changes; the sale row stays ACTIVE for the payment-method
       // and cash-flow readers). The refund above already hands it back —

@@ -121,7 +121,7 @@ export interface PayoutRoundingExpenseInput {
   userId: number;
   transactionTime?: string | undefined;
   clientDay?: string | undefined;
-  /** LIRA-412 US3 — the amount is the fee-view line's Discount
+  /** LIRA-413 US3 — the amount is the fee-view line's Discount
    *  (`payout_adjustment`), not note rounding: booked under "Discount
    *  given". Same books-only rule, link and reversal owner. */
   asDiscount?: boolean | undefined;

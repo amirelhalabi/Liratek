@@ -1171,7 +1171,7 @@ export function FinancialForm({
     initialPaymentMethod,
   });
 
-  // LIRA-412 — the sheet's Discount / Extra line. Discount on a one-currency
+  // LIRA-413 — the sheet's Discount / Extra line. Discount on a one-currency
   // basket or a single sale, capped at the profit; "+ Extra" on a walk-in
   // sale only (a session or a partner order never opens this sheet; a
   // RECEIVE is the shop paying out, never an extra).

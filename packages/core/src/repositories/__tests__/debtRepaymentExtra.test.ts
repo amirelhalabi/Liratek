@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US2 (T020) — an Extra on a debt repayment.
+ * LIRA-413 US2 (T020) — an Extra on a debt repayment.
  *
  * Owes $100, Extra $5 (owner decisions 2026-12-06, research R5/R6):
  *   - $105 comes in (the legs cover owed + extra); the debt closes at $100 —
@@ -164,7 +164,7 @@ function owes100(): number {
   }).debtRowId;
 }
 
-describe("LIRA-412 T020 — a debt repayment with an Extra", () => {
+describe("LIRA-413 T020 — a debt repayment with an Extra", () => {
   it("owes $100, Extra $5: $105 in, debt closed at $100, +$5 extra profit, nothing in profit_*", () => {
     const debtRow = owes100();
     const drawersBefore = drawers(db);
@@ -271,7 +271,7 @@ describe("LIRA-412 T020 — a debt repayment with an Extra", () => {
   });
 });
 
-describe("LIRA-412 T020 — refusals", () => {
+describe("LIRA-413 T020 — refusals", () => {
   const direct = (data: Partial<CreateRepaymentData>) =>
     new DebtRepository().addRepayment({
       client_id: CLIENT,

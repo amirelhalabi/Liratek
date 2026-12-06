@@ -87,7 +87,7 @@ export class RechargeService {
    * Process a recharge transaction
    */
   processRecharge(data: RechargeData): RechargeResult {
-    // LIRA-412 (FR-004): the owner's discount / extra switches.
+    // LIRA-413 (FR-004): the owner's discount / extra switches.
     const adjustmentRefusal = paymentAdjustmentRefusal({
       hasDiscount: anyPositiveAmount(data.discount),
       hasExtra: anyPositiveAmount(data.extra_usd, data.extra_lbp),

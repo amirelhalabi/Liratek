@@ -1,8 +1,8 @@
 # Implementation Plan: Discount and Extra on every payment form
 
-**Branch**: `worktree-mpi-props-cleanup` (ticket LIRA-412) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
+**Branch**: `worktree-mpi-props-cleanup` (ticket LIRA-413) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/412-discount-extra-everywhere/spec.md`
+**Input**: Feature specification from `specs/413-discount-extra-everywhere/spec.md`
 
 ## Summary
 
@@ -54,7 +54,7 @@ Gate: PASS. Re-check after Phase 1: PASS (no violations; no Complexity Tracking 
 ### Documentation (this feature)
 
 ```text
-specs/412-discount-extra-everywhere/
+specs/413-discount-extra-everywhere/
 ├── plan.md
 ├── research.md
 ├── data-model.md

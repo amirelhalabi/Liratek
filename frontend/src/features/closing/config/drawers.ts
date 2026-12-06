@@ -127,6 +127,31 @@ export const DRAWER_CONFIGS: Record<DrawerType, DrawerConfig> = {
 };
 
 /**
+ * The config for a drawer name, with a plain fallback for a drawer this list
+ * does not know. A shop's drawers come from the database, so a name can reach
+ * the Checkpoint window with no entry here — "Loto" does. Reading
+ * `DRAWER_CONFIGS[name]` directly crashed that window on `.color` of
+ * undefined (2026-12-06). The fallback only styles the card; its label is
+ * shown through useDrawerText, which already handles unknown names.
+ */
+export function drawerConfigFor(name: string): DrawerConfig {
+  if (Object.prototype.hasOwnProperty.call(DRAWER_CONFIGS, name)) {
+    return DRAWER_CONFIGS[name as DrawerType];
+  }
+  return {
+    type: name as DrawerType,
+    label: name.replace(/_/g, " "),
+    description: "",
+    icon: "wallet",
+    color: {
+      border: "border-slate-500/30",
+      background: "bg-slate-500/5",
+      accent: "slate-500",
+    },
+  };
+}
+
+/**
  * The two provider drawers whose balance is the shop's OWN SIM credit stock
  * (D2 / plan §0.1: `drawer == Σ credits of that carrier's active lines`).
  * A checkpoint of these counts the line — credits AND validity expiry — and

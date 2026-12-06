@@ -15,6 +15,16 @@ export * from "./db/tenantDatabaseIds.js";
 // LIRA-377 shop restore records (platform-only table `shop_restores`).
 // Server-only: exported from this entry point alone, never browser.ts.
 export * from "./repositories/ShopRestoresRepository.js";
+// LIRA-411 read-only support keys (platform-only tables + Node `crypto`).
+// Server-only: exported from this entry point alone, never browser.ts.
+export * from "./repositories/SupportKeyRepository.js";
+export * from "./services/supportKeyFormat.js";
+export * from "./services/SupportKeyService.js";
+// LIRA-412 superadmin platform health: the pure grading table (also in
+// browser.ts) + the platform-only results repository and service.
+export * from "./constants/platformHealth.js";
+export * from "./repositories/HealthCheckResultRepository.js";
+export * from "./services/PlatformHealthService.js";
 // LIRA-377 shop restore file ports (pure types; implemented in backend/).
 export type * from "./services/restorePorts.js";
 // Phase D split tool (§ 12.3, offline CLI use only) — uses `fs`/`path`,

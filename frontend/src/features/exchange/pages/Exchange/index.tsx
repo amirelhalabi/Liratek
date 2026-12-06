@@ -465,7 +465,7 @@ export default function Exchange() {
     usd: number;
     lbp: number;
   } | null>(null);
-  // LIRA-412 T037 (owner 2026-12-06) — the payout's "− Discount | + Extra"
+  // LIRA-413 T037 (owner 2026-12-06) — the payout's "− Discount | + Extra"
   // line (fee view, it replaces the LIRA-382 "− Less | + Extra" line):
   // Discount = the shop gives up margin, MORE is handed out; Extra = the
   // shop keeps more, LESS is handed out. In the payout currency, reported by
@@ -938,9 +938,9 @@ export default function Exchange() {
   }, [allPaymentMethods, tc]);
   // The discount cap is per currency (USD/LBP only — the same SHORTFALL_MAX
   // the server checks with isWithinShortfallMax).
-  // LIRA-412: offered only while the shop's "Allow discount" switch is on
+  // LIRA-413: offered only while the shop's "Allow discount" switch is on
   // (no cap = no Discount field on the Customer pays side).
-  // LIRA-412 T037 — the payout line's cap, in the payout currency (USD/LBP
+  // LIRA-413 T037 — the payout line's cap, in the payout currency (USD/LBP
   // payouts only; a native payout has no rounding fields at all).
   const payoutAdjustCap: Money | undefined =
     toCurrency === "USD" || toCurrency === "LBP"
@@ -1422,7 +1422,7 @@ export default function Exchange() {
           ? {
               payments: toCamelLegs(lines),
               tender_exchange_rate: payoutTenderRate ?? payoutSeedRate,
-              // Kept leftover (D9), the LIRA-334 round-up and the LIRA-412
+              // Kept leftover (D9), the LIRA-334 round-up and the LIRA-413
               // "− Discount | + Extra" line ride with the payout legs only —
               // the server refuses them without. ONE mapping: no line → the
               // plain rounding, unmarked; a line → one net figure against
@@ -2471,7 +2471,7 @@ export default function Exchange() {
               onKeptChange: setPayoutKept,
               onRoundUpChange: setPayoutRoundUp,
               onAddedChange: setPayoutAddedChange,
-              // LIRA-412 T037 — the fee-view line on a USD/LBP payout; each
+              // LIRA-413 T037 — the fee-view line on a USD/LBP payout; each
               // side still follows the shop's switch inside the box. Capped
               // at the shared $5 / 450,000 LBP (the server re-checks).
               ...(payoutAdjustCap !== undefined

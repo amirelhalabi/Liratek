@@ -485,7 +485,7 @@ export default function Services() {
   // rounding. A CASH walk-in RECEIVE payout only (the payout half of
   // `keptChangeApplies`). `payout` is the same stale guard as `keptChange`.
   const roundUpApplies = keptChangeApplies && serviceType === "RECEIVE";
-  // LIRA-412 T037 (owner 2026-12-06) — the CASH walk-in RECEIVE payout's
+  // LIRA-413 T037 (owner 2026-12-06) — the CASH walk-in RECEIVE payout's
   // "− Discount | + Extra" line (fee view; it replaces the LIRA-382
   // "− Less | + Extra" line): Discount = the shop gives up margin, MORE is
   // handed out; Extra = the shop keeps more, LESS is handed out. In the entry
@@ -1531,7 +1531,7 @@ export default function Services() {
                   }
                 : {}),
               // A CASH walk-in RECEIVE: kept change (D9), the LIRA-334
-              // round-up and the LIRA-412 "− Discount | + Extra" line, all
+              // round-up and the LIRA-413 "− Discount | + Extra" line, all
               // reported in payout mode, through ONE mapping — no line →
               // plain rounding, unmarked; a line → one net figure against
               // what is owed, with `payout_adjustment: true`.
@@ -2833,7 +2833,7 @@ export default function Services() {
                     // fee. Off on a RECEIVE payout, in a session and For a
                     // partner. Capped by the shared shortfall cap.
                     adjust={{
-                      // LIRA-412 T037 — the fee-view line on a CASH walk-in
+                      // LIRA-413 T037 — the fee-view line on a CASH walk-in
                       // RECEIVE (each side still follows the shop switch
                       // inside the box), capped at $5 / 450,000 LBP; the
                       // server re-checks.

@@ -353,7 +353,7 @@ export function useSessionItemRefund(
             payload.customerPayments = addedChange.customerPayments;
           }
         }
-        // LIRA-412 — refund Discount / Extra: the schema's own flat keys
+        // LIRA-413 — refund Discount / Extra: the schema's own flat keys
         // (`refundAdjustFields`) on the SAME payload (rule 22).
         if (adjust?.refundDiscount) {
           payload.refundDiscount = adjust.refundDiscount;

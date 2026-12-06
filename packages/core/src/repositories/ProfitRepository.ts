@@ -2518,7 +2518,7 @@ export function refundKeptChangeAmount(
   supported: boolean,
 ): string {
   if (!supported) return "0";
-  // LIRA-412 — plus the refund Discount (`REFUND_DISCOUNT_META`), which
+  // LIRA-413 — plus the refund Discount (`REFUND_DISCOUNT_META`), which
   // every refund writer stamps under its own keys and books into the same
   // REFUND stamp: it is the same kind of "kept on the refund's day" profit.
   const own = (a: string) => `(CASE WHEN json_valid(${a}.metadata_json)

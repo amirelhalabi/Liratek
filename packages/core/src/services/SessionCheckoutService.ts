@@ -730,7 +730,7 @@ export class SessionCheckoutService {
       if (!cartItems || cartItems.length === 0) {
         return { success: false, error: "Cart is empty" };
       }
-      // LIRA-412 (FR-004): the owner's discount / extra switches, before
+      // LIRA-413 (FR-004): the owner's discount / extra switches, before
       // anything is read or written. Waive sits inside the Discount side
       // (FR-007). The payout box's rounding / kept change are not counted.
       const adjustmentRefusal = paymentAdjustmentRefusal({

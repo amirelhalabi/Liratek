@@ -44,7 +44,7 @@ export interface CreateVoucherInput {
   transaction_time?: string;
   /** LIRA-365 — a discount on the sale, in the voucher's currency. */
   discount_amount?: number;
-  /** LIRA-412 — an Extra on top of the face value, per currency. */
+  /** LIRA-413 — an Extra on top of the face value, per currency. */
   extra_usd?: number;
   extra_lbp?: number;
 }
@@ -92,7 +92,7 @@ export class VoucherService {
 
   createVoucher(input: CreateVoucherInput, createdBy: number): VoucherResult {
     try {
-      // LIRA-412 (FR-004): the owner's discount switch.
+      // LIRA-413 (FR-004): the owner's discount switch.
       const adjustmentRefusal = paymentAdjustmentRefusal({
         hasDiscount: anyPositiveAmount(input.discount_amount),
         hasExtra: anyPositiveAmount(input.extra_usd, input.extra_lbp),
@@ -132,7 +132,7 @@ export class VoucherService {
           note: input.typedNote ?? input.note ?? null,
           created_by: createdBy,
           discount_amount: input.discount_amount,
-          // LIRA-412 — the Extra (validated again in the repository).
+          // LIRA-413 — the Extra (validated again in the repository).
           extra_usd: input.extra_usd,
           extra_lbp: input.extra_lbp,
         },

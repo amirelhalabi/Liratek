@@ -1,5 +1,5 @@
 /**
- * LIRA-412 T003 (FR-004, research R3) — the owner's "Allow discount" /
+ * LIRA-413 T003 (FR-004, research R3) — the owner's "Allow discount" /
  * "Allow extra" switches, enforced on the server. `"disabled"` turns a side
  * off; a missing key (every existing shop) or any other value = allowed.
  * An offline event recorded while the switch was on must still replay, so
@@ -27,7 +27,7 @@ afterEach(() => {
   setPcOfflineMode(false);
 });
 
-describe("LIRA-412 paymentAdjustmentRefusal", () => {
+describe("LIRA-413 paymentAdjustmentRefusal", () => {
   it("uses the exact refusal sentences", () => {
     expect(DISCOUNTS_OFF_MESSAGE).toBe("Discounts are turned off in Settings.");
     expect(EXTRAS_OFF_MESSAGE).toBe("Extras are turned off in Settings.");

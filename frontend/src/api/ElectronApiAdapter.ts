@@ -350,7 +350,7 @@ export class ElectronApiAdapter implements ApiAdapter {
     keptChange?: SaleRefundPayload["keptChange"],
     addedChange?: SaleRefundPayload["addedChange"],
     opts?: WriteOptions,
-    /** LIRA-412 — refund Discount / Extra. */
+    /** LIRA-413 — refund Discount / Extra. */
     adjust?: RefundAdjustInput,
   ) =>
     adjust !== undefined
@@ -404,7 +404,7 @@ export class ElectronApiAdapter implements ApiAdapter {
     exchangeRate?: number,
     keptChange?: SaleRefundItemPayload["keptChange"],
     opts?: WriteOptions,
-    /** LIRA-412 — refund Discount / Extra. */
+    /** LIRA-413 — refund Discount / Extra. */
     adjust?: RefundAdjustInput,
   ) =>
     adjust !== undefined
@@ -679,6 +679,9 @@ export class ElectronApiAdapter implements ApiAdapter {
   revokePairedPc = (id: number) => api.revokePairedPc(id);
   getOfflineReviewPreview = (id: number) => api.getOfflineReviewPreview(id);
   renumberPairedPc = (id: number) => api.renumberPairedPc(id);
+  // LIRA-411 Settings › Support access — web-only.
+  getSupportAccess = () => api.getSupportAccess();
+  switchOffSupportAccess = () => api.switchOffSupportAccess();
   // Web "Download backup" (Settings › Backup) — web-only.
   downloadShopBackup = (query: ShopBackupPayload) =>
     api.downloadShopBackup(query);
@@ -882,7 +885,7 @@ export class ElectronApiAdapter implements ApiAdapter {
     keptChange?: Parameters<typeof api.refundTransaction>[4],
     addedChange?: Parameters<typeof api.refundTransaction>[5],
     opts?: WriteOptions,
-    /** LIRA-412 — refund Discount / Extra. */
+    /** LIRA-413 — refund Discount / Extra. */
     adjust?: RefundAdjustInput,
   ) =>
     adjust !== undefined

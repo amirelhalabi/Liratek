@@ -54,7 +54,7 @@ export interface RepaymentData {
    *  on the repayment transaction, never part of the debt reduction. */
   keptChangeUSD?: number;
   keptChangeLBP?: number;
-  /** LIRA-412 — an Extra on top of what is owed, per currency (see
+  /** LIRA-413 — an Extra on top of what is owed, per currency (see
    *  DebtRepository.CreateRepaymentData `extra_usd`). Never part of the debt
    *  reduction. */
   extra_usd?: number;
@@ -270,7 +270,7 @@ export class DebtService {
     if (!clientId) {
       return { success: false, error: "Client ID is required" };
     }
-    // LIRA-412 (FR-004): the owner's discount switch (the settle Discount,
+    // LIRA-413 (FR-004): the owner's discount switch (the settle Discount,
     // formerly "Forgive").
     const adjustmentRefusal = paymentAdjustmentRefusal({
       hasDiscount: anyPositiveAmount(
@@ -328,7 +328,7 @@ export class DebtService {
     let resolvedAmountUSD = amountUSD;
     let resolvedAmountLBP = amountLBP;
     if (!callerProvidedAmounts && hasLegs) {
-      // LIRA-412 — the Extra is shop profit, never debt reduction: netted
+      // LIRA-413 — the Extra is shop profit, never debt reduction: netted
       // off the legs exactly like kept change.
       const derived = legsOnlyReduction({
         payments,
@@ -356,7 +356,7 @@ export class DebtService {
         payments,
         kept_change_usd: keptChangeUSD,
         kept_change_lbp: keptChangeLBP,
-        // LIRA-412 — the Extra (refusals repeated in the repository).
+        // LIRA-413 — the Extra (refusals repeated in the repository).
         ...(extra_usd ? { extra_usd } : {}),
         ...(extra_lbp ? { extra_lbp } : {}),
         transaction_time,

@@ -124,7 +124,7 @@ export function settleDiscountCapError(amounts: {
 }
 
 /**
- * LIRA-412 (FR-011, research R6) — the settle "Extra": the payer pays MORE
+ * LIRA-413 (FR-011, research R6) — the settle "Extra": the payer pays MORE
  * than owed. Same $5 / 450,000 LBP cap as the settle discount
  * (`SHORTFALL_MAX`, `isWithinShortfallMax`), its own sentence. Schema and
  * repositories read these (rule 14).

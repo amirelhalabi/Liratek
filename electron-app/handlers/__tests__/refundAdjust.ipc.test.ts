@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US4 (T041) — refund Discount / Extra, IPC forwarding (rule 23).
+ * LIRA-413 US4 (T041) — refund Discount / Extra, IPC forwarding (rule 23).
  * Every refund channel validates `refundDiscount` / `refundExtra` with the
  * REAL core schema (`refundAdjustSchema` keys) and forwards them to the SAME
  * service the REST routes use:
@@ -48,7 +48,7 @@ jest.mock("../auditHelper", () => ({
   audit: jest.fn(),
 }));
 
-describe("LIRA-412 refund Discount / Extra — IPC forwarding", () => {
+describe("LIRA-413 refund Discount / Extra — IPC forwarding", () => {
   const mockTxnService = {
     refundTransaction: jest.fn(),
     refundSessionBasketItem: jest.fn(),

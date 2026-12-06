@@ -282,12 +282,12 @@ describe("Services.addedChangeRealBox (LIRA-336)", () => {
   });
 });
 
-describe("Services.payoutAdjust (LIRA-412 T037, was LIRA-382)", () => {
+describe("Services.payoutAdjust (LIRA-413 T037, was LIRA-382)", () => {
   beforeAll(resetBetweenFiles);
 
   /**
    * Services page (OMT / Whish system RECEIVE) — the payout's
-   * "− Discount | + Extra" line, with the REAL payment box (LIRA-412 T037,
+   * "− Discount | + Extra" line, with the REAL payment box (LIRA-413 T037,
    * owner 2026-12-06). On this fee payout it REPLACES the LIRA-382
    * "− Less | + Extra" line: a Discount hands out more (booked "Discount
    * given"), an Extra hands out less (profit). The ONE payload carries
@@ -408,7 +408,7 @@ describe("Services.payoutAdjust (LIRA-412 T037, was LIRA-382)", () => {
     mockGetOMTHistory.mockClear();
   });
 
-  describe("Services page — payout '− Discount | + Extra' line, real box (LIRA-412)", () => {
+  describe("Services page — payout '− Discount | + Extra' line, real box (LIRA-413)", () => {
     it.each(CASES)("OMT RECEIVE: $name", async (c) => {
       await openReceive(c.currency, c.owed);
       // The LIRA-382 line is replaced on this fee payout.

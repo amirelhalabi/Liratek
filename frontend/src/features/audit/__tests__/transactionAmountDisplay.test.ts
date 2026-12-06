@@ -178,7 +178,7 @@ describe("cashMovementLine — the cash that moved, in words", () => {
     }
   });
 
-  // LIRA-412 T042 — written before core read the key (rule 17; recorded
+  // LIRA-413 T042 — written before core read the key (rule 17; recorded
   // failure in the change report). Key names from core (rule 24).
   it("refund with a Discount reports what the shop kept off the hand-back", () => {
     const discounted = row({

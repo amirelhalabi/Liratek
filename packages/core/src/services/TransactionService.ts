@@ -40,13 +40,13 @@ import { voucherRefundLegSchema } from "../validators/voucher.js";
 import { claimsRefundAdjust } from "../repositories/refundAdjust.js";
 import { paymentAdjustmentRefusal } from "./paymentAdjustmentPolicy.js";
 
-/** LIRA-412 — refused when a refund Discount / Extra reaches a page-owned
+/** LIRA-413 — refused when a refund Discount / Extra reaches a page-owned
  *  reversal that has no place for it. */
 export const REFUND_ADJUST_OWNED_MESSAGE =
   "A refund discount or extra is not available for this kind of entry — hand back the exact amount.";
 
 /**
- * LIRA-412 (FR-004) — the owner's "Allow discount" / "Allow extra" switches
+ * LIRA-413 (FR-004) — the owner's "Allow discount" / "Allow extra" switches
  * on a refund's Discount / Extra (`paymentAdjustmentRefusal`; an offline
  * replay is never refused). Throws before any write.
  */
@@ -255,7 +255,7 @@ export class TransactionService {
       keptChange?: KeptChange;
       /** LIRA-342 — the customer gives money back, forwarded verbatim. */
       addedChange?: RefundAddedChange;
-      /** LIRA-412 — refund Discount / Extra, forwarded verbatim. */
+      /** LIRA-413 — refund Discount / Extra, forwarded verbatim. */
       refundDiscount?: RefundAdjustInput["refundDiscount"];
       refundExtra?: RefundAdjustInput["refundExtra"];
     },
@@ -305,7 +305,7 @@ export class TransactionService {
       /** LIRA-342 — the customer gives money back during the refund,
        *  forwarded verbatim; the repository checks it. */
       addedChange?: RefundAddedChange;
-      /** LIRA-412 — refund Discount / Extra, forwarded verbatim; the
+      /** LIRA-413 — refund Discount / Extra, forwarded verbatim; the
        *  repository checks it, the Settings switches are checked here. */
       refundDiscount?: RefundAdjustInput["refundDiscount"];
       refundExtra?: RefundAdjustInput["refundExtra"];
@@ -342,7 +342,7 @@ export class TransactionService {
     if (!original) return this.repo.refundTransaction(id, userId, opts);
     const plan = refundPlanOf(original);
     const hasLegs = (opts.refundLegs?.length ?? 0) > 0;
-    // LIRA-412 — a page-owned reversal (hold pickup, voucher, warranty)
+    // LIRA-413 — a page-owned reversal (hold pickup, voucher, warranty)
     // never reads a refund Discount / Extra: refuse it rather than drop it
     // silently (rule 23).
     if (plan.owner && plan.owner !== "generic") {

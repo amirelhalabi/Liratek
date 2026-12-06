@@ -127,9 +127,9 @@ export class FinancialService {
    */
   addTransaction(data: CreateFinancialServiceData): FinancialServiceResult {
     try {
-      // LIRA-412 (FR-004): the owner's discount / extra switches. The
+      // LIRA-413 (FR-004): the owner's discount / extra switches. The
       // customer-pays "Discount" (customer_waived_amount) is a discount too.
-      // LIRA-412 US3: with `payout_adjustment`, a RECEIVE's round-up is the
+      // LIRA-413 US3: with `payout_adjustment`, a RECEIVE's round-up is the
       // fee-view Discount and its kept change the Extra. Without it (the
       // LIRA-382 rounding line) the switches never apply.
       const payoutAdjust = payoutAdjustmentClaim(data);

@@ -205,7 +205,7 @@ export {
   resetSettingsService,
 } from "./SettingsService.js";
 export type { SettingResult } from "./SettingsService.js";
-// LIRA-412 — server-only (rule 29): never re-export from browser.ts.
+// LIRA-413 — server-only (rule 29): never re-export from browser.ts.
 export {
   paymentAdjustmentRefusal,
   anyPositiveAmount,

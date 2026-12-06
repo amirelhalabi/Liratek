@@ -8,6 +8,8 @@ import TransactionsViewer from "./TransactionsViewer";
 import CashReportModal from "../components/CashReportModal";
 import {
   ACTION_OPTIONS,
+  SUPPORT_ACTION_OPTIONS,
+  auditActionLabel,
   ENTITY_TYPE_OPTIONS,
   ALL_FILTER_OPTIONS,
   FILTER_GROUPS,
@@ -153,9 +155,9 @@ export default function AuditPage() {
               onChange={(v) => setAuditAction(v)}
               options={[
                 { value: "", label: t("filters.allActions") },
-                ...ACTION_OPTIONS.map((a) => ({
+                ...[...ACTION_OPTIONS, ...SUPPORT_ACTION_OPTIONS].map((a) => ({
                   value: a,
-                  label: a.replace(/_/g, " "),
+                  label: auditActionLabel(a, t),
                 })),
               ]}
               buttonClassName={selectClass}

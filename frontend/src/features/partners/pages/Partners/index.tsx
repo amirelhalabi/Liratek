@@ -386,7 +386,7 @@ interface SettleModalProps {
 
 function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   const { t } = useTranslation(["partners", "common"]);
-  // LIRA-412 (FR-003) — "Allow discount" off: no Discount line, none sent.
+  // LIRA-413 (FR-003) — "Allow discount" off: no Discount line, none sent.
   const { allowDiscount } = usePaymentPolicy();
   const [currency, setCurrency] = useState<"USD" | "LBP">("USD");
   // CQ-11: split-leg settlement (MultiPaymentInput) is the default path —
@@ -419,7 +419,7 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
   // alongside the settlement. Denominated in the SAME currency as the
   // settlement itself (the settle API is single-amount/single-currency), and
   // capped at that currency's balance.
-  // LIRA-412 (T032) — with cash moved, the payment box owns the Discount
+  // LIRA-413 (T032) — with cash moved, the payment box owns the Discount
   // (`adjust.perCurrency`, Waive inside); this holds what it reports. The
   // paper-only settle has no box, so it keeps its own typed field.
   const [discountReport, setDiscountReport] = useState<Money[]>([]);
@@ -703,7 +703,7 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
         useClientAccount
           ? undefined
           : {
-              // LIRA-412 — the GROSS balance: the box takes its own
+              // LIRA-413 — the GROSS balance: the box takes its own
               // Discount off.
               totals: [{ amount: balanceInCurrency, currency }],
               // LIRA-372 (owner 2026-11-05, option B) — the payment follows
@@ -713,7 +713,7 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
                 totals: [{ amount: nettedBalance, currency }],
                 key: `discount:${parsedDiscount}`,
               },
-              // LIRA-412 (T032, FR-006/007) — the settle Discount lives in
+              // LIRA-413 (T032, FR-006/007) — the settle Discount lives in
               // the box, labelled "Discount", capped at min($5 / 450,000
               // LBP, owed); Waive inside it closes a short payment's gap.
               // No Extra here: `partnerSettleSchema` (the "by amount"

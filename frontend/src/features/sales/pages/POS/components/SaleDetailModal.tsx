@@ -465,7 +465,7 @@ export default function SaleDetailModal({
     // LIRA-342 — the customer gave change back (whole-sale refund only; the
     // popup offers it only there). Rides only when present.
     addedChange?: RefundAddedChangeInput,
-    // LIRA-412 — refund Discount / Extra, the LAST adapter argument (after
+    // LIRA-413 — refund Discount / Extra, the LAST adapter argument (after
     // the options). Rides only when present, so a refund without it makes
     // exactly the call it made before.
     adjust?: RefundAdjustInput,
@@ -1029,7 +1029,7 @@ export default function SaleDetailModal({
           // LIRA-342 — "+ Customer gives change": the whole-sale refund's
           // transport carries it (the per-item refund's does not).
           allowAddedChange={refundTarget?.kind === "sale"}
-          // LIRA-412 — refund Discount / Extra: both POS refunds carry them
+          // LIRA-413 — refund Discount / Extra: both POS refunds carry them
           // (a POS sale is a `REFUND_KEPT_CHANGE_TYPES` type).
           allowRefundDiscount
           allowRefundExtra
@@ -1085,7 +1085,7 @@ export default function SaleDetailModal({
           )}
           // LIRA-342 — the server refuses it where it does not apply.
           allowAddedChange
-          // LIRA-412 — refund Discount only where the shop can keep it as
+          // LIRA-413 — refund Discount only where the shop can keep it as
           // profit (the server's same type list); Extra on every type.
           allowRefundDiscount={REFUND_KEPT_CHANGE_TYPES.includes(
             sessionRefund.preview.target.transactionType ?? "",

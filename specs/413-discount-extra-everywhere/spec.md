@@ -1,9 +1,9 @@
 # Feature Specification: Discount and Extra on every payment form
 
-**Feature Branch**: `worktree-mpi-props-cleanup` (ticket LIRA-412)
+**Feature Branch**: `worktree-mpi-props-cleanup` (ticket LIRA-413)
 **Created**: 2026-12-06
 **Status**: Draft
-**Input**: User description: "Discount and Extra on every payment form, configurable in Settings (LIRA-412)." Owner decisions of 2026-12-06 are recorded in `docs/plans/ongoing_plans/MULTI_PAYMENT_INPUT_PROPS_CLEANUP.md` §4–§7.
+**Input**: User description: "Discount and Extra on every payment form, configurable in Settings (LIRA-413)." Owner decisions of 2026-12-06 are recorded in `docs/plans/ongoing_plans/MULTI_PAYMENT_INPUT_PROPS_CLEANUP.md` §4–§7.
 
 ## Background
 
@@ -139,4 +139,4 @@ When refunding, the cashier can hand back less (Discount: the shop keeps part, e
 - A refund's Discount/Extra cap is the shared $5 / 450,000 LBP cap (owner decision 2026-12-06; a larger restocking fee is refused).
 - The switches are stored with the shop's other settings, so they reach every PC and the web app the same way feature switches do today.
 - Release note and a What's new card with a real screenshot are part of the change (project rule 30).
-- The payment form's internal props regrouping (LIRA-412 phase 1, commit 120d7a46) is in place.
+- The payment form's internal props regrouping (LIRA-413 phase 1, commit 120d7a46) is in place.

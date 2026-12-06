@@ -75,7 +75,12 @@ describe("Settings — grouped side menu", () => {
       "Mobile Services",
       "Carrier Lines",
     ]);
-    expect(groupTabs("People")).toEqual(["Users", "Profits Password"]);
+    // LIRA-411: Support Access is a web-only People tab.
+    expect(groupTabs("People")).toEqual([
+      "Users",
+      "Profits Password",
+      "Support Access",
+    ]);
     expect(groupTabs("Devices")).toEqual(["Paired PCs"]);
     expect(groupTabs("Data & system")).toEqual(["Backup", "Reset Data"]);
   });

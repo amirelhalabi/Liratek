@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US4 (T041) — refund Discount / Extra, REST parity with the IPC
+ * LIRA-413 US4 (T041) — refund Discount / Extra, REST parity with the IPC
  * handlers (rule 23): every refund route validates `refundDiscount` /
  * `refundExtra` with the SAME core schema keys and forwards them to the
  * SAME service. Field names come from the schema (rule 24).
@@ -73,7 +73,7 @@ function app(): Express {
   return a;
 }
 
-describe("LIRA-412 refund Discount / Extra — REST forwarding", () => {
+describe("LIRA-413 refund Discount / Extra — REST forwarding", () => {
   const txnService = getTransactionService();
   const salesService = getSalesService();
   const legs = [{ method: "CASH", currencyCode: "USD", amount: 95 }];

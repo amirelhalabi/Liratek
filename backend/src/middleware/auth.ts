@@ -7,8 +7,16 @@ import {
   runWithoutTenant,
   JWT_SECRET,
   JWT_EXPIRES_IN,
+  SUPPORT_REFUSAL_MESSAGES,
 } from "@liratek/core";
 import type { SafeUser } from "@liratek/core";
+import {
+  hasSupportKeyHeader,
+  recordSupportCallOnce,
+  sendSupportRefusal,
+  verifySupportRequest,
+} from "./supportKey.js";
+import { supportGateRefusal } from "./supportReadOnly.js";
 
 /**
  * JWT payload v2 (multi-tenant — plan §3).
@@ -41,6 +49,13 @@ export interface AuthenticatedUser {
   tenantId: number | null;
   sessionToken: string;
   impersonatorId?: number;
+  /**
+   * LIRA-411: present ONLY when the request was authenticated with a
+   * read-only support key (no session). `userId` is then the shop's first
+   * active admin; `sessionToken` is `support:<keyId>`, which never matches a
+   * session row.
+   */
+  support?: { keyId: string; supportKeyId: number };
 }
 
 // Extend Express Request to include user from JWT auth
@@ -231,6 +246,73 @@ export function verifyJwt(token: string): LiratekJwtPayload | null {
   }
 }
 
+/**
+ * LIRA-411 — authenticate a request by its read-only support key
+ * (contracts/support-key-header.md). Reached only with no Bearer token.
+ *
+ * The app-wide `supportReadOnly` gate has already refused writes and
+ * deny-listed reads and recorded the call; both are re-checked here (defence
+ * in depth for an app that forgot the gate) and the verification is the
+ * same memoised one, so a request is verified and recorded once however
+ * many `authenticateJWT` layers it passes. No session is looked up, created
+ * or extended: the key is the whole credential.
+ */
+function authenticateSupportKey(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): void {
+  const gate = supportGateRefusal(req);
+  if (gate) {
+    recordSupportCallOnce(req, verifySupportRequest(req), false, gate);
+    sendSupportRefusal(res, gate, SUPPORT_REFUSAL_MESSAGES[gate]);
+    return;
+  }
+  const v = verifySupportRequest(req);
+  if (!v.ok) {
+    recordSupportCallOnce(req, v, false, v.code);
+    sendSupportRefusal(res, v.code, v.error);
+    return;
+  }
+  recordSupportCallOnce(req, v, true, null);
+  req.user = {
+    userId: v.actingUserId,
+    username: v.actingUsername,
+    role: "admin",
+    tenantId: v.tenantId,
+    sessionToken: `support:${v.keyId}`,
+    support: { keyId: v.keyId, supportKeyId: v.supportKeyId },
+  };
+  const clientDayHeader = req.headers["x-client-day"];
+  const clientTzOffsetHeader = req.headers["x-client-tz-offset"];
+  runWithTenant(v.tenantId, () => next(), {
+    clientDay: typeof clientDayHeader === "string" ? clientDayHeader : undefined,
+    clientTzOffsetMinutes:
+      typeof clientTzOffsetHeader === "string" ? clientTzOffsetHeader : undefined,
+  });
+}
+
+/**
+ * Refuse a read-only support caller on a route that must be a real user's
+ * own action (the shop's support-access switch, session management). Mount
+ * AFTER authenticateJWT.
+ */
+export function refuseSupportCaller(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (req.user?.support) {
+    sendSupportRefusal(
+      res,
+      "SUPPORT_DENIED_PATH",
+      SUPPORT_REFUSAL_MESSAGES.SUPPORT_DENIED_PATH,
+    );
+    return;
+  }
+  next();
+}
+
 export function authenticateJWT(
   req: AuthRequest,
   res: Response,
@@ -239,6 +321,12 @@ export function authenticateJWT(
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    // LIRA-411: no Bearer, but a read-only support key. A Bearer token
+    // always wins (the branch below), so the key only decides on its own.
+    if (hasSupportKeyHeader(req)) {
+      authenticateSupportKey(req, res, next);
+      return;
+    }
     res.status(401).json({ error: "No token provided" });
     return;
   }

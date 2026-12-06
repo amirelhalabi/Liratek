@@ -1,5 +1,5 @@
 /**
- * LIRA-412 — scalar bridges for MultiPaymentInput's `adjust` group.
+ * LIRA-413 — scalar bridges for MultiPaymentInput's `adjust` group.
  *
  * A leaf module (no React, no component import) so pages can import it by
  * subpath (`@liratek/ui/payment/adjust`) — the ~480 frontend suites that

@@ -688,7 +688,7 @@ describe("Exchange page — Customer pays (LIRA-321)", () => {
     expect(parsed.clientId).toBeUndefined();
   });
 
-  // LIRA-412 T033 — the Discount on the exchange's own lines (the
+  // LIRA-413 T033 — the Discount on the exchange's own lines (the
   // "Customer pays" side) obeys the shop's "Allow discount" switch.
   const NO_DISCOUNT = { allowDiscount: false, allowExtra: true };
   it("shop switch off: the Customer pays side offers no Discount", async () => {

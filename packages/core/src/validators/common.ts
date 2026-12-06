@@ -257,7 +257,7 @@ export const ROUNDING_GIVEN_CURRENCY_MESSAGE =
   "The round-up must be in the payout's currency.";
 
 /**
- * LIRA-412 US3 (FR-012) — the fee-view "− Discount | + Extra" line on a fee
+ * LIRA-413 US3 (FR-012) — the fee-view "− Discount | + Extra" line on a fee
  * payout (OMT/Whish system RECEIVE, Exchange payout) travels in the existing
  * payout fields: Discount (hand out more) = `rounding_given_*`, Extra (hand
  * out less) = `kept_change_*`. `payout_adjustment: true` says they are the
@@ -293,7 +293,7 @@ export function payoutAdjustmentClaim(data: {
 }
 
 /**
- * LIRA-412 US3 (FR-015) — the parent transaction's `metadata_json` keys that
+ * LIRA-413 US3 (FR-015) — the parent transaction's `metadata_json` keys that
  * record the fee-view line's Discount / Extra, so the Transactions list can
  * tell them from plain note rounding / kept change. Written ONLY when
  * `payout_adjustment` is set, by the payout's single row writer

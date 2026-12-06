@@ -48,8 +48,13 @@ import {
   setEnabledFeaturesSchema,
   type SubscriptionStatusView,
   type SubscriptionChange,
+  getSupportKeyService,
+  supportKeyTenantParamsSchema,
+  supportKeyEmptyBodySchema,
+  type SupportActor,
 } from "@liratek/core";
 import { scheduleOfflineRound } from "../offline/processorTimer.js";
+import adminHealthRoutes from "./adminHealth.js";
 import {
   authenticateJWT,
   requireSuperAdmin,
@@ -85,6 +90,10 @@ const router = express.Router();
 
 router.use(authenticateJWT, requireSuperAdmin);
 
+// LIRA-412 — platform health (contracts/admin-health.md), behind the same
+// authenticateJWT + requireSuperAdmin as every route here.
+router.use("/health", adminHealthRoutes);
+
 // =============================================================================
 // GET /api/admin/tenants — list + per-tenant stats
 // =============================================================================
@@ -95,9 +104,15 @@ router.get("/tenants", (_req, res) => {
     // user_count/last_activity now live in ITS OWN file) and falls straight
     // through to TenantRepository.listAll() unchanged in shared mode —
     // see that service's header comment.
-    const tenants = runWithoutTenant(() =>
+    const rows = runWithoutTenant(() =>
       getTenantStatsService().listAllWithStats(),
     );
+    // LIRA-411: every row carries its support-access summary.
+    const support = getSupportKeyService().summaries();
+    const tenants = rows.map((t) => ({
+      ...t,
+      supportAccess: support[t.id] ?? { status: "none" as const, expiresAt: null },
+    }));
     res.json(createSuccessResponse({ tenants }));
   } catch (error) {
     logger.error({ error }, "GET /api/admin/tenants failed");
@@ -1184,5 +1199,90 @@ router.delete("/tenants/:id", async (req, res) => {
       );
   }
 });
+
+// =============================================================================
+// LIRA-411 — read-only support key per shop (contracts/admin-support-keys.md)
+//   GET  /tenants/:id/support-key          status + 50 newest calls
+//   POST /tenants/:id/support-key          turn on: the full key, ONCE
+//   POST /tenants/:id/support-key/renew    same key, 30 more days
+//   POST /tenants/:id/support-key/revoke   off at once
+// Every answer is HTTP 200 + `{ success, data?, error?, code? }` (rule 19c);
+// the service owns every decision and writes the platform + shop audit rows.
+// =============================================================================
+
+function supportActor(req: express.Request): SupportActor {
+  return {
+    userId: req.user!.userId,
+    username: req.user!.username,
+    role: req.user!.role,
+  };
+}
+
+/** `:id` as a positive integer, or answer the envelope and return null. */
+function supportTenantId(req: express.Request, res: express.Response): number | null {
+  const parsed = supportKeyTenantParamsSchema.safeParse(req.params);
+  if (!parsed.success) {
+    res.json({ success: false, code: "VALIDATION_ERROR", error: "Invalid tenant id" });
+    return null;
+  }
+  return parsed.data.id;
+}
+
+function supportRouteFailed(res: express.Response, route: string, error: unknown): void {
+  logger.error({ error }, `${route} failed`);
+  res.json({ success: false, code: "INTERNAL_ERROR", error: "Support access could not be changed" });
+}
+
+router.get("/tenants/:id/support-key", (req, res) => {
+  const tenantId = supportTenantId(req, res);
+  if (tenantId === null) return;
+  try {
+    res.json({ success: true, data: getSupportKeyService().adminStatus(tenantId) });
+  } catch (error) {
+    supportRouteFailed(res, "GET /api/admin/tenants/:id/support-key", error);
+  }
+});
+
+router.post(
+  "/tenants/:id/support-key",
+  validateRequest(supportKeyEmptyBodySchema),
+  (req, res) => {
+    const tenantId = supportTenantId(req, res);
+    if (tenantId === null) return;
+    try {
+      res.json(getSupportKeyService().mint(tenantId, supportActor(req)));
+    } catch (error) {
+      supportRouteFailed(res, "POST /api/admin/tenants/:id/support-key", error);
+    }
+  },
+);
+
+router.post(
+  "/tenants/:id/support-key/renew",
+  validateRequest(supportKeyEmptyBodySchema),
+  (req, res) => {
+    const tenantId = supportTenantId(req, res);
+    if (tenantId === null) return;
+    try {
+      res.json(getSupportKeyService().renew(tenantId, supportActor(req)));
+    } catch (error) {
+      supportRouteFailed(res, "POST /api/admin/tenants/:id/support-key/renew", error);
+    }
+  },
+);
+
+router.post(
+  "/tenants/:id/support-key/revoke",
+  validateRequest(supportKeyEmptyBodySchema),
+  (req, res) => {
+    const tenantId = supportTenantId(req, res);
+    if (tenantId === null) return;
+    try {
+      res.json(getSupportKeyService().revoke(tenantId, supportActor(req)));
+    } catch (error) {
+      supportRouteFailed(res, "POST /api/admin/tenants/:id/support-key/revoke", error);
+    }
+  },
+);
 
 export default router;

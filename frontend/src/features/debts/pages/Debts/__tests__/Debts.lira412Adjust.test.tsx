@@ -1,5 +1,5 @@
 /**
- * Debts — LIRA-412 US2 (T030): the settle Discount moves into the payment
+ * Debts — LIRA-413 US2 (T030): the settle Discount moves into the payment
  * box (one field per currency owed, labelled "Discount", Waive inside) and
  * gains an Extra side. The shop switches reach it.
  *
@@ -9,7 +9,7 @@
  * Payload keys from the schema's input type (rule 24).
  *
  * Rule 17: written before the page change and run against it — see the
- * LIRA-412 report for the recorded failure.
+ * LIRA-413 report for the recorded failure.
  */
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { type ReactNode } from "react";
@@ -145,7 +145,7 @@ function resetBetweenFiles() {
 const EXTRA_USD: keyof AddRepaymentInput = "extra_usd";
 const DISCOUNT: keyof AddRepaymentInput = "discount";
 
-describe("Debts — settle Discount / Extra in the payment box (LIRA-412)", () => {
+describe("Debts — settle Discount / Extra in the payment box (LIRA-413)", () => {
   beforeAll(resetBetweenFiles);
   beforeEach(() => {
     jest.clearAllMocks();

@@ -1458,7 +1458,7 @@ export const TransactionRefundSchema =
       keptChange?: z.infer<typeof RefundKeptChangeSchema> | null;
       // LIRA-342 — the customer gives money back during the refund.
       addedChange?: RefundAddedChangeInput | null;
-      // LIRA-412 — refund Discount / Extra (7th / 8th positional).
+      // LIRA-413 — refund Discount / Extra (7th / 8th positional).
       refundDiscount?: TransactionRefundInput["refundDiscount"];
       refundExtra?: TransactionRefundInput["refundExtra"];
     },

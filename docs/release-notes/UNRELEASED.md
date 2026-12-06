@@ -61,9 +61,15 @@ Settle Debt on the Debts page, Settle Account on the Suppliers page (Loto includ
 When you pay a customer out, on an OMT or Whish receive or an Exchange payout, the payment box has a **− Discount | + Extra** line (up to $5 or 450,000 LBP). A Discount hands out more, booked as "Discount given"; an Extra hands out less and the shop keeps the difference.
 ![OMT receive of $100: the Cashout box with a $2 Discount, paid out $102.00 in cash](whats-new/1.36.0/payout-discount-extra.png)
 
+### Support access
+
+On the web app, **Settings → Support Access** shows whether LiraTek support can look at your shop's data to help you, and until which date. Support can only look, never change anything. Click **Switch off** to end it at once; LiraTek has to turn it on again before support can look another time.
+![Settings, Support Access: "Support access on until Jan 5, 2027 · last used just now" with a red Switch off button](whats-new/1.36.0/support-access.png)
+
 ## ⚙️ Settings
 
 - Shop Config has two new switches, "Allow discount" and "Allow extra", both on by default. Turning one off removes that side (and the Waive button, for discounts) from every payment form, and the shop refuses a payment that still carries it.
+- Web app: Settings → Support Access shows whether LiraTek support can read your shop's data and until when, and admins can switch it off at any time.
 
 ## 💳 Debts
 
@@ -98,3 +104,8 @@ When you pay a customer out, on an OMT or Whish receive or an Exchange payout, t
 
 - Each transaction that carried a Discount or an Extra now shows it as a small tag in its Summary (for example "Discount $2" or "Extra 50,000 LBP"). The tag shows on the original transaction only, never on its refund. The automatic "Discount given", "Extra paid" and "Refund extra" expense rows stay hidden by default, as before.
 - When you refund from the POS sale details or from the Transactions page, the refund window now has a Discount / Extra line (up to $5 or 450,000 LBP). A Discount hands back less and the shop keeps the difference as profit; an Extra hands back more and is recorded as an expense. A refund with a Discount shows it on its line, for example "handed back $18.00 · discount $2.00".
+- Web app: the Audit Log on Audit & Transactions lists support access in plain words — when it was turned on, extended, ended or switched off, and each day LiraTek support looked at your data. You can also pick these in the Action filter.
+
+## 🧮 Checkpoint
+
+- The Checkpoint window no longer crashes for shops with a Loto drawer.

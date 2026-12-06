@@ -1,5 +1,5 @@
 /**
- * LIRA-412 US4 (T039) — the cashier adjusts a refund (owner decision
+ * LIRA-413 US4 (T039) — the cashier adjusts a refund (owner decision
  * 2026-12-06). A refund due $100:
  *   - Discount $5 → $95 handed back, the shop keeps $5 as profit, booked on
  *     the REFUND row's own profit stamp and stamped `refund_discount_usd/lbp`;
@@ -302,7 +302,7 @@ function refund(id: number, body: RefundBody): number {
   return getTransactionRepository().refundTransaction(id, USER_ID, opts);
 }
 
-describe("LIRA-412 US4 — generic refund Discount / Extra", () => {
+describe("LIRA-413 US4 — generic refund Discount / Extra", () => {
   it("Discount $5 on a $100 refund: drawer −95, REFUND profit −40 + 5, stamped, Profits +5 vs a plain refund", () => {
     const { id, profit_usd } = sale100();
     expect(r2(profit_usd)).toBe(40);
@@ -474,7 +474,7 @@ describe("LIRA-412 US4 — generic refund Discount / Extra", () => {
   });
 });
 
-describe("LIRA-412 US4 — POS item refund Discount / Extra + undo", () => {
+describe("LIRA-413 US4 — POS item refund Discount / Extra + undo", () => {
   function refundItem(
     saleId: number,
     saleItemId: number,
@@ -555,7 +555,7 @@ describe("LIRA-412 US4 — POS item refund Discount / Extra + undo", () => {
   });
 });
 
-describe("LIRA-412 US4 — session basket item refund Discount / Extra + undo", () => {
+describe("LIRA-413 US4 — session basket item refund Discount / Extra + undo", () => {
   function sessionSale(price: number) {
     const productId = addProduct(price, 10);
     const sessionId = getCustomerSessionRepository().createSession({
@@ -652,7 +652,7 @@ describe("LIRA-412 US4 — session basket item refund Discount / Extra + undo", 
   });
 });
 
-describe("LIRA-412 US4 — Settings switches (service guard)", () => {
+describe("LIRA-413 US4 — Settings switches (service guard)", () => {
   function setFlag(key: string, value: string) {
     db.prepare(
       `INSERT INTO system_settings (tenant_id, key_name, value) VALUES (1, ?, ?)`,

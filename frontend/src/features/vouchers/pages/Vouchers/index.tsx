@@ -112,7 +112,7 @@ export function VouchersPage() {
   /** LIRA-365 — the sale's discount, in the voucher's currency (the payment
    *  box reports it already clamped to the cap). */
   const [discount, setDiscount] = useState(0);
-  /** LIRA-412 — the sale's Extra, in the voucher's currency: the customer
+  /** LIRA-413 — the sale's Extra, in the voucher's currency: the customer
    *  pays face value + extra; never together with a discount (the box keeps
    *  the two sides exclusive, the schema refuses both). */
   const [extra, setExtra] = useState(0);
@@ -308,7 +308,7 @@ export function VouchersPage() {
           // LIRA-365: the discount rides its own field; core books it as a
           // "Discount given" expense.
           ...(discountGiven > 0 ? { discount_amount: discountGiven } : {}),
-          // LIRA-412: the Extra rides the shared extra_* field in the
+          // LIRA-413: the Extra rides the shared extra_* field in the
           // voucher's currency (shop profit, never on the voucher itself).
           ...(discountGiven <= 0 && extraTaken > 0
             ? currency === "LBP"
@@ -566,7 +566,7 @@ export function VouchersPage() {
                         },
                       ],
                     },
-                    // LIRA-412: the other side — face value + extra, same
+                    // LIRA-413: the other side — face value + extra, same
                     // $5 / 450,000 LBP cap as the server's.
                     extra: {
                       onChange: (e) => setExtra(adjustAmount(e)),

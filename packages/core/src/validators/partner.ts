@@ -273,7 +273,7 @@ const partnerSettleDaysSectionSchema = (currency: "USD" | "LBP") =>
           reason: z.string().max(500).optional(),
         })
         .optional(),
-      /** LIRA-412 (FR-011) — Extra: the payer pays MORE than owed, in this
+      /** LIRA-413 (FR-011) — Extra: the payer pays MORE than owed, in this
        *  section's currency. The days close at what was owed; the extra is
        *  shop income (PARTNER payer: `extra_*` on the settlement) or a
        *  books-only "Extra paid" expense (SHOP payer). Capped at $5 /

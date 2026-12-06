@@ -47,6 +47,13 @@
     "action": "Action",
     "entity": "Entity"
   },
+  "actionLabels": {
+    "SUPPORT_KEY_CREATED": "Support access turned on",
+    "SUPPORT_KEY_RENEWED": "Support access extended",
+    "SUPPORT_KEY_REVOKED": "Support access ended by LiraTek",
+    "SUPPORT_KEY_SWITCHED_OFF": "Support access switched off",
+    "SUPPORT_ACCESS_READ": "LiraTek support viewed data"
+  },
   "table": {
     "noTransactions": "No transactions found",
     "noAuditEntries": "No audit entries found",

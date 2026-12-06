@@ -1746,7 +1746,7 @@ export interface RefundSessionBasketItemInput {
     currencyCode: string;
     amount: number;
   }>;
-  /** LIRA-412 — refund Discount / Extra on the money-back remainder. Names
+  /** LIRA-413 — refund Discount / Extra on the money-back remainder. Names
    *  from `sessionItemRefundSchema` (`refundAdjustFields`). */
   refundDiscount?: RefundAdjustInput["refundDiscount"];
   refundExtra?: RefundAdjustInput["refundExtra"];
@@ -6119,7 +6119,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
           { entityId: transactionId },
         );
       }
-      // LIRA-412 — a refund Discount / Extra adjusts money handed BACK.
+      // LIRA-413 — a refund Discount / Extra adjusts money handed BACK.
       if (
         (input.refundDiscount?.usd ?? 0) > 0 ||
         (input.refundDiscount?.lbp ?? 0) > 0 ||
@@ -6200,7 +6200,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
     // cash). Same shared check as the whole-transaction refund; no claim →
     // the remainder is validated exactly as before.
     const handBack = moneyMode === "handBack";
-    // LIRA-412 US4 — refund Discount / Extra on the MONEY BACK remainder
+    // LIRA-413 US4 — refund Discount / Extra on the MONEY BACK remainder
     // (never on the account-first reduction). Same shared check as the
     // whole-transaction refund, run first so its own "not with kept/added
     // change" refusal wins; nothing claimed → null, unchanged below.
@@ -6317,7 +6317,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
           amount_usd: -itemAmountUsd,
           amount_lbp: -itemAmountLbp,
           // + refund kept change (owner decision 2026-10-07) + the refund
-          // Discount (LIRA-412), 0 when none.
+          // Discount (LIRA-413), 0 when none.
           profit_usd:
             -lines.reduce((sum, l) => sum + l.profitUsd, 0) +
             keptUsd +
@@ -6362,7 +6362,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
             ...(keptUsd > 0 || keptLbp > 0
               ? { kept_change_usd: keptUsd, kept_change_lbp: keptLbp }
               : {}),
-            // LIRA-412 — the refund Discount (`REFUND_DISCOUNT_META`).
+            // LIRA-413 — the refund Discount (`REFUND_DISCOUNT_META`).
             ...(discount
               ? {
                   [REFUND_DISCOUNT_META.usd]: discountUsd,
@@ -6438,7 +6438,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
             ? { usd: extraShareUsd, lbp: extraShareLbp }
             : undefined,
           undefined,
-          // LIRA-412 — the refund Discount.
+          // LIRA-413 — the refund Discount.
           discount,
         );
         this._applyGenericItemReversal(
@@ -6478,7 +6478,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
         handBack ? -itemAmountUsd : -plan.memberUsd,
         handBack ? -itemAmountLbp : -plan.memberLbp,
         // Same stamp as the REFUND row itself, incl. refund kept change
-        // and the refund Discount (LIRA-412).
+        // and the refund Discount (LIRA-413).
         (isSaleMember
           ? -lines.reduce((sum, l) => sum + l.profitUsd, 0)
           : -original.profit_usd) +
@@ -6488,7 +6488,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
         requestNow(),
       );
 
-      // LIRA-412 — the refund Extra: a books-only expense linked to this
+      // LIRA-413 — the refund Extra: a books-only expense linked to this
       // REFUND row (the money-back legs move the drawer). Reversal owner:
       // `undoSessionBasketItemRefund`.
       if (adjustResolved) {
@@ -6856,7 +6856,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
         device_id: refundTxn.device_id ?? undefined,
       });
 
-      // LIRA-412 (rule 20) — the refund's "Refund extra" expense belongs to
+      // LIRA-413 (rule 20) — the refund's "Refund extra" expense belongs to
       // the refund: undoing the refund voids it. No-op when there is none.
       this._voidExpensesLinkedTo(
         "transactions",
@@ -7332,7 +7332,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
       keptChange?: KeptChange;
       /** LIRA-342 — see `_resolveRefundAddedChange`. */
       addedChange?: RefundAddedChange;
-      /** LIRA-412 — refund Discount / Extra; see `refundAdjust.ts`. */
+      /** LIRA-413 — refund Discount / Extra; see `refundAdjust.ts`. */
       refundDiscount?: RefundAdjustInput["refundDiscount"];
       refundExtra?: RefundAdjustInput["refundExtra"];
     },
@@ -7428,7 +7428,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
       keptChange?: KeptChange;
       /** LIRA-342 — see `_resolveRefundAddedChange`. */
       addedChange?: RefundAddedChange;
-      /** LIRA-412 — refund Discount / Extra; see `refundAdjust.ts`. */
+      /** LIRA-413 — refund Discount / Extra; see `refundAdjust.ts`. */
       refundDiscount?: RefundAdjustInput["refundDiscount"];
       refundExtra?: RefundAdjustInput["refundExtra"];
       /** LIRA-388 — set ONLY by `TransactionService.refundTransaction`'s
@@ -7474,7 +7474,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
       keptChange?: KeptChange;
       /** LIRA-342 — the customer gives money back during the refund. */
       addedChange?: RefundAddedChange;
-      /** LIRA-412 — refund Discount / Extra; see `refundAdjust.ts`. */
+      /** LIRA-413 — refund Discount / Extra; see `refundAdjust.ts`. */
       refundDiscount?: RefundAdjustInput["refundDiscount"];
       refundExtra?: RefundAdjustInput["refundExtra"];
       /** LIRA-388 — see `refundTransaction`. */
@@ -7577,7 +7577,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
         throw new DatabaseError(BINANCE_REFUND_EXACT_MESSAGE, { entityId: id });
       }
     }
-    // LIRA-412 US4 — refund Discount / Extra, checked BEFORE any write and
+    // LIRA-413 US4 — refund Discount / Extra, checked BEFORE any write and
     // before the change claims (its own "not with kept/added change"
     // refusal wins). Nothing claimed → null; every line below unchanged.
     const adjustRate = this._refundKeptChangeRate(
@@ -7624,7 +7624,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
       isForPartner: this._isForPartnerTransaction(original),
       entityId: id,
     });
-    // LIRA-412 — with a refund Discount / Extra the lines were checked at
+    // LIRA-413 — with a refund Discount / Extra the lines were checked at
     // `adjustRate`; the writer signs and stamps with the same rate.
     const refundRate = addedResolved
       ? addedResolved.rate
@@ -7676,7 +7676,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
           refundUnitExtras: opts.refundUnitExtras,
           exchangeRate: refundRate,
           kept,
-          // LIRA-412 — the refund Discount, added to the REFUND row's profit.
+          // LIRA-413 — the refund Discount, added to the REFUND row's profit.
           discount: refundDiscountOf(adjustResolved),
           // LIRA-388 — an owned type's REFUND row names its kind.
           refundType:
@@ -7697,7 +7697,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
         this._writeRefundAddedChange(refundId, addedResolved, userId);
       }
 
-      // LIRA-412 — the refund Extra: a books-only expense linked to this
+      // LIRA-413 — the refund Extra: a books-only expense linked to this
       // REFUND row (the return lines below already move the drawer).
       if (adjustResolved) {
         bookRefundExtraExpense({
@@ -7786,7 +7786,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
     /** LIRA-329 (T038) — the returned phones' flags, recorded on the row's
      *  `reversal` details (`refundUnits`). Moves nothing. */
     refundUnitExtras?: RefundUnitExtra[],
-    /** LIRA-412 US4 — the refund Discount, already checked by
+    /** LIRA-413 US4 — the refund Discount, already checked by
      *  `resolveRefundAdjust`: ADDED to the negated profit per currency (like
      *  kept change) and stamped under `REFUND_DISCOUNT_META`, so an undo of
      *  this row negates it and the Profits page reads it on the refund's
@@ -7910,7 +7910,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
       /** Refund kept change (owner decision 2026-10-07), already checked by
        *  `_resolveRefundKeptChange` — added to the REFUND row's profit. */
       kept?: { usd: number; lbp: number };
-      /** LIRA-412 — the checked refund Discount, added to the profit. */
+      /** LIRA-413 — the checked refund Discount, added to the profit. */
       discount?: { usd: number; lbp: number };
       /** LIRA-388 — `metadata_json.refundType` on an owned type's row. */
       refundType?: "standalone" | "bookkeeping";
@@ -10713,7 +10713,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
     /** LIRA-342 — the customer's verified added change: the legs must
      *  reproduce net + added (in the hand-back currency). */
     added?: { currency: string; exact: number },
-    /** LIRA-412 — the checked refund Discount / Extra: the legs must
+    /** LIRA-413 — the checked refund Discount / Extra: the legs must
      *  reproduce net − discount / net + extra, valued at `rate`. */
     adjustCtx?: { adjust: ResolvedRefundAdjust; rate: number },
   ): { usd: number; lbp: number } | undefined {
@@ -10870,7 +10870,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
   }
 
   /**
-   * LIRA-412 US4 — refund Discount / Extra for a caller OUTSIDE this
+   * LIRA-413 US4 — refund Discount / Extra for a caller OUTSIDE this
    * repository that refunds part of a transaction (`SalesRepository.
    * refundSaleItem`). Same shared check and rate fallback as the whole
    * refund (rule 14). `rate` is the value the return lines are checked at
@@ -11081,7 +11081,7 @@ export class TransactionRepository extends BaseRepository<TransactionEntity> {
     };
   }
 
-  /** LIRA-412 — does this refund claim kept or added change (either side,
+  /** LIRA-413 — does this refund claim kept or added change (either side,
    *  or the customer's own lines)? The ONE predicate every refund writer
    *  hands `resolveRefundAdjust` (rule 14). */
   private _claimsRefundChange(

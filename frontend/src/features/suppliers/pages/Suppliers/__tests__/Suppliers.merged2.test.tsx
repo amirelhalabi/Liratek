@@ -28,7 +28,7 @@ import {
 import { PaymentPolicyProvider, type PaymentPolicy } from "@liratek/ui";
 import Suppliers from "../index";
 
-// LIRA-412 — payload key names from the schema input types (rule 24).
+// LIRA-413 — payload key names from the schema input types (rule 24).
 const CASHFLOW_DISCOUNT: keyof SupplierCashflowPayload = "discount";
 const SETTLE_DISCOUNT: keyof SupplierSettleInput = "discount";
 
@@ -223,12 +223,12 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     return { amountInput, submit };
   }
 
-  // LIRA-412 (FR-006/007, owner 2026-12-06) replaces the 2026-10-12 "no
+  // LIRA-413 (FR-006/007, owner 2026-12-06) replaces the 2026-10-12 "no
   // Waive on the Suppliers page" decision: the settle Discount lives in the
   // payment box, labelled "Discount", with Waive inside it. Nothing is
   // waived unless the cashier presses Waive. The batch settle has no Extra
   // (core's `supplierSettleSchema` has no extra field).
-  describe("Suppliers page — batch settle: Discount in the box, Waive inside (LIRA-412)", () => {
+  describe("Suppliers page — batch settle: Discount in the box, Waive inside (LIRA-413)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockGetSuppliers.mockResolvedValue([OMT_SUPPLIER]);
@@ -334,10 +334,10 @@ describe("Suppliers.lira310BatchWaive (LIRA-310)", () => {
     });
   });
 
-  // LIRA-412 (FR-006/007) — Pay / Receive: the Discount in the box with
+  // LIRA-413 (FR-006/007) — Pay / Receive: the Discount in the box with
   // Waive inside; no Extra (core's `supplierCashflowSchema` has no extra
   // field — an overpay already goes to the supplier's account).
-  describe("Suppliers page — Pay / Receive tab: Discount in the box, Waive inside, no Extra (LIRA-412)", () => {
+  describe("Suppliers page — Pay / Receive tab: Discount in the box, Waive inside, no Extra (LIRA-413)", () => {
     // LIRA-345 (S3) — product suppliers settle by day (no Pay / Receive),
     // so the Pay form is exercised on a company supplier that still has it.
     const PRODUCT_SUPPLIER = {

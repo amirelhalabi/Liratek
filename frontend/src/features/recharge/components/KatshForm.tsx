@@ -1545,7 +1545,7 @@ function KatshFormInner({
     initialPaymentMethod,
   });
 
-  // LIRA-412 — the sheet's Discount / Extra line. LIRA-319: "− Discount |
+  // LIRA-413 — the sheet's Discount / Extra line. LIRA-319: "− Discount |
   // + Extra" (extra-only on a bills-only checkout, which has no discount).
   // Extra on a walk-in only.
   const sheetAdjust = (

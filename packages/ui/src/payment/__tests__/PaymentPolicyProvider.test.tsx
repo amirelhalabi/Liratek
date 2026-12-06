@@ -13,7 +13,7 @@ function Probe() {
   );
 }
 
-describe("PaymentPolicyProvider (LIRA-412)", () => {
+describe("PaymentPolicyProvider (LIRA-413)", () => {
   it("allows both sides when no provider is mounted", () => {
     render(<Probe />);
     expect(screen.getByTestId("policy").textContent).toBe("true|true");

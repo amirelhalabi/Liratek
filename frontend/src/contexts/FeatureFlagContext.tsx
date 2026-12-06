@@ -5,8 +5,8 @@
  * Currently manages:
  *   - feature_session_management  (show/hide Opening & Closing)
  *   - feature_customer_sessions   (show/hide customer session floating button)
- *   - allow_payment_discount      (Discount side of every payment form, LIRA-412)
- *   - allow_payment_extra         (Extra side of every payment form, LIRA-412)
+ *   - allow_payment_discount      (Discount side of every payment form, LIRA-413)
+ *   - allow_payment_extra         (Extra side of every payment form, LIRA-413)
  *
  * The two payment switches are handed to `PaymentPolicyProvider` here, so
  * every MultiPaymentInput follows them without pages passing anything.

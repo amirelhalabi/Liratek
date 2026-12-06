@@ -103,6 +103,14 @@ app.use(requestLogger);
 import { apiLimiter } from "./middleware/rateLimit.js";
 app.use("/api/", apiLimiter); // General API rate limiting
 
+// LIRA-411: a read-only support key (X-LiraTek-Support-Key) can never write.
+// Mounted BEFORE invalidateOnMutation, the trial/subscription gates and every
+// router, so a write with the key is refused before any shop logic runs;
+// also refuses deny-listed reads and records every call. After apiLimiter so
+// refused calls are still rate-limited (approved departure from plan R2).
+import { supportReadOnly } from "./middleware/supportReadOnly.js";
+app.use(supportReadOnly);
+
 // Push cache invalidation to a tenant s connected clients after any successful
 // write, so the UI does not have to discover changes by polling. Derived from
 // the request in ONE place, so a new route is covered the day it is added --
@@ -116,6 +124,7 @@ import { startKpiSnapshotSweep } from "./services/kpiSnapshotSweep.js";
 import { startSessionSweep } from "./services/sessionSweep.js";
 import { startRestorePointSweep } from "./services/restorePointSweep.js";
 import { startAuthCleanupSweep } from "./services/authCleanupSweep.js";
+import { startPlatformHealthSweep } from "./services/platformHealthSweep.js";
 import { scheduleSigninDirectoryCheck } from "./database/signinDirectoryCheck.js";
 import { startEmailOutbox, stopEmailOutbox } from "./email/outboxWorker.js";
 app.use(invalidateOnMutation);
@@ -197,6 +206,8 @@ import offlineRoutes from "./api/offline.js";
 import backupRoutes from "./api/backup.js";
 // LIRA-377 web shop restore (admins; per-tenant mode only).
 import restoreRoutes from "./api/restore.js";
+// LIRA-411: the shop admin's support-access switch (admins; web only).
+import supportAccessRoutes from "./api/supportAccess.js";
 import { startOfflineProcessorTimer } from "./offline/processorTimer.js";
 import passwordResetRoutes from "./api/passwordReset.js";
 import googleAuthRoutes from "./api/googleAuth.js";
@@ -297,6 +308,7 @@ app.use("/api/password-reset", passwordResetRoutes);
 app.use("/api/offline", offlineRoutes);
 app.use("/api/backup", backupRoutes);
 app.use("/api/restore", restoreRoutes);
+app.use("/api/support-access", supportAccessRoutes);
 
 app.get("/api", (_req, res) => {
   res.json({ message: "LiraTek API Server", version: "1.0.0" });
@@ -382,6 +394,10 @@ httpServer.listen(PORT, HOST, () => {
   // LIRA-377: expire unconfirmed restores (15 min) and delete before-restore
   // copies older than 7 days (newest per shop kept) -- restorePointSweep.ts.
   startRestorePointSweep();
+
+  // LIRA-412: superadmin platform health checks -- fast every 5 min, slow
+  // daily, results kept 30 days (GET-only probes) -- platformHealthSweep.ts.
+  startPlatformHealthSweep();
 
   // LIRA-288: once, a minute after boot, compare the www sign-in directory
   // with every shop's records and WARN on drift (never fixes, never blocks)

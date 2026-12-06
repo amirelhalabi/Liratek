@@ -314,13 +314,13 @@ export interface MultiPaymentPrefill {
 }
 
 /**
- * LIRA-412 — the ONE adjustment line: Discount (lowers what is owed), Extra
+ * LIRA-413 — the ONE adjustment line: Discount (lowers what is owed), Extra
  * (adds to it) and Waive (a button inside the Discount side). Replaces the
  * twelve flat props `showDiscount`, `maxDiscount`, `onDiscountChange`,
  * `onExtraChange`, `maxExtra`, `discountRow`, `totalBeforeDiscount`,
  * `onWaiveRemaining`, `waiveRemainingThreshold`, `waiveRemainingMax`,
  * `waiveDisabled` and `waiveTotals`
- * (specs/412-discount-extra-everywhere/contracts/multi-payment-adjust.md).
+ * (specs/413-discount-extra-everywhere/contracts/multi-payment-adjust.md).
  *
  * A side is shown when the page offers it here AND the shop switch allows
  * it (`usePaymentPolicy()`). One side → no "− / +" switch; none → no line.
@@ -391,7 +391,7 @@ export interface MultiPaymentAdjust {
    *  - Default payout (no explicit mode — the wallet receives, LIRA-269):
    *    the Discount is only reported; the page folds it into the total it
    *    passes, so MORE is handed out. No Extra side.
-   *  - Explicit `mode: "payout"` (fee payouts, LIRA-412 US3): the Discount
+   *  - Explicit `mode: "payout"` (fee payouts, LIRA-413 US3): the Discount
    *    RAISES what the lines fill to and the Extra LOWERS it (owed $100:
    *    Discount $2 → $102, Extra $2 → $98); round-up / kept change are
    *    measured against that adjusted target. The line replaces the
@@ -501,7 +501,7 @@ export interface MultiPaymentInputProps {
   paymentMethods: PaymentMethod[];
   /** Available currencies */
   currencies: Currency[];
-  /** LIRA-412 — the ONE Discount / Extra line (and its Waive). Present =
+  /** LIRA-413 — the ONE Discount / Extra line (and its Waive). Present =
    *  the line's sides the page offers; the shop switches
    *  (`PaymentPolicyProvider`) can still hide a side. Absent = no line.
    *  See {@link MultiPaymentAdjust}. */
@@ -1012,7 +1012,7 @@ export default function MultiPaymentInput({
   const discountLabel = adjust?.discount?.label ?? t("summary.discount");
   const payer: MultiPaymentPayer = payerProp ?? "customer";
   const isPayout = payer === "payout";
-  // LIRA-412 — the `adjust` group, unpacked into the names the body has
+  // LIRA-413 — the `adjust` group, unpacked into the names the body has
   // always used. A side shows only when the page offers it AND the shop
   // switch allows it. `adjust` is a fresh literal every render (rule 25):
   // only scalars derived from it feed effect deps; callbacks go via refs.
@@ -1027,7 +1027,7 @@ export default function MultiPaymentInput({
   const extraSideOffered = !!adjustExtra && paymentPolicy.allowExtra;
   const hasPageLine = !!adjust?.pageLine;
   const perCurrencyAdjust = !!adjust?.perCurrency && !hasPageLine;
-  /** LIRA-412 T037 — a fee payout: the page passed `mode: "payout"`
+  /** LIRA-413 T037 — a fee payout: the page passed `mode: "payout"`
    *  explicitly. The line then replaces the LIRA-382 "− Less | + Extra"
    *  line, its Discount RAISES what is handed out and its Extra lowers it.
    *  The default payout mode (no explicit mode — the wallet receives fold
@@ -1069,7 +1069,7 @@ export default function MultiPaymentInput({
   // Redeemable vouchers for the selected client (for GIFT_CARD lines)
   const [clientVouchers, setClientVouchers] = useState<VoucherOption[]>([]);
   const [discountRaw, setDiscountRaw] = useState<string>("");
-  // LIRA-412 — `adjust.perCurrency`: the typed text per currency (the same
+  // LIRA-413 — `adjust.perCurrency`: the typed text per currency (the same
   // field serves the Discount or the Extra side, like `discountRaw`).
   const [pcRaw, setPcRaw] = useState<Record<string, string>>({});
   const [discountCurrency, setDiscountCurrency] = useState<string>(currency);
@@ -1324,14 +1324,14 @@ export default function MultiPaymentInput({
   const extraAllowed =
     extraSideOffered && (!isPayoutAdjust || payoutAdjustExtra) && !hasPageLine;
   const isExtraMode = extraAllowed && (!showDiscount || lineMode === "extra");
-  // LIRA-412 — caps arrive as Money[]; read as their sum in the total's
+  // LIRA-413 — caps arrive as Money[]; read as their sum in the total's
   // currency (`[]` = a cap of 0).
   const toTarget = (items: Money[]): number =>
     items.reduce(
       (sum, t) => sum + convertSafe(t.amount, t.currency, totalAmountCurrency),
       0,
     );
-  // LIRA-412 — `adjust.perCurrency`: one field per currency owed, each
+  // LIRA-413 — `adjust.perCurrency`: one field per currency owed, each
   // capped and applied in its own currency (never converted).
   const pcOwed = (c: string): number =>
     (totalsProp ?? [])
@@ -1386,7 +1386,7 @@ export default function MultiPaymentInput({
       : undefined;
   const maxExtra =
     adjustExtra?.max !== undefined ? toTarget(adjustExtra.max) : undefined;
-  // LIRA-412 — a hidden Discount side (page dropped it, or the shop switch
+  // LIRA-413 — a hidden Discount side (page dropped it, or the shop switch
   // is off) applies nothing.
   const clampedDiscount = perCurrencyAdjust
     ? toTarget(pcDiscountList)
@@ -1422,10 +1422,10 @@ export default function MultiPaymentInput({
   // LIRA-336 — on a payout the customer's added change raises the target
   // the same way an extra does. Round-up, kept change, the remaining row and
   // the prefill then measure against the raised target by construction
-  // (FR-003). LIRA-412 — a payout Extra (`mode: "payout"`) LOWERS it: the
+  // (FR-003). LIRA-413 — a payout Extra (`mode: "payout"`) LOWERS it: the
   // shop keeps that much, so less is handed out.
   const extraSign = isPayoutAdjust ? -1 : 1;
-  // LIRA-412 T037 — on a fee payout (explicit `mode: "payout"`) the Discount
+  // LIRA-413 T037 — on a fee payout (explicit `mode: "payout"`) the Discount
   // RAISES what the lines fill to (the shop gives up margin, so MORE is
   // handed out). Discount and Extra never coexist, so the bump has one sign.
   // Round-up and kept change are measured against this adjusted target, so
@@ -1507,7 +1507,7 @@ export default function MultiPaymentInput({
 
   // LIRA-382 — the payout "− Less | + Extra" line: on a payout that books
   // the LIRA-334 round-up (the caller wires `onRoundUpChange`), not on a fee
-  // payout (explicit `adjust.mode: "payout"`, LIRA-412 — its line replaces
+  // payout (explicit `adjust.mode: "payout"`, LIRA-413 — its line replaces
   // this one, even with a side hidden by the shop switch), not when the
   // excess is the other side's debt, not per currency, not when the page
   // owns its line, and only for a USD/LBP total (the cap's currencies).
@@ -1638,7 +1638,7 @@ export default function MultiPaymentInput({
     }
   }, [isSplitMode, paymentLines]);
 
-  // Emit discount to parent — LIRA-412: per currency, `[]` = none. Deps on
+  // Emit discount to parent — LIRA-413: per currency, `[]` = none. Deps on
   // the scalar, never on a fresh array (rule 25).
   // `adjust.perCurrency` reports one entry per currency (keyed on content).
   const moneyKey = (items: Money[]): string =>
@@ -1672,7 +1672,7 @@ export default function MultiPaymentInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [extraReportKey]);
 
-  // LIRA-412 — a side that goes away (the page drops it, or the shop switch
+  // LIRA-413 — a side that goes away (the page drops it, or the shop switch
   // turns off) forgets what was typed in it, so coming back it starts empty
   // instead of re-applying a value nobody sees. The emit effects above then
   // report `[]` for it.
@@ -1692,7 +1692,7 @@ export default function MultiPaymentInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showDiscount, extraAllowed]);
 
-  // LIRA-412 — controlled `value` (a page that seeds or resets the line).
+  // LIRA-413 — controlled `value` (a page that seeds or resets the line).
   // Keyed on its content, so a fresh array each render does not re-fire.
   const discountValueKey = adjustDiscount?.value
     ? adjustDiscount.value.map((m) => `${m.currency}:${m.amount}`).join("|")
@@ -2381,7 +2381,7 @@ export default function MultiPaymentInput({
   // What is owed, paid, short and extra PER CURRENCY, in that currency
   // (never converted). Tolerance per currency, the same figures as
   // `matchTolerance` (100 LBP / 0.01 otherwise). Empty when the prop is off.
-  // LIRA-412: with a per-currency Discount/Extra, each currency is owed its
+  // LIRA-413: with a per-currency Discount/Extra, each currency is owed its
   // ADJUSTED amount (effectiveTotals), so short/extra/change measure that.
   const pcBaseTotals = perCurrencyAdjust ? effectiveTotals : baseTotals;
   const pcRows: Array<{
@@ -2900,7 +2900,7 @@ export default function MultiPaymentInput({
             : Math.round(m.amount * 100) / 100,
       }));
   };
-  // LIRA-412 — `adjust.perCurrency`: each currency's gap must fit its own
+  // LIRA-413 — `adjust.perCurrency`: each currency's gap must fit its own
   // cap (and be a currency the line has a field for).
   const pcWaiveFits = (): boolean =>
     waiveRemainingByCurrency().every(
@@ -2918,7 +2918,7 @@ export default function MultiPaymentInput({
       ? waiveEligible && pcWaiveFits()
       : maxDiscount === undefined ||
         clampedDiscount + waiveShortfall <= maxDiscount + matchTolerance);
-  // LIRA-412 — Waive goes with the Discount side; a page's own line counts
+  // LIRA-413 — Waive goes with the Discount side; a page's own line counts
   // as one only while the shop allows discounts.
   const externalWaive =
     !!onWaiveRemaining &&
@@ -4239,7 +4239,7 @@ export default function MultiPaymentInput({
               {perCurrencyTotals
                 ? // LIRA-372 — with a page discount, "Total Amount" is the
                   // total BEFORE it, each currency on its own.
-                  // LIRA-412 — a per-currency box adjust: rows hold the
+                  // LIRA-413 — a per-currency box adjust: rows hold the
                   // ADJUSTED figure, so "Total Amount" reads the gross.
                   pcText(
                     totalBeforeDiscount ??
@@ -4484,7 +4484,7 @@ export default function MultiPaymentInput({
                 +{fmtTarget(toDisplayCurrency(clampedDiscount))}
               </span>
             )}
-            {/* LIRA-412 — payout Extra: the shop keeps it, less goes out. */}
+            {/* LIRA-413 — payout Extra: the shop keeps it, less goes out. */}
             {clampedExtra > 0 && isPayoutAdjust && (
               <span className="font-mono text-amber-400 text-xs">
                 −{fmtTarget(toDisplayCurrency(clampedExtra))}

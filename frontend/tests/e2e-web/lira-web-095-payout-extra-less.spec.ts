@@ -1,10 +1,10 @@
 /**
- * lira-web-095 — LIRA-382 → LIRA-412: rounding a fee payout UP by a few
+ * lira-web-095 — LIRA-382 → LIRA-413: rounding a fee payout UP by a few
  * cents, typed on the real web screen (specs/382-payout-extra-less, SC-002;
- * specs/412-discount-extra-everywhere T037).
+ * specs/413-discount-extra-everywhere T037).
  *
  * Rule 24 rewrite (2026-12-06): on a FEE payout (OMT / Whish cash receive,
- * Exchange payout) LIRA-412 replaced the LIRA-382 "− Less | + Extra" line
+ * Exchange payout) LIRA-413 replaced the LIRA-382 "− Less | + Extra" line
  * with the shared "− Discount | + Extra" line (`payout-adjust-line`). Handing
  * out more is now the Discount side. The old premise is kept as a guard:
  * `payout-extra-less` is NOT drawn on this screen.
