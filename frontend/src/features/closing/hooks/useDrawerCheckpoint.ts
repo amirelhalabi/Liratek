@@ -16,7 +16,7 @@ import { translateServerError } from "@liratek/ui/i18n/serverMessage";
 import logger from "@/utils/logger";
 import { getApiErrorMessage } from "@/shared/utils/apiErrorMessage";
 import type { DrawerType } from "../types";
-import { DRAWER_CONFIGS, DRAWER_CARRIER } from "../config/drawers";
+import { drawerConfigFor, DRAWER_CARRIER } from "../config/drawers";
 import type { CarrierLineEntity } from "@liratek/ui";
 import { useCurrencies } from "./useCurrencies";
 import { useDrawerAmounts } from "./useDrawerAmounts";
@@ -65,7 +65,7 @@ export function useDrawerCheckpoint({
   const { t: tc } = useTranslation("common");
   const api = useApi();
   const drawer = drawerName as DrawerType;
-  const drawerConfig = DRAWER_CONFIGS[drawer];
+  const drawerConfig = drawerConfigFor(drawer);
 
   const { partnerSystem } = useShopBase();
   const [hasActivePartner, setHasActivePartner] = useState(true);

@@ -48,3 +48,7 @@ On the web app, **Settings → Support Access** shows whether LiraTek support ca
 ## 🧾 Transactions
 
 - Web app: the Audit Log on Audit & Transactions lists support access in plain words — when it was turned on, extended, ended or switched off, and each day LiraTek support looked at your data. You can also pick these in the Action filter.
+
+## 🧮 Checkpoint
+
+- The Checkpoint window no longer crashes for shops with a Loto drawer.

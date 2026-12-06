@@ -258,3 +258,32 @@ describe("DrawerCard.usdTotal (LIRA-304)", () => {
     expect(getVarianceStatus(0, 8_900_000).status).toBe("diff");
   });
 });
+
+describe("DrawerCard.unknownDrawer", () => {
+  beforeAll(resetBetweenFiles);
+
+  /**
+   * A shop's drawer list comes from the database, so it can hold a drawer the
+   * frontend has no DRAWER_CONFIGS entry for — "Loto" is one (it has no brand
+   * either). The Checkpoint window used to crash reading `config.color` of
+   * undefined (found 2026-12-06 on the demo shop). Written before the fix and
+   * seen failing with "Cannot read properties of undefined (reading 'color')".
+   */
+  type Props = Parameters<typeof DrawerCard>[0];
+
+  it("renders a drawer with no config instead of crashing", () => {
+    render(
+      <DrawerCard
+        drawer={"Loto" as Props["drawer"]}
+        currencies={
+          [
+            { code: "USD", name: "US Dollar", symbol: "$" },
+          ] as unknown as Props["currencies"]
+        }
+        getDisplayValue={() => "0"}
+        onAmountChange={() => {}}
+      />,
+    );
+    expect(screen.getByText("Loto")).toBeInTheDocument();
+  });
+});
