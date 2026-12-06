@@ -134,6 +134,10 @@ export const OFFLINE_ID_TABLES: readonly string[] = [
   // LIRA-377 v231 — appended (positions are baked into offline ids). A
   // PLATFORM table (shop restores); listed in MAP_EXCLUDED_TABLES too.
   "shop_restores",
+  // LIRA-411 v237 — appended. PLATFORM tables (support keys + their call
+  // records); no offline action writes them. In MAP_EXCLUDED_TABLES too.
+  "support_keys",
+  "support_key_calls",
 ];
 
 /** The offline feature's own bookkeeping tables — never written by a

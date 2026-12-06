@@ -9,6 +9,8 @@
 import type { LedgerFilters } from "@liratek/core";
 import type { AuditPageFiltersInput } from "@liratek/core";
 import type { SaveMaintenanceJobPayload } from "@liratek/core";
+// LIRA-411 — Settings › Support access read shape, from the core schema.
+import type { ShopSupportAccess } from "@liratek/core";
 // LIRA-335 — checkpoint differences: timeline filters/rows and the
 // close/reopen/open-after payloads from core (rule 21).
 import type {
@@ -2251,6 +2253,18 @@ export type ApiAdapter = {
     success: boolean;
     data?: { renumberRequested: true };
     error?: string;
+  }>;
+
+  // ---------------------------------------------------------------------------
+  // LIRA-411 Settings › Support access — web-only (the desktop hides the tab;
+  // its branch refuses). Read returns the RAW shape and throws; the write
+  // returns the envelope (`code: "NO_ACTIVE_KEY"` when already off).
+  // ---------------------------------------------------------------------------
+  getSupportAccess: () => Promise<ShopSupportAccess>;
+  switchOffSupportAccess: () => Promise<{
+    success: boolean;
+    error?: string;
+    code?: string;
   }>;
 
   // ---------------------------------------------------------------------------

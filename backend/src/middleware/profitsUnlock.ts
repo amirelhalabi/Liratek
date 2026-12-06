@@ -96,7 +96,10 @@ export function requireProfitsUnlock(
     return;
   }
 
-  if (!hasProfitsUnlock(req.user.tenantId, req.user.userId)) {
+  // LIRA-411: a read-only support key acts AS the shop's first admin, so it
+  // would otherwise ride that admin's own live unlock. The profits password
+  // is a person's gate; a support key never passes it.
+  if (req.user.support || !hasProfitsUnlock(req.user.tenantId, req.user.userId)) {
     res.status(403).json({ success: false, error: "Profits locked" });
     return;
   }

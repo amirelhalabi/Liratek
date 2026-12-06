@@ -276,7 +276,8 @@
     "diagnostics": "Diagnostics",
     "license": "Licence",
     "backup": "Backup",
-    "reset": "Reset Data"
+    "reset": "Reset Data",
+    "supportAccess": "Support Access"
   },
   "groups": {
     "shop": "Shop",
@@ -295,7 +296,8 @@
     "diagnostics": "Check the database for problems, manage backups on this computer and see app updates.",
     "mobileServices": "The recharge cards, bundles and services you sell, with their cost and selling price.",
     "backup": "Download a copy of your shop's data, or put the shop back as it was at an earlier time.",
-    "reset": "Clear all sales and records to start again with an empty shop. Your setup is kept."
+    "reset": "Clear all sales and records to start again with an empty shop. Your setup is kept.",
+    "supportAccess": "Whether LiraTek support can read your shop's data to help you. Support can only look, never change anything."
   },
   "google": {
     "result": {
@@ -861,5 +863,21 @@
     "deleteCurrency": "Delete currency",
     "enabledModules": "Enabled Modules",
     "unsavedModules": "Unsaved module changes for"
+  },
+  "supportAccess": {
+    "onUntil": "Support access on until {{date}}",
+    "lastUsed": "last used {{when}}",
+    "notUsed": "not used yet",
+    "off": "Support access off",
+    "switchOff": "Switch off",
+    "switchingOff": "Switching off…",
+    "loadFailed": "Could not load support access",
+    "switchOffFailed": "Could not switch off support access",
+    "age": {
+      "now": "just now",
+      "minutes": "{{n}} min ago",
+      "hours": "{{n}} h ago",
+      "days": "{{n}} days ago"
+    }
   }
 }

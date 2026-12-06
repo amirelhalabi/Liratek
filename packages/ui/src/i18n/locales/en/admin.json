@@ -1,7 +1,15 @@
 {
   "layout": {
     "title": "LiraTek Admin",
-    "logout": "Logout"
+    "logout": "Logout",
+    "nav": {
+      "sections": "Admin sections",
+      "menu": "Admin menu",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "dashboard": "Dashboard",
+      "analytics": "Analytics"
+    }
   },
   "tenants": {
     "title": "Tenants",
@@ -187,6 +195,60 @@
       "acceptedAt": "Accepted {{at}}",
       "retrying": "Retrying ({{count}} attempts so far)",
       "waiting": "Waiting to be sent"
+    }
+  },
+  "analytics": {
+    "title": "Analytics",
+    "comingSoon": "Health checks for every shop are coming here.",
+    "comingSoonHint": "Until then, the Dashboard tab has the list of shops."
+  },
+  "supportAccess": {
+    "button": "Support",
+    "title": "Support access — {{name}}",
+    "close": "Close",
+    "onUntil": "On until {{date}}",
+    "status": {
+      "active": "On",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "switched_off": "Switched off by shop",
+      "none": "Off"
+    },
+    "expires": "Expires",
+    "created": "Turned on",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "switchedOffByShop": "The shop switched support access off. Turning it on again makes a new key.",
+    "turnOn": "Turn on",
+    "renew": "Renew 30 days",
+    "revoke": "Revoke",
+    "turnOnTitle": "Turn on support access?",
+    "turnOnMessage": "A read-only key for {{name}} is made, valid for 30 days. Any older key stops working.",
+    "renewTitle": "Renew support access?",
+    "renewMessage": "The key for {{name}} keeps working for 30 days from now.",
+    "revokeTitle": "Revoke support access?",
+    "revokeMessage": "The key for {{name}} stops working at once.",
+    "keyTitle": "Copy this key now",
+    "keyHint": "It is shown only this once. Put it in your support keys file.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "hideKey": "I have copied it",
+    "recentCalls": "Recent calls",
+    "noCalls": "No calls yet.",
+    "col": {
+      "at": "Time",
+      "method": "Method",
+      "path": "Path",
+      "result": "Result"
+    },
+    "allowed": "Allowed",
+    "loading": "Loading…",
+    "loadFailed": "Could not load support access",
+    "actionFailed": "The action failed",
+    "errors": {
+      "SHOP_INACTIVE": "This shop is suspended or archived.",
+      "NO_WEB_SHOP": "This shop has no web app.",
+      "NO_ACTIVE_KEY": "Support access is already off."
     }
   }
 }

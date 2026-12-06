@@ -8,6 +8,7 @@ import rateLimit from "express-rate-limit";
 import { logger } from "../server.js";
 import { clientIp, clientIpRateLimitKey } from "./clientIp.js";
 import { verifyJwt } from "./auth.js";
+import { supportRateLimitIdentity } from "./supportKey.js";
 
 /**
  * The key of EVERY per-IP limiter in this file (LIRA-278, LIRA-283): the real
@@ -102,11 +103,33 @@ export function registerDeviceRateLimitIdentity(fn: (req: Request) => string | n
   deviceIdentity = fn;
 }
 
+/**
+ * LIRA-411: a VERIFIED read-only support key (no Bearer) gets its own bucket
+ * `support:<tenant>:<keyId>` with its own limit (FR-011, SC-005), and is
+ * skipped by the per-user and per-IP flood limiters so support reads never
+ * spend a shop user's budget. Imported directly (supportKey.ts imports
+ * nothing from here, so there is no load-order cycle); the setter exists for
+ * tests that stand in for key verification.
+ */
+let supportIdentity: (req: Request) => string | null = supportRateLimitIdentity;
+export function registerSupportRateLimitIdentity(fn: (req: Request) => string | null): void {
+  supportIdentity = fn;
+}
+
+const SUPPORT_IDENTITY_PREFIX = "support:";
+
+function isSupportIdentity(res: Response): boolean {
+  return identityOf(res)?.startsWith(SUPPORT_IDENTITY_PREFIX) === true;
+}
+
 function verifiedIdentityKey(req: Request): string | null {
   const device = deviceIdentity ? deviceIdentity(req) : null;
   if (device) return device;
   const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) return null;
+  if (!header || !header.startsWith("Bearer ")) {
+    // A Bearer token always wins over a support key (spec edge case).
+    return supportIdentity(req);
+  }
   const payload = verifyJwt(header.substring(7));
   if (!payload) return null;
   return payload.tenantId === null
@@ -176,9 +199,26 @@ const perUserLimiter = rateLimit({
   max: envLimit("API_USER_RATE_LIMIT_MAX", 200),
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req, res) => identityOf(res) === null || isSessionRestore(req),
+  skip: (req, res) =>
+    identityOf(res) === null || isSessionRestore(req) || isSupportIdentity(res),
   keyGenerator: (_req, res) => identityOf(res) ?? "",
   handler: rejectRateLimited("general API (per user)", "1 minute"),
+});
+
+/**
+ * Bucket 2b (LIRA-411): a verified read-only support key, per key,
+ * `API_SUPPORT_RATE_LIMIT_MAX` per minute (default 120). Its traffic skips
+ * the per-user and flood buckets, so the shop's own users never share a
+ * counter with it (FR-011, SC-005).
+ */
+const supportKeyLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: envLimit("API_SUPPORT_RATE_LIMIT_MAX", 120),
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (_req, res) => !isSupportIdentity(res),
+  keyGenerator: (_req, res) => identityOf(res) ?? "",
+  handler: rejectRateLimited("general API (support key)", "1 minute"),
 });
 
 /**
@@ -198,7 +238,7 @@ const authenticatedIpFloodLimiter = rateLimit({
   // per-user `RateLimit-*` values with the shop-wide ones.
   standardHeaders: false,
   legacyHeaders: false,
-  skip: (_req, res) => identityOf(res) === null,
+  skip: (_req, res) => identityOf(res) === null || isSupportIdentity(res),
   handler: rejectRateLimited("general API (authenticated, per IP)", "1 minute"),
 });
 
@@ -208,6 +248,7 @@ const authenticatedIpFloodLimiter = rateLimit({
 const generalLimiters: RequestHandler[] = [
   anonymousIpLimiter,
   perUserLimiter,
+  supportKeyLimiter,
   authenticatedIpFloodLimiter,
 ];
 

@@ -600,6 +600,9 @@ describe("DatabaseResetRepository", () => {
         // LIRA-377: the platform's record of shop restores.
         "shop_restores",
         "sso_handoff_tokens",
+        // LIRA-411: platform support keys + their call records.
+        "support_key_calls",
+        "support_keys",
         "sync_errors",
         "sync_queue",
       ]).toContain(table);

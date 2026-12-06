@@ -103,6 +103,11 @@ export const TRIAL_ENDED_ALLOWED_WRITES: readonly AllowedWrite[] = [
     reason: "unpairs a PC (removes access)",
   },
   {
+    method: "POST",
+    path: /^\/api\/support-access\/switch-off\/?$/,
+    reason: "switches LiraTek support access off (removes access, LIRA-411)",
+  },
+  {
     method: "PUT",
     path: /^\/api\/users\/\d+\/active\/?$/,
     reason:

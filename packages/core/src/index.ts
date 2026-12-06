@@ -15,6 +15,11 @@ export * from "./db/tenantDatabaseIds.js";
 // LIRA-377 shop restore records (platform-only table `shop_restores`).
 // Server-only: exported from this entry point alone, never browser.ts.
 export * from "./repositories/ShopRestoresRepository.js";
+// LIRA-411 read-only support keys (platform-only tables + Node `crypto`).
+// Server-only: exported from this entry point alone, never browser.ts.
+export * from "./repositories/SupportKeyRepository.js";
+export * from "./services/supportKeyFormat.js";
+export * from "./services/SupportKeyService.js";
 // LIRA-377 shop restore file ports (pure types; implemented in backend/).
 export type * from "./services/restorePorts.js";
 // Phase D split tool (§ 12.3, offline CLI use only) — uses `fs`/`path`,

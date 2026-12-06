@@ -27,6 +27,8 @@ import ShopRestorePanel from "./ShopRestorePanel";
 import { PairThisPcCard } from "@/features/offline/components/PairThisPcCard";
 // LIRA-280: Connect Google, on the tab about how this user signs in.
 import GoogleAccountPanel from "./GoogleAccountPanel";
+// LIRA-411: whether LiraTek support can read the shop, and Switch off (web app).
+import SupportAccessRow from "./SupportAccessRow";
 
 type TabKey =
   | "shop"
@@ -36,6 +38,7 @@ type TabKey =
   | "currencies"
   | "users"
   | "devices"
+  | "support-access"
   | "paired-pcs"
   | "this-pc"
   | "diagnostics"
@@ -58,6 +61,7 @@ const TAB_KEYS: readonly TabKey[] = [
   "currencies",
   "users",
   "devices",
+  "support-access",
   "paired-pcs",
   "this-pc",
   "diagnostics",
@@ -79,6 +83,7 @@ const TAB_LABEL_KEYS = {
   currencies: "currencies",
   users: "users",
   devices: "devices",
+  "support-access": "supportAccess",
   "paired-pcs": "pairedPcs",
   "this-pc": "thisPc",
   diagnostics: "diagnostics",
@@ -103,6 +108,7 @@ const SECTION_INTRO_KEYS = {
   currencies: "sectionIntro.currencies",
   users: "sectionIntro.users",
   devices: "devices.intro",
+  "support-access": "sectionIntro.supportAccess",
   "paired-pcs": "pairedPcs.intro",
   "this-pc": "sectionIntro.thisPc",
   diagnostics: "sectionIntro.diagnostics",
@@ -130,7 +136,7 @@ const MENU_GROUPS: readonly {
     key: "catalogue",
     tabs: ["categories", "mobile-services", "carrier-lines"],
   },
-  { key: "people", tabs: ["users", "profits", "devices"] },
+  { key: "people", tabs: ["users", "profits", "devices", "support-access"] },
   { key: "devices", tabs: ["paired-pcs", "this-pc"] },
   { key: "data", tabs: ["backup", "diagnostics", "license", "reset"] },
 ];
@@ -168,7 +174,12 @@ const DESKTOP_ONLY_TABS: readonly TabKey[] = [
  *    - "paired-pcs" — the PCs paired for offline work, and Unpair.
  *    - "backup" — download a backup file of the shop's server data (the
  *      desktop keeps its own local backups on Diagnostics). */
-const WEB_ONLY_TABS: readonly TabKey[] = ["paired-pcs", "backup"];
+const WEB_ONLY_TABS: readonly TabKey[] = [
+  "paired-pcs",
+  "backup",
+  // LIRA-411 — a desktop shop has no web support key.
+  "support-access",
+];
 
 function isTabAvailable(key: TabKey): boolean {
   if (WEB_ONLY_TABS.includes(key)) return !isElectron();
@@ -279,6 +290,9 @@ export default function Settings() {
               <GoogleAccountPanel />
               <SignedInDevices showIntro={false} />
             </>
+          )}
+          {active === "support-access" && isTabAvailable("support-access") && (
+            <SupportAccessRow />
           )}
           {active === "paired-pcs" && isTabAvailable("paired-pcs") && (
             <PairedPcsPanel />

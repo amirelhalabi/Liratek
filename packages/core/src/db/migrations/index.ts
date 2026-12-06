@@ -15556,6 +15556,64 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       db.exec(`DROP INDEX IF EXISTS idx_loto_settlements_date`);
     },
   },
+  {
+    version: 237,
+    name: "support_keys",
+    description:
+      "LIRA-411: read-only support key per shop. Adds support_keys (one " +
+      "active key per shop, enforced by a partial unique index; only the " +
+      "sha256 of the secret is stored) and support_key_calls (one row per " +
+      "request made with a key, allowed or refused; path only, never the " +
+      "query string). PLATFORM-level like shop_restores: both name their shop " +
+      "with target_tenant_id (NOT tenant_id) and the split keeps their rows " +
+      "only in the platform file (PLATFORM_ONLY_TABLES). Seeds nothing.",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS support_keys (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+          key_id TEXT NOT NULL UNIQUE,
+          key_hash TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('active', 'revoked', 'switched_off')),
+          expires_at TEXT NOT NULL,
+          created_by INTEGER NOT NULL,
+          renewed_at TEXT,
+          ended_at TEXT,
+          ended_by_kind TEXT CHECK (ended_by_kind IS NULL OR ended_by_kind IN ('superadmin', 'shop_admin', 'replaced')),
+          ended_by_user_id INTEGER,
+          last_used_at TEXT,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_support_keys_one_active
+          ON support_keys(target_tenant_id) WHERE status = 'active';
+        CREATE INDEX IF NOT EXISTS idx_support_keys_target
+          ON support_keys(target_tenant_id, id DESC);
+        CREATE TABLE IF NOT EXISTS support_key_calls (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          support_key_id INTEGER NOT NULL REFERENCES support_keys(id) ON DELETE CASCADE,
+          target_tenant_id INTEGER NOT NULL,
+          method TEXT NOT NULL,
+          path TEXT NOT NULL,
+          allowed INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+          refusal_code TEXT,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_support_key_calls_target
+          ON support_key_calls(target_tenant_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_support_key_calls_key
+          ON support_key_calls(support_key_id, created_at DESC);
+      `);
+    },
+    down(db: Database.Database) {
+      db.exec(`
+        DROP TABLE IF EXISTS support_key_calls;
+        DROP TABLE IF EXISTS support_keys;
+      `);
+    },
+  },
 ];
 
 /** v210 — offline_review_items.kind's original 14 values (frozen). */

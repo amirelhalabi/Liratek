@@ -23,6 +23,7 @@ import type {
 } from "@/api/backendApi";
 import { parseDbDate } from "@/shared/utils/parseDbDate";
 import { messageFrom } from "@/api/apiError";
+import { SupportAccessPanel, SupportStatusBadge } from "./SupportAccessPanel";
 
 /** en-US output identical to the old `toLocaleString()`. */
 const FULL_DATE_TIME: Intl.DateTimeFormatOptions = {
@@ -121,6 +122,24 @@ function PlanCell({ row }: { row: AdminSubscription | undefined }) {
   );
 }
 
+/** LIRA-411 — the row's support access at a glance, from the list's
+ *  `supportAccess` summary. A row without one (older backend) reads "Off". */
+function SupportCell({ tenant }: { tenant: AdminTenant }) {
+  const { t } = useTranslation("admin");
+  const { formatDate } = useFormat();
+  const summary = tenant.supportAccess;
+  if (summary?.status === "active" && summary.expiresAt) {
+    return (
+      <span className="text-emerald-400">
+        {t("supportAccess.onUntil", {
+          date: formatDate(parseDbDate(summary.expiresAt), NUMERIC_DATE),
+        })}
+      </span>
+    );
+  }
+  return <SupportStatusBadge status={summary?.status ?? "none"} />;
+}
+
 export function TenantsPage() {
   const { t } = useTranslation("admin");
   const { formatDate, formatDateTime } = useFormat();
@@ -144,6 +163,9 @@ export function TenantsPage() {
   const [impersonatingId, setImpersonatingId] = useState<number | null>(null);
   const [planTenantId, setPlanTenantId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminTenant | null>(null);
+  const [supportTarget, setSupportTarget] = useState<AdminTenant | null>(
+    null,
+  );
 
   // A SEPARATE query from the tenants list rather than one joined payload:
   // the plan column is additive, so if this request fails the table still
@@ -306,6 +328,9 @@ export function TenantsPage() {
                   {t("tenants.colPlan")}
                 </th>
                 <th className="text-start text-xs text-slate-400 px-4 py-3">
+                  {t("supportAccess.button")}
+                </th>
+                <th className="text-start text-xs text-slate-400 px-4 py-3">
                   {t("tenants.colLastActivity")}
                 </th>
                 <th className="text-start text-xs text-slate-400 px-4 py-3">
@@ -333,6 +358,9 @@ export function TenantsPage() {
                   </td>
                   <td className="px-4 py-3 text-sm">
                     <PlanCell row={planFor(tenant.id)} />
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    <SupportCell tenant={tenant} />
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-400">
                     {tenant.last_activity
@@ -374,6 +402,12 @@ export function TenantsPage() {
                       >
                         {t("tenants.plan")}
                       </button>
+                      <button
+                        onClick={() => setSupportTarget(tenant)}
+                        className="text-xs px-3 py-1.5 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 transition-colors"
+                      >
+                        {t("supportAccess.button")}
+                      </button>
                       {tenant.status !== "archived" && (
                         <button
                           onClick={() => setConfirmTarget(tenant)}
@@ -412,6 +446,15 @@ export function TenantsPage() {
           tenant={deleteTarget}
           onClose={() => setDeleteTarget(null)}
           onDeleted={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {supportTarget && (
+        <SupportAccessPanel
+          // Remount per shop so a key shown for one shop never carries over.
+          key={supportTarget.id}
+          tenant={supportTarget}
+          onClose={() => setSupportTarget(null)}
         />
       )}
 

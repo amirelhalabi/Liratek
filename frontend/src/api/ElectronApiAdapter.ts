@@ -651,6 +651,9 @@ export class ElectronApiAdapter implements ApiAdapter {
   revokePairedPc = (id: number) => api.revokePairedPc(id);
   getOfflineReviewPreview = (id: number) => api.getOfflineReviewPreview(id);
   renumberPairedPc = (id: number) => api.renumberPairedPc(id);
+  // LIRA-411 Settings › Support access — web-only.
+  getSupportAccess = () => api.getSupportAccess();
+  switchOffSupportAccess = () => api.switchOffSupportAccess();
   // Web "Download backup" (Settings › Backup) — web-only.
   downloadShopBackup = (query: ShopBackupPayload) =>
     api.downloadShopBackup(query);

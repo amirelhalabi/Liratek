@@ -141,6 +141,11 @@ export const PLATFORM_ONLY_TABLES: readonly string[] = [
   // (target_tenant_id) but must survive the shop file being replaced, so
   // it lives only in platform.db.
   "shop_restores",
+  // v237 (LIRA-411): read-only support keys and their call records. They
+  // name their shop (target_tenant_id) but belong to the platform panel and
+  // must outlive a shop restore.
+  "support_keys",
+  "support_key_calls",
 ];
 
 const KNOWN_TABLES_WITHOUT_TENANT_ID = new Set([

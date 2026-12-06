@@ -86,6 +86,16 @@ import type {
   ReviewItemView,
   ReviewListQuery,
 } from "@liratek/core";
+// LIRA-411 — support key: superadmin panel + Settings › Support access.
+import type {
+  ShopSupportAccess,
+  SupportAccessSummary,
+  SupportKeyAdminStatus,
+  SupportKeyCreated,
+  SupportKeyEmptyBodyPayload,
+  SupportKeyRenewed,
+  SwitchOffSupportAccessPayload,
+} from "@liratek/core";
 // LIRA-297 item 3 — session / daily-closing / voucher-image / setup write
 // payloads, derived from the core schemas (rule 21).
 import type {
@@ -3871,6 +3881,64 @@ export async function revokePairedPc(
     async () => ({ success: false, error: WEB_ONLY }),
     async () =>
       requestJson(`/api/offline/devices/${id}/revoke`, { method: "POST" }),
+  );
+}
+
+// ── LIRA-411 — Settings › Support access (contracts/shop-support-access.md)
+// Web-only: a desktop shop has no web support key, and Settings hides the
+// tab there. The desktop branch is still a clear refusal routed through
+// ipcOrHttp (rule 19/22). Types come from the core schemas (rule 21).
+
+/** Read: the RAW `{ status, expiresAt?, lastUsedAt? }`; throws on failure. */
+export async function getSupportAccess(): Promise<ShopSupportAccess> {
+  return ipcOrHttp<ShopSupportAccess>(
+    async () => {
+      throw new Error(WEB_ONLY);
+    },
+    async () => {
+      const res = await requestJson<{
+        success: boolean;
+        data?: ShopSupportAccess;
+        error?: string;
+      }>("/api/support-access");
+      if (!res.success || !res.data) {
+        throw new Error(res.error ?? "Failed to load support access");
+      }
+      return res.data;
+    },
+  );
+}
+
+/** Write: the `{ success, error?, code? }` envelope. `NO_ACTIVE_KEY` when it
+ *  was already off. A thrown 4xx is turned back into the envelope. */
+export async function switchOffSupportAccess(): Promise<{
+  success: boolean;
+  error?: string;
+  code?: string;
+}> {
+  type Envelope = { success: boolean; error?: string; code?: string };
+  return ipcOrHttp<Envelope>(
+    async () => ({ success: false, error: WEB_ONLY }),
+    async () => {
+      try {
+        // `.strict()` empty-body schema: send `{}`, never no body.
+        const body: SwitchOffSupportAccessPayload = {};
+        return await requestJson<Envelope>("/api/support-access/switch-off", {
+          method: "POST",
+          body,
+        });
+      } catch (err) {
+        const details = (err as { details?: Envelope } | null)?.details;
+        return {
+          success: false,
+          error: messageFrom(
+            details?.error ?? err,
+            "Failed to switch off support access",
+          ),
+          ...(typeof details?.code === "string" ? { code: details.code } : {}),
+        };
+      }
+    },
   );
 }
 
@@ -8371,6 +8439,12 @@ export type AdminTenant = {
   created_at: string;
   user_count: number;
   last_activity: string | null;
+  /**
+   * LIRA-411 — the shop's support key at a glance. Optional: a backend that
+   * predates the support-key routes does not send it, and the row then reads
+   * as "Off" rather than failing.
+   */
+  supportAccess?: SupportAccessSummary;
 };
 
 /** Derived from `createTenantSchema` (rule 21) — includes the optional
@@ -8640,6 +8714,134 @@ export async function adminListTenants(): Promise<AdminTenant[]> {
   }>("/api/admin/tenants");
   if (!res.success) throw new Error(res.error || "Failed to load tenants");
   return res.data?.tenants ?? [];
+}
+
+// ── LIRA-411 — a shop's read-only support key (contracts/admin-support-keys.md)
+//
+// Web-only like the rest of the control plane. Response types come from the
+// core schemas (rule 21). The routes answer HTTP 200 envelopes
+// (`{ success, data?, error?, code? }`), but a 4xx (role/auth, or a router
+// that answers refusals with 4xx like the trial actions) makes `requestJson`
+// throw a plain `{ status, message, details }` object — both are turned into
+// a `SupportKeyActionError` carrying the server's `code`, so the panel can
+// word SHOP_INACTIVE / NO_WEB_SHOP / NO_ACTIVE_KEY itself.
+
+/** A refused or failed support-key call. `code` is the server's refusal code
+ *  when it sent one (e.g. `NO_ACTIVE_KEY`). */
+export class SupportKeyActionError extends Error {
+  readonly code: string | null;
+  constructor(message: string, code: string | null) {
+    super(message);
+    this.name = "SupportKeyActionError";
+    this.code = code;
+  }
+}
+
+type SupportKeyEnvelope<T> = {
+  success: boolean;
+  data?: T;
+  error?: unknown;
+  code?: string;
+};
+
+/**
+ * One support-key call. Resolves with the envelope only when
+ * `success: true`; every refusal — 200 envelope or thrown 4xx — becomes a
+ * `SupportKeyActionError` with the server's code.
+ */
+async function supportKeyCall<T>(
+  tenantId: number,
+  suffix: "" | "/renew" | "/revoke",
+  method: "GET" | "POST",
+  fallback: string,
+): Promise<SupportKeyEnvelope<T>> {
+  const path = `/api/admin/tenants/${tenantId}/support-key${suffix}`;
+  let res: SupportKeyEnvelope<T>;
+  try {
+    // The POST routes validate an empty `.strict()` body: send `{}` rather
+    // than no body, so the validator never sees `undefined`.
+    const body: SupportKeyEmptyBodyPayload = {};
+    res = await requestJson<SupportKeyEnvelope<T>>(
+      path,
+      method === "POST" ? { method, body } : undefined,
+    );
+  } catch (err) {
+    const details = (err as { details?: SupportKeyEnvelope<T> } | null)
+      ?.details;
+    throw new SupportKeyActionError(
+      messageFrom(details?.error ?? err, fallback),
+      typeof details?.code === "string" ? details.code : null,
+    );
+  }
+  if (!res.success) {
+    throw new SupportKeyActionError(
+      messageFrom(res.error, fallback),
+      typeof res.code === "string" ? res.code : null,
+    );
+  }
+  return res;
+}
+
+/** As `supportKeyCall`, for routes whose `data` the caller needs. */
+async function supportKeyData<T>(
+  tenantId: number,
+  suffix: "" | "/renew",
+  method: "GET" | "POST",
+  fallback: string,
+): Promise<T> {
+  const res = await supportKeyCall<T>(tenantId, suffix, method, fallback);
+  if (res.data === undefined) throw new SupportKeyActionError(fallback, null);
+  return res.data;
+}
+
+/** GET — status, dates and the 50 newest calls. Never contains the key. */
+export async function adminGetSupportKey(
+  tenantId: number,
+): Promise<SupportKeyAdminStatus> {
+  assertWebOnly("Reading support access");
+  return supportKeyData<SupportKeyAdminStatus>(
+    tenantId,
+    "",
+    "GET",
+    "Failed to load support access",
+  );
+}
+
+/** POST — turn on: mints a 30-day key, replacing any active one. The full
+ *  key is in this response ONLY; the caller must not cache it. */
+export async function adminCreateSupportKey(
+  tenantId: number,
+): Promise<SupportKeyCreated> {
+  assertWebOnly("Turning on support access");
+  return supportKeyData<SupportKeyCreated>(
+    tenantId,
+    "",
+    "POST",
+    "Failed to turn on support access",
+  );
+}
+
+export async function adminRenewSupportKey(
+  tenantId: number,
+): Promise<SupportKeyRenewed> {
+  assertWebOnly("Renewing support access");
+  return supportKeyData<SupportKeyRenewed>(
+    tenantId,
+    "/renew",
+    "POST",
+    "Failed to renew support access",
+  );
+}
+
+export async function adminRevokeSupportKey(tenantId: number): Promise<void> {
+  assertWebOnly("Revoking support access");
+  // Revoke answers `data: {}`; only `success` matters.
+  await supportKeyCall<unknown>(
+    tenantId,
+    "/revoke",
+    "POST",
+    "Failed to revoke support access",
+  );
 }
 
 export async function adminCreateTenant(

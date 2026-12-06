@@ -31,6 +31,9 @@ export const MAP_EXCLUDED_TABLES: readonly string[] = [
   "sync_errors",
   // LIRA-377: platform-only, keyed by target_tenant_id (no tenant_id column).
   "shop_restores",
+  // LIRA-411: platform-only support keys, keyed by target_tenant_id.
+  "support_keys",
+  "support_key_calls",
 ];
 
 /** Every id-range table whose rows the manifest cross-checks (N5). */

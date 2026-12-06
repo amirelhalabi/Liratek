@@ -392,6 +392,45 @@ CREATE INDEX IF NOT EXISTS idx_shop_restores_target
 CREATE UNIQUE INDEX IF NOT EXISTS idx_shop_restores_one_open
     ON shop_restores(target_tenant_id) WHERE status IN ('prepared', 'running');
 
+-- v237 (LIRA-411): read-only support keys + the record of every call made
+-- with one. PLATFORM-level like shop_restores (target_tenant_id, not
+-- tenant_id); only sha256 of the secret is stored.
+CREATE TABLE IF NOT EXISTS support_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    key_id TEXT NOT NULL UNIQUE,
+    key_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'revoked', 'switched_off')),
+    expires_at TEXT NOT NULL,
+    created_by INTEGER NOT NULL,
+    renewed_at TEXT,
+    ended_at TEXT,
+    ended_by_kind TEXT CHECK (ended_by_kind IS NULL OR ended_by_kind IN ('superadmin', 'shop_admin', 'replaced')),
+    ended_by_user_id INTEGER,
+    last_used_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_support_keys_one_active
+    ON support_keys(target_tenant_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_support_keys_target
+    ON support_keys(target_tenant_id, id DESC);
+CREATE TABLE IF NOT EXISTS support_key_calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    support_key_id INTEGER NOT NULL REFERENCES support_keys(id) ON DELETE CASCADE,
+    target_tenant_id INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    allowed INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+    refusal_code TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_support_key_calls_target
+    ON support_key_calls(target_tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_support_key_calls_key
+    ON support_key_calls(support_key_id, created_at DESC);
+
 -- Sessions (for unified session management across Electron and Web)
 -- NOTE: token is random-unique already; tenant_id is just added (denormalized
 -- from user) — not part of any constraint.
@@ -3402,4 +3441,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v235 (LIRA-404): no EUR exchange_rates row (removed from the seed above).
     (235, 'eur_rate_from_feed'),
     -- v236 (LIRA-410): idx_loto_settlements_date, declared above with loto_settlements.
-    (236, 'loto_settlements_date_index_everywhere');
+    (236, 'loto_settlements_date_index_everywhere'),
+    -- v237 (LIRA-411) adds support_keys + support_key_calls, declared above.
+    (237, 'support_keys');
