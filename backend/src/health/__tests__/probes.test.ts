@@ -176,6 +176,43 @@ describe("domain (T019)", () => {
     expect(ua).toMatch(/^LiraTek-HealthCheck\//);
   });
 
+  // rdap.org is a shared public proxy that answered 429 from Fly
+  // (2026-12-06), so the probe asks the TLD's own registry, found through
+  // IANA's RDAP bootstrap file, and keeps rdap.org only as the fallback.
+  it("asks the registry named by IANA's bootstrap, not rdap.org", async () => {
+    const calls: Call[] = [];
+    const r = await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(
+        fakeFetch(
+          {
+            "https://data.iana.org/rdap/dns.json": [200, { services: [[["com"], ["https://rdap.example/"]], [["store", "shop"], ["https://rdap.gmoregistry.net/rdap/"]]] }],
+            "https://rdap.gmoregistry.net/rdap/domain/liratek.shop": [200, rdap],
+            "https://rdap.org/": [429, {}],
+          },
+          calls,
+        ),
+      ),
+    );
+    expect(r.value.daysLeft).toBe(60);
+    expect(calls.some((c) => c.url.startsWith("https://rdap.org/"))).toBe(false);
+  });
+
+  it("falls back to rdap.org when the bootstrap has no entry for the TLD", async () => {
+    const calls: Call[] = [];
+    await createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
+      ctx(
+        fakeFetch(
+          {
+            "https://data.iana.org/rdap/dns.json": [200, { services: [[["com"], ["https://rdap.example/"]]] }],
+            "https://rdap.org/domain/liratek.shop": [200, rdap],
+          },
+          calls,
+        ),
+      ),
+    );
+    expect(calls.map((c) => c.url)).toContain("https://rdap.org/domain/liratek.shop");
+  });
+
   it("RDAP without an expiration event is 'unexpected'", async () => {
     await expect(
       createDomainProbe({ resolve: resolveAll, sampleTenantSlug: () => null })(
