@@ -81,9 +81,11 @@ jest.mock("@liratek/ui", () => {
     ),
     MultiPaymentInput: (p: {
       onChange: (l: PaymentLine[]) => void;
-      onReturnChange?: (l: PaymentLine[]) => void;
-      onKeptChange?: (k: { usd: number; lbp: number } | null) => void;
-      onExchangeRateChange?: (r: number) => void;
+      change?: {
+        onReturn?: (l: PaymentLine[]) => void;
+        onKept?: (k: { usd: number; lbp: number } | null) => void;
+      };
+      rate?: { onChange?: (r: number) => void };
       onWaiveRemaining?: (
         amount: number,
         byCcy: Array<{ currency: string; amount: number }>,
@@ -95,17 +97,17 @@ jest.mock("@liratek/ui", () => {
           type="button"
           onClick={() => {
             p.onChange(stubLines);
-            p.onReturnChange?.(stubReturn);
+            p.change?.onReturn?.(stubReturn);
           }}
         >
           stub-pay
         </button>
-        <button type="button" onClick={() => p.onExchangeRateChange?.(87000)}>
+        <button type="button" onClick={() => p.rate?.onChange?.(87000)}>
           stub-type-rate
         </button>
         <button
           type="button"
-          onClick={() => p.onKeptChange?.({ usd: 0, lbp: 20000 })}
+          onClick={() => p.change?.onKept?.({ usd: 0, lbp: 20000 })}
         >
           stub-keep
         </button>
@@ -256,7 +258,9 @@ async function sellSteps() {
 }
 
 async function prizeSteps() {
-  fireEvent.click(screen.getByRole("button", { name: tx("tabs.cashPrize", "Cash Prize") }));
+  fireEvent.click(
+    screen.getByRole("button", { name: tx("tabs.cashPrize", "Cash Prize") }),
+  );
   fireEvent.change(screen.getByTestId("amount"), {
     target: { value: "250000" },
   });
@@ -267,7 +271,9 @@ async function prizeSteps() {
     { target: { value: "A-123" } },
   );
   fireEvent.click(
-    screen.getByRole("button", { name: tx("prize.submit", "Record Cash Prize") }),
+    screen.getByRole("button", {
+      name: tx("prize.submit", "Record Cash Prize"),
+    }),
   );
 }
 
@@ -395,7 +401,9 @@ const SCENARIOS: Scenario[] = [
     screen: "page",
     run: async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: tx("header.checkpoint", "Checkpoint") }),
+        screen.getByRole("button", {
+          name: tx("header.checkpoint", "Checkpoint"),
+        }),
       );
       await waitFor(() =>
         expect(mockApi.loto.checkpoint.create).toHaveBeenCalled(),
@@ -423,14 +431,20 @@ function resetMocks() {
   l.sell.mockResolvedValue({ success: true, ticket: { id: 1 } });
   l.getUncheckpointed.mockResolvedValue({ success: true, tickets: [{}] });
   l.cashPrize.create.mockResolvedValue({ success: true });
-  l.cashPrize.getTotalUnreimbursed.mockResolvedValue({ success: true, total: 0 });
+  l.cashPrize.getTotalUnreimbursed.mockResolvedValue({
+    success: true,
+    total: 0,
+  });
   l.cashPrize.getUnreimbursed.mockResolvedValue({ success: true, prizes: [] });
   l.checkpoint.getLast.mockResolvedValue({
     success: true,
     checkpoint: { period_end: "2026-10-01" },
   });
   l.checkpoint.create.mockResolvedValue({ success: true });
-  l.checkpoint.getUnsettled.mockResolvedValue({ success: true, checkpoints: [] });
+  l.checkpoint.getUnsettled.mockResolvedValue({
+    success: true,
+    checkpoints: [],
+  });
   l.checkpoint.settle.mockResolvedValue({ success: true });
   l.checkpoint.settleBatch.mockResolvedValue({ success: true });
   l.checkpoint.createScheduled.mockResolvedValue({ success: true });

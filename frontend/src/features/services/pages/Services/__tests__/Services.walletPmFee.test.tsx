@@ -47,10 +47,10 @@ jest.mock("@liratek/ui", () => ({
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
     totals?: { amount: number; currency: string }[];
-    providerFee?: number;
+    fees?: { provider?: number };
   }) => {
     mockSeen.total = props.totals?.[0]?.amount;
-    mockSeen.providerFee = props.providerFee;
+    mockSeen.providerFee = props.fees?.provider;
     return (
       <div data-testid="stub-multi-payment-input">
         <button

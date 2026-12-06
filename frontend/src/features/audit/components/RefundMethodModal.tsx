@@ -76,7 +76,7 @@ export interface RefundMethodModalProps {
    * (the sale's/transaction's own recorded rate, or the day's rate when
    * nothing was recorded — see `bookedRateSource`). No longer cosmetic: it
    * seeds MultiPaymentInput's own editable rate field
-   * (`onExchangeRateChange`/`onRateChange`), which now drives BOTH the
+   * (`rate.onChange`/`rate.onTyped`), which now drives BOTH the
    * account-reduction math upstream (via this modal's own `onRateChange`
    * prop below) and the value-based currency-mix matching that replaced the
    * old per-currency equality check (`validateRefundValue`,
@@ -96,7 +96,7 @@ export interface RefundMethodModalProps {
    *  callers — never hardcoded inside the note itself. */
   entityLabel?: "sale" | "transaction";
   /** LIRA-236 — fires whenever the operator EDITS the rate field (never on
-   *  mount/prop-resync — mirrors MultiPaymentInput's own `onRateChange`).
+   *  mount/prop-resync — mirrors MultiPaymentInput's own `rate.onTyped`).
    *  A session-refund caller uses this to debounce a re-preview at the new
    *  rate (account reduction + remainder legs). Omitted by a caller with
    *  nothing rate-dependent to re-fetch. */
@@ -288,13 +288,13 @@ export function RefundMethodModal({
   const [unitFlags, setUnitFlags] = useState<Record<number, UnitFlagState>>({});
   // LIRA-236 — the popup's CURRENT rate, mirroring MultiPaymentInput's own
   // effective rate (seeded from `exchangeRate`, the caller's `bookedRate`;
-  // kept in sync via `onExchangeRateChange` below, which MPI fires on mount,
-  // on every user edit, AND whenever its own `exchangeRate` prop resyncs —
+  // kept in sync via `rate.onChange` below, which MPI fires on mount,
+  // on every user edit, AND whenever its own `rate.value` prop resyncs —
   // see MultiPaymentInput.tsx). Used for value-based matching and forwarded
   // on confirm.
   const [currentRate, setCurrentRate] = useState<number>(exchangeRate);
   // LIRA-236 F2 — true once the operator has GENUINELY edited the rate field
-  // (mirrors MPI's own `onRateChange` contract: never fires on mount/prop
+  // (mirrors MPI's own `rate.onTyped` contract: never fires on mount/prop
   // resync). A ref, not state: it only gates a value read inside
   // `handleConfirm`'s click handler, never something the render needs to
   // react to. Comparing `currentRate` against the caller's live `exchangeRate`
@@ -487,49 +487,56 @@ export function RefundMethodModal({
               currency: defaults[0]?.currencyCode ?? "USD",
               totalAmountCurrency: defaults[0]?.currencyCode ?? "USD",
               totals,
-              initialLines,
+              prefill: { lines: initialLines },
               onChange: setCurrentLines,
               paymentMethods,
               currencies: [
                 { code: "USD", symbol: "$" },
                 { code: "LBP", symbol: "LBP" },
               ],
-              exchangeRate,
-              // LIRA-236 — `onExchangeRateChange` mirrors MPI's effective
-              // rate into `currentRate` unconditionally (fires on mount, on
-              // every edit, and whenever MPI's own `exchangeRate` prop
-              // resyncs); `onRateChange` fires ONLY on a genuine operator
-              // edit (never on mount) and is the one forwarded to the
-              // caller's own `onRateChange` prop, so a session-refund caller
-              // re-previews only when the operator actually typed a new
-              // rate, not once redundantly on open.
-              onExchangeRateChange: setCurrentRate,
-              onRateChange: (rate: number) => {
-                rateWasTouchedRef.current = true;
-                setCurrentRate(rate);
-                onRateChange?.(rate);
+              rate: {
+                value: exchangeRate,
+                // LIRA-236 — `rate.onChange` mirrors MPI's effective rate
+                // into `currentRate` unconditionally (fires on mount, on
+                // every edit, and whenever MPI's own `rate.value` prop
+                // resyncs); `rate.onTyped` fires ONLY on a genuine operator
+                // edit (never on mount) and is the one forwarded to the
+                // caller's own `onRateChange` prop, so a session-refund
+                // caller re-previews only when the operator actually typed a
+                // new rate, not once redundantly on open.
+                onChange: setCurrentRate,
+                onTyped: (rate: number) => {
+                  rateWasTouchedRef.current = true;
+                  setCurrentRate(rate);
+                  onRateChange?.(rate);
+                },
               },
               showDiscount: false,
-              showPmFee: false,
               // A refund's lines are money the shop hands BACK, not money
               // the customer paid (production test 2026-10-07).
-              paidLabel: fromCustomer
-                ? t("refundModal.customerPaysBack")
-                : t("refundModal.handBack"),
+              labels: {
+                paid: fromCustomer
+                  ? t("refundModal.customerPaysBack")
+                  : t("refundModal.handBack"),
+              },
               // Refund kept change — the shop hands money OUT, and only a
               // caller that may keep change wires the report (opt-in).
               ...(keptEligible || addedEligible
                 ? { payer: "payout" as const }
                 : {}),
-              ...(keptEligible ? { onKeptChange: setKeptFromMpi } : {}),
+              ...(keptEligible ? { change: { onKept: setKeptFromMpi } } : {}),
               // LIRA-342 — "+ Customer gives change" (the LIRA-336 optional
               // section): what the customer hands back raises "Shop pays".
               ...(addedEligible
                 ? {
-                    onAddedChange: (
-                      next: { usd: number; lbp: number } | null,
-                    ) =>
-                      setAdded(next ? { usd: next.usd, lbp: next.lbp } : null),
+                    payout: {
+                      onAddedChange: (
+                        next: { usd: number; lbp: number } | null,
+                      ) =>
+                        setAdded(
+                          next ? { usd: next.usd, lbp: next.lbp } : null,
+                        ),
+                    },
                     counterFlow: {
                       label: tp("counterFlow.customerGivesChange"),
                       optional: true,

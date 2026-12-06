@@ -22,7 +22,12 @@ import { HoldMoneyPickupSheet } from "../HoldMoneyPickupSheet";
 
 type KeptCb =
   | ((
-      k: { usd: number; lbp: number; exactUsd: number; exactLbp: number } | null,
+      k: {
+        usd: number;
+        lbp: number;
+        exactUsd: number;
+        exactLbp: number;
+      } | null,
     ) => void)
   | undefined;
 
@@ -32,8 +37,7 @@ interface CapturedProps {
   currency?: string;
   totalAmountCurrency?: string;
   onChange?: (lines: unknown[]) => void;
-  onKeptChange?: KeptCb;
-  onReturnChange?: unknown;
+  change?: { onKept?: KeptCb; onReturn?: unknown };
 }
 
 const mockCaptured: { props: CapturedProps | null } = { props: null };
@@ -80,7 +84,12 @@ jest.mock("@/hooks/useSellRate", () => ({
 
 jest.mock("@/utils/logger", () => ({
   __esModule: true,
-  default: { error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() },
+  default: {
+    error: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    debug: jest.fn(),
+  },
 }));
 
 function renderSheet(remaining_usd: number, remaining_lbp: number) {
@@ -110,8 +119,8 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
     renderSheet(50.12, 0);
     const p = mockCaptured.props!;
     expect(p.payer).toBe("payout");
-    expect(p.onReturnChange).toBeUndefined();
-    expect(typeof p.onKeptChange).toBe("function");
+    expect(p.change?.onReturn).toBeUndefined();
+    expect(typeof p.change?.onKept).toBe("function");
     expect(p.totalAmountCurrency).toBe("USD");
   });
 
@@ -121,7 +130,7 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 50 },
       ]);
-      mockCaptured.props!.onKeptChange!({
+      mockCaptured.props!.change?.onKept!({
         usd: 0.12,
         lbp: 0,
         exactUsd: 0.12,
@@ -147,7 +156,7 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "LBP", amount: 1_000_000 },
       ]);
-      mockCaptured.props!.onKeptChange!({
+      mockCaptured.props!.change?.onKept!({
         usd: 0,
         lbp: 50_000,
         exactUsd: 0,
@@ -168,7 +177,7 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
   describe("two-currency pickup", () => {
     it("does not wire MultiPaymentInput's one-currency, capped onKeptChange", () => {
       renderSheet(50, 1_000_000);
-      expect(mockCaptured.props!.onKeptChange).toBeUndefined();
+      expect(mockCaptured.props!.change?.onKept).toBeUndefined();
     });
 
     it("owner example: held $50 + 1,000,000 LBP, hands $50 + 950,000 LBP → sends kept_change_lbp 50,000 and shows it", async () => {
@@ -243,7 +252,12 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
     it("ignores a stale one-currency kept figure once both currencies are returned", async () => {
       const view = renderSheet(50.12, 0);
       act(() => {
-        mockCaptured.props!.onKeptChange!({ usd: 0.12, lbp: 0, exactUsd: 0.12, exactLbp: 0 });
+        mockCaptured.props!.change?.onKept!({
+          usd: 0.12,
+          lbp: 0,
+          exactUsd: 0.12,
+          exactLbp: 0,
+        });
       });
       // Not reachable from the UI clamp (max = remaining), so remount with a
       // two-currency hold instead and confirm nothing leaks across.
@@ -268,7 +282,7 @@ describe("HoldMoneyPickupSheet — payout kept change", () => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 50 },
       ]);
-      mockCaptured.props!.onKeptChange!(null);
+      mockCaptured.props!.change?.onKept!(null);
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());

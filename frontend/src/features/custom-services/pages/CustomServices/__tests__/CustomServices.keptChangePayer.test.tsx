@@ -126,7 +126,7 @@ jest.mock("@liratek/ui", () => {
     // change" action ($1 kept), exactly the shape onKeptChange emits.
     MultiPaymentInput: (props: {
       payer?: string;
-      onKeptChange?: (k: { usd: number; lbp: number } | null) => void;
+      change?: { onKept?: (k: { usd: number; lbp: number } | null) => void };
     }) => {
       mockPaymentProps.push(props as Record<string, unknown>);
       return (
@@ -134,7 +134,7 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             data-testid="keep-one-dollar"
-            onClick={() => props.onKeptChange?.({ usd: 1, lbp: 0 })}
+            onClick={() => props.change?.onKept?.({ usd: 1, lbp: 0 })}
           >
             keep $1
           </button>
@@ -276,7 +276,11 @@ describe("CustomServices — kept change wiring (G42)", () => {
     fillCostAndPrice("3", "5");
     // The item sheet offers no "keep change" (an unwired onKeptChange hides it).
     expect(
-      mockPaymentProps[mockPaymentProps.length - 1].onKeptChange,
+      (
+        mockPaymentProps[mockPaymentProps.length - 1].change as
+          | { onKept?: unknown }
+          | undefined
+      )?.onKept,
     ).toBeUndefined();
     fireEvent.click(screen.getByTestId("keep-one-dollar"));
     // The basket owns kept change — the item preview stays price − cost.

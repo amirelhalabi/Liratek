@@ -620,7 +620,7 @@ export default function CheckoutModal({
       setExtraAutofilled(false);
     }
   }, [paymentLinesKey, roundUpSuggestion, lineMode, extra, extraAutofilled]);
-  // Change/return legs from MultiPaymentInput. cashOnlyReturn={true} below
+  // Change/return legs from MultiPaymentInput. change.cashOnly below
   // guarantees every leg here is CASH (see the prop on the element), so this
   // is the same value the old changeGivenUSD/LBP state used to hold — just
   // derived instead of tracked, since MultiPaymentInput owns the return UI
@@ -1357,36 +1357,47 @@ export default function CheckoutModal({
                     totals={allTotals}
                     currency={totalCurrency}
                     totalAmountCurrency={totalCurrency}
-                    {...(draftInitialLines
-                      ? { initialLines: draftInitialLines }
-                      : {})}
+                    prefill={{
+                      ...(draftInitialLines
+                        ? { lines: draftInitialLines }
+                        : {}),
+                      ...(initialMethod ? { method: initialMethod } : {}),
+                    }}
                     onChange={setPaymentLines}
-                    onReturnChange={setReturnLines}
                     // The customer pays the shop: kept change is shop
                     // profit (docs/FEATURE_GUIDE.md §4.1).
                     payer="customer"
-                    // Kept change is not offered when the job goes into a
-                    // session basket: that save ignores it (owner
-                    // 2026-10-13) — the session checkout keeps change.
-                    {...(allowKeepChange && !addsToSessionBasket
-                      ? { onKeptChange: setKeptChange }
-                      : {})}
-                    requiresClientForDebt={true}
-                    hasClient={canCreateDebt}
-                    // Sale (charge flow): shortfall → client debt.
-                    // canCreateDebt already enforces the name+phone /
-                    // existing-client-with-phone rule.
-                    autoDebtRemainder={canCreateDebt}
+                    change={{
+                      onReturn: setReturnLines,
+                      // Kept change is not offered when the job goes into a
+                      // session basket: that save ignores it (owner
+                      // 2026-10-13) — the session checkout keeps change.
+                      ...(allowKeepChange && !addsToSessionBasket
+                        ? { onKept: setKeptChange }
+                        : {}),
+                      smartSplit: !isLbpTotal,
+                      cashOnly: true,
+                    }}
+                    client={{
+                      requiredForDebt: true,
+                      known: canCreateDebt,
+                      // Sale (charge flow): shortfall → client debt.
+                      // canCreateDebt already enforces the name+phone /
+                      // existing-client-with-phone rule.
+                      autoDebtRemainder: canCreateDebt,
+                      id: selectedClient?.id ?? null,
+                      fetchVouchers: fetchClientVouchers,
+                    }}
                     paymentMethods={effectivePaymentMethods}
-                    lineFees={
-                      allowLineFees && !forPartner && !addsToSessionBasket
-                    }
+                    fees={{
+                      lineFees:
+                        allowLineFees && !forPartner && !addsToSessionBasket,
+                    }}
                     currencies={[
                       { code: "USD", symbol: "$" },
                       { code: "LBP", symbol: "LBP" },
                     ]}
-                    exchangeRate={exchangeRate}
-                    onRateChange={handleRateChange}
+                    rate={{ value: exchangeRate, onTyped: handleRateChange }}
                     showDiscount={false}
                     // LIRA-318: the one Discount line, under "Total Amount".
                     // `totals` stay net of it; the payment line follows it.
@@ -1417,8 +1428,6 @@ export default function CheckoutModal({
                       </DiscountLine>
                     }
                     totalBeforeDiscount={grossTotals}
-                    smartSplitOverpay={!isLbpTotal}
-                    cashOnlyReturn={true}
                     // Owner 2026-10-13: change not handed back goes on the
                     // client's account when one is picked (name + phone);
                     // otherwise it is kept as profit, as before. Never for
@@ -1446,9 +1455,6 @@ export default function CheckoutModal({
                         }
                       : {})}
                     label={t("checkout.payment")}
-                    {...(initialMethod ? { initialMethod } : {})}
-                    clientId={selectedClient?.id ?? null}
-                    fetchClientVouchers={fetchClientVouchers}
                   />
 
                   {!debtPaymentEnabled &&

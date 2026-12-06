@@ -68,10 +68,10 @@ jest.mock("@liratek/ui", () => ({
   // component fires onExchangeRateChange on mount AND on every edit).
   MultiPaymentInput: ({
     onChange,
-    onExchangeRateChange,
+    rate,
   }: {
     onChange: (lines: unknown[]) => void;
-    onExchangeRateChange?: (rate: number) => void;
+    rate?: { onChange?: (rate: number) => void };
   }) => (
     <div data-testid="stub-multi-payment-input">
       <button
@@ -84,11 +84,11 @@ jest.mock("@liratek/ui", () => ({
       />
       <button
         data-testid="mpi-edit-rate-91000"
-        onClick={() => onExchangeRateChange?.(91000)}
+        onClick={() => rate?.onChange?.(91000)}
       />
       <button
         data-testid="mpi-edit-rate-zero"
-        onClick={() => onExchangeRateChange?.(0)}
+        onClick={() => rate?.onChange?.(0)}
       />
     </div>
   ),

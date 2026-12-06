@@ -11,7 +11,7 @@ interface VoucherListRow {
 
 /**
  * Fetch a client's redeemable (pending, non-expired) vouchers.
- * Passed to MultiPaymentInput's `fetchClientVouchers` prop so the payment form
+ * Passed to MultiPaymentInput's `client.fetchVouchers` prop so the payment form
  * can offer the client's gift cards directly instead of asking staff for a code.
  *
  * Goes through the dual-mode adapter (`vouchersGetAll` → `ipcOrHttp`), so it

@@ -46,15 +46,15 @@ jest.mock("@liratek/ui", () => {
     useApi: () => mockApi,
     MultiPaymentInput: (props: {
       totals: Money[];
-      exchangeRate: number;
+      rate?: { value?: number };
       onChange: (
         lines: { method: string; currencyCode: string; amount: number }[],
       ) => void;
     }) => {
-      mockRateProps.push(props.exchangeRate);
+      mockRateProps.push(props.rate?.value as number);
       return (
         <div data-testid="mock-multi-payment-input">
-          <span data-testid="mpi-rate">{props.exchangeRate}</span>
+          <span data-testid="mpi-rate">{props.rate?.value}</span>
           <button
             onClick={() =>
               props.onChange(

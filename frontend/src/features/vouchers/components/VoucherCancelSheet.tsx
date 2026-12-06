@@ -171,21 +171,22 @@ export function VoucherCancelSheet({
                         ? [{ amount: cashLbp, currency: "LBP" }]
                         : []),
                     ]}
-                    side="buy"
                     payer="payout"
                     currency={payoutCurrency}
                     totalAmountCurrency={payoutCurrency}
                     onChange={setPaymentLines}
                     showDiscount={false}
-                    showPmFee={false}
                     paymentMethods={allowedMethods}
                     currencies={[
                       { code: "USD", symbol: "$" },
                       { code: "LBP", symbol: "LBP" },
                     ]}
-                    exchangeRate={buyRate}
-                    onExchangeRateChange={setEffectiveRate}
-                    paidLabel={t("cancel.handBack")}
+                    rate={{
+                      value: buyRate,
+                      onChange: setEffectiveRate,
+                      side: "buy",
+                    }}
+                    labels={{ paid: t("cancel.handBack") }}
                   />
                 </div>
               )}

@@ -91,14 +91,15 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
         totalAmountCurrency="USD"
         paymentMethods={CASH_ONLY}
         currencies={CURRENCIES}
-        exchangeRate={89_500}
+        rate={{ value: 89_500 }}
+        change={{ cashOnly: true, onKept: o.onKeptChange ?? jest.fn() }}
+        payout={{
+          onRoundUp: o.onRoundUpChange ?? jest.fn(),
+          ...(o.onAddedChange ? { onAddedChange: o.onAddedChange } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={o.onMainChange ?? jest.fn()}
         payer="payout"
-        onRoundUpChange={o.onRoundUpChange ?? jest.fn()}
-        onKeptChange={o.onKeptChange ?? jest.fn()}
-        {...(o.onAddedChange ? { onAddedChange: o.onAddedChange } : {})}
         counterFlow={{
           label: "Customer pays",
           totalAmount: o.cfTotal ?? 0,
@@ -297,7 +298,7 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
           totalAmountCurrency="USD"
           paymentMethods={CASH_ONLY}
           currencies={CURRENCIES}
-          exchangeRate={89_500}
+          rate={{ value: 89_500 }}
           showDiscount={false}
           onChange={jest.fn()}
           payer="payout"
@@ -323,13 +324,12 @@ describe("MultiPaymentInput.addedChange (LIRA-336)", () => {
           totalAmountCurrency="LBP"
           paymentMethods={CASH_ONLY}
           currencies={CURRENCIES}
-          exchangeRate={89_500}
+          rate={{ value: 89_500 }}
+          change={{ onKept: jest.fn() }}
+          payout={{ onRoundUp: jest.fn(), onAddedChange: onAddedChange }}
           showDiscount={false}
           onChange={onMainChange}
           payer="payout"
-          onRoundUpChange={jest.fn()}
-          onKeptChange={jest.fn()}
-          onAddedChange={onAddedChange}
           counterFlow={{
             label: "Customer pays",
             totalAmount: 100,
@@ -459,9 +459,9 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
+        change={{ onReturn: onReturn }}
         onChange={onLines}
-        onReturnChange={onReturn}
         onDiscountChange={jest.fn()}
         onExtraChange={onExtra}
         {...props}
@@ -551,7 +551,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
         totalAmountCurrency: "USD",
         paymentMethods: PAYMENT_METHODS,
         currencies: CURRENCIES,
-        exchangeRate: 89_000,
+        rate: { value: 89_000 },
         onChange: jest.fn(),
         onDiscountChange: jest.fn(),
       };
@@ -638,7 +638,7 @@ describe("MultiPaymentInput.autoExtra (LIRA-334)", () => {
           totalAmountCurrency="USD"
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          rate={{ value: 89_000 }}
           onChange={jest.fn()}
           onDiscountChange={jest.fn()}
         />,
@@ -731,13 +731,13 @@ describe("MultiPaymentInput.autoKeepChange", () => {
         currency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={80_000}
+        rate={{ value: 80_000 }}
+        change={{
+          ...(opts.onReturnChange ? { onReturn: opts.onReturnChange } : {}),
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
         showDiscount={false}
         onChange={jest.fn()}
-        {...(opts.onReturnChange
-          ? { onReturnChange: opts.onReturnChange }
-          : {})}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
       />,
     );
     pay("6");
@@ -790,11 +790,10 @@ describe("MultiPaymentInput.autoKeepChange", () => {
           currency="USD"
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          rate={{ value: 89_000 }}
+          change={{ onReturn: onReturnChange, onKept: onKeptChange }}
           showDiscount={false}
           onChange={jest.fn()}
-          onReturnChange={onReturnChange}
-          onKeptChange={onKeptChange}
         />,
       );
       pay("50");
@@ -868,11 +867,10 @@ describe("MultiPaymentInput.autoKeepChange", () => {
             currency={currency}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={89_000}
+            rate={{ value: 89_000 }}
+            change={{ smartSplit: smart, onKept: onKeptChange }}
             showDiscount={false}
-            smartSplitOverpay={smart}
             onChange={jest.fn()}
-            onKeptChange={onKeptChange}
           />,
         );
         pay(tender);
@@ -917,12 +915,11 @@ describe("MultiPaymentInput.autoKeepChange", () => {
           totalAmountCurrency="USD"
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          payer="payout"
+          rate={{ value: 89_000 }}
+          change={{ cashOnly: true, onKept: onKeptChange }}
           showDiscount={false}
-          cashOnlyReturn={true}
-          direction="payout"
           onChange={jest.fn()}
-          onKeptChange={onKeptChange}
         />,
       );
     }
@@ -1026,16 +1023,16 @@ describe("MultiPaymentInput.changeAutofill (LIRA-264)", () => {
         totalAmountCurrency={opts.currency}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        {...(opts.direction === "payout" ? { payer: "payout" as const } : {})}
+        rate={{ value: RATE }}
+        change={{
+          cashOnly: true,
+          ...(opts.smartSplitOverpay ? { smartSplit: true } : {}),
+          ...(opts.onReturnChange ? { onReturn: opts.onReturnChange } : {}),
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
-        {...(opts.direction ? { direction: opts.direction } : {})}
-        {...(opts.smartSplitOverpay ? { smartSplitOverpay: true } : {})}
-        {...(opts.onReturnChange
-          ? { onReturnChange: opts.onReturnChange }
-          : {})}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
       />,
     );
   }
@@ -1311,13 +1308,15 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           { code: "CUSTOMER_ACCOUNT", label: "Customer Account" },
         ]}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        rate={{ value: RATE }}
+        change={{
+          onReturn: o.onReturnChange,
+          ...(o.onKeptChange ? { onKept: o.onKeptChange } : {}),
+        }}
+        client={{ known: o.hasClient }}
         showDiscount={false}
-        hasClient={o.hasClient}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
-        onReturnChange={o.onReturnChange}
-        {...(o.onKeptChange ? { onKeptChange: o.onKeptChange } : {})}
       />
     );
   }
@@ -1421,9 +1420,9 @@ describe("MultiPaymentInput.compactChangeBox", () => {
             { code: "CUSTOMER_ACCOUNT", label: "Customer Account" },
           ]}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          client={{ known: true }}
           showDiscount={false}
-          hasClient={true}
           onChange={jest.fn()}
         />,
       );
@@ -1444,9 +1443,9 @@ describe("MultiPaymentInput.compactChangeBox", () => {
             { code: "CUSTOMER_ACCOUNT", label: "Customer Account" },
           ]}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          client={{ known: true }}
           showDiscount={false}
-          hasClient={true}
           onChange={jest.fn()}
         />,
       );
@@ -1466,12 +1465,11 @@ describe("MultiPaymentInput.compactChangeBox", () => {
           totalAmountCurrency="USD"
           paymentMethods={[{ code: "CASH", label: "Cash" }]}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          rate={{ value: 89_000 }}
+          change={{ cashOnly: true, onKept: onKeptChange }}
           showDiscount={false}
-          cashOnlyReturn={true}
           payer="payout"
           onChange={jest.fn()}
-          onKeptChange={onKeptChange}
         />,
       );
       fireEvent.change(amountInput(), { target: { value: "101" } });
@@ -1494,11 +1492,12 @@ describe("MultiPaymentInput.compactChangeBox", () => {
             { code: "WHISH", label: "Whish" },
           ]}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          fees={{ pm: { rate: 0.01 } }}
+          prefill={{
+            lines: [{ method: "WHISH", currencyCode: "USD", amount: 100 }],
+          }}
           showDiscount={false}
-          showPmFee={true}
-          pmFeeRate={0.01}
-          initialLines={[{ method: "WHISH", currencyCode: "USD", amount: 100 }]}
           onChange={jest.fn()}
         />,
       );
@@ -1555,8 +1554,8 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
-        hasClient={true}
+        rate={{ value: 90_000 }}
+        client={{ known: true }}
         onChange={onChange}
         {...extra}
       />
@@ -1606,21 +1605,22 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
       expect(screen.queryByLabelText("Discount")).toBeNull();
     });
 
-    it("Total Amount shows totalBeforeDiscount; the custom After row shows the net totals", () => {
+    // The `afterDiscountLabel` prop was removed (never passed by a screen):
+    // the After row always reads the default "After Discount".
+    it("Total Amount shows totalBeforeDiscount; the After row shows the net totals", () => {
       render(
         element(jest.fn(), {
           showDiscount: false,
           discountRow: pageForgiveRow,
           totals: usd(34),
           totalBeforeDiscount: usd(50),
-          afterDiscountLabel: "After Forgive",
         }),
       );
       const summary = screen.getByTestId("payment-summary");
       const totalRow = within(summary).getByText("Total Amount").parentElement!;
       expect(totalRow.textContent).toContain("$50.00");
       const after = screen.getByTestId("after-page-discount");
-      expect(after.textContent).toContain("After Forgive");
+      expect(after.textContent).toContain("After Discount");
       expect(after.textContent).toContain("$34.00");
     });
 
@@ -1638,27 +1638,8 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
   });
 
   describe("MultiPaymentInput — discountMovesPayment (LIRA-318)", () => {
-    it("false: the single line fills to the gross and stays there when the discount grows", () => {
-      const onChange = jest.fn<void, [PaymentLine[]]>();
-      const props: Partial<MpiProps> = {
-        showDiscount: false,
-        discountRow: pageForgiveRow,
-        totalBeforeDiscount: usd(50),
-        discountMovesPayment: false,
-      };
-      const { rerender } = render(
-        element(onChange, { ...props, totals: usd(50) }),
-      );
-      expect(lastLines(onChange)).toEqual([
-        expect.objectContaining({ currencyCode: "USD", amount: 50 }),
-      ]);
-      rerender(element(onChange, { ...props, totals: usd(30) }));
-      expect(lastLines(onChange)).toEqual([
-        expect.objectContaining({ currencyCode: "USD", amount: 50 }),
-      ]);
-      expect(amountInput().value.replace(/,/g, "")).toBe("50");
-    });
-
+    // The `false` case was removed with the `discountMovesPayment` prop
+    // (LIRA-372: no screen passed it any more). The line always follows.
     it("default (true): the single line follows the net total", () => {
       const onChange = jest.fn<void, [PaymentLine[]]>();
       const props: Partial<MpiProps> = {
@@ -1680,7 +1661,7 @@ describe("MultiPaymentInput.discountRow (LIRA-318)", () => {
   describe("MultiPaymentInput — owedLabel (LIRA-318)", () => {
     const base: Partial<MpiProps> = {
       showDiscount: false,
-      owedLabel: "Client will owe",
+      labels: { owed: "Client will owe" },
     };
 
     it("underpaid: the remaining row uses the label with what is left", () => {
@@ -1807,11 +1788,13 @@ describe("MultiPaymentInput.extraCurrencyLabel", () => {
         totalAmountCurrency="USD"
         paymentMethods={[{ code: "CASH", label: "Cash" }]}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
-        initialLines={[
-          { method: "CASH", currencyCode: "USD", amount: 26 },
-          { method: "CASH", currencyCode: "LBP", amount: 801_000 },
-        ]}
+        rate={{ value: 89_000 }}
+        prefill={{
+          lines: [
+            { method: "CASH", currencyCode: "USD", amount: 26 },
+            { method: "CASH", currencyCode: "LBP", amount: 801_000 },
+          ],
+        }}
         onChange={jest.fn()}
         onDiscountChange={jest.fn()}
         onExtraChange={jest.fn()}
@@ -1884,7 +1867,7 @@ describe("MultiPaymentInput.extraMode (LIRA-319)", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
         onChange={onLines}
         onDiscountChange={onDiscount}
         {...(withExtra ? { onExtraChange: onExtra } : {})}
@@ -2035,7 +2018,6 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
     fillKey?: number;
     onChange: jest.Mock<void, [PaymentLine[]]>;
     onReturnChange?: jest.Mock<void, [PaymentLine[]]>;
-    defaultReturnMethod?: string;
     unreturnedToAccount?: boolean;
   }) {
     return (
@@ -2045,16 +2027,14 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
-        showDiscount={false}
-        hasClient={true}
-        onChange={o.onChange}
-        onReturnChange={o.onReturnChange ?? jest.fn()}
-        {...(o.fillTotals ? { fillTotals: o.fillTotals } : {})}
-        {...(o.fillKey !== undefined ? { fillKey: o.fillKey } : {})}
-        {...(o.defaultReturnMethod
-          ? { defaultReturnMethod: o.defaultReturnMethod }
+        rate={{ value: 90_000 }}
+        change={{ onReturn: o.onReturnChange ?? jest.fn() }}
+        client={{ known: true }}
+        {...(o.fillTotals && o.fillKey !== undefined
+          ? { fill: { totals: o.fillTotals, key: o.fillKey } }
           : {})}
+        showDiscount={false}
+        onChange={o.onChange}
         {...(o.unreturnedToAccount
           ? { unreturnedChangeTo: "CUSTOMER_ACCOUNT" as const }
           : {})}
@@ -2213,7 +2193,7 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
       expect(lastLines(onChange)[0].amount).toBe(0);
     });
 
-    it("guard: defaultReturnMethod CUSTOMER_ACCOUNT is no longer a return method — the extra defaults to a CASH change leg", () => {
+    it("guard: Customer Account is no longer a return method (the defaultReturnMethod prop was removed) — the extra defaults to a CASH change leg", () => {
       const onChange = jest.fn<void, [PaymentLine[]]>();
       const onReturnChange = jest.fn<void, [PaymentLine[]]>();
       render(
@@ -2223,7 +2203,6 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
           fillKey: 1,
           onChange,
           onReturnChange,
-          defaultReturnMethod: "CUSTOMER_ACCOUNT",
         }),
       );
       fireEvent.change(amountInputs()[0], { target: { value: "131" } });
@@ -2271,18 +2250,17 @@ describe("MultiPaymentInput.fillTotals (LIRA-308)", () => {
       render(
         <MultiPaymentInput
           totals={[{ amount: 600_000, currency: "LBP" }]}
-          initialLines={[{ currencyCode: "LBP", amount: 600_000 }]}
+          rate={{ value: 89_000 }}
+          change={{ followsTender: true, onReturn: onReturnChange }}
+          client={{ known: true }}
+          prefill={{ lines: [{ currencyCode: "LBP", amount: 600_000 }] }}
           currency="USD"
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
           showDiscount={false}
-          hasClient={true}
           unreturnedChangeTo="CUSTOMER_ACCOUNT"
-          returnCurrencyFollowsTender={true}
           onChange={onChange}
-          onReturnChange={onReturnChange}
         />,
       );
       fireEvent.change(amountInputs()[0], { target: { value: "700000" } });
@@ -2346,13 +2324,12 @@ describe("MultiPaymentInput.keepAccountReset (LIRA-318)", () => {
           { code: "CUSTOMER_ACCOUNT", label: "Customer Account" },
         ]}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
+        rate={{ value: 90_000 }}
+        change={{ onReturn: onReturnChange, onKept: onKeptChange }}
+        client={{ known: hasClient }}
         showDiscount={false}
-        hasClient={hasClient}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
-        onReturnChange={onReturnChange}
-        onKeptChange={onKeptChange}
       />
     );
   }
@@ -2426,14 +2403,16 @@ describe("MultiPaymentInput.keepOrAccount", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={BOTH}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
+        change={{
+          onReturn: o.onReturnChange,
+          followsTender: true,
+          ...(o.onKeptChange ? { onKept: o.onKeptChange } : {}),
+        }}
+        client={{ known: true }}
         showDiscount={false}
-        hasClient={true}
         onChange={jest.fn()}
-        onReturnChange={o.onReturnChange}
-        returnCurrencyFollowsTender={true}
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
-        {...(o.onKeptChange ? { onKeptChange: o.onKeptChange } : {})}
       />
     );
   }
@@ -2556,16 +2535,17 @@ describe("MultiPaymentInput.lira308OwnerAnswers (LIRA-308)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        rate={{ value: RATE }}
+        change={{
+          onReturn: o.onReturnChange ?? jest.fn(),
+          followsTender: true,
+          ...(o.onKeptChange ? { onKept: o.onKeptChange } : {}),
+        }}
+        client={{ known: true }}
+        fill={{ totals: o.fillTotals, key: o.fillKey }}
+        {...(o.initialLines ? { prefill: { lines: o.initialLines } } : {})}
         showDiscount={false}
-        hasClient={true}
         onChange={o.onChange}
-        onReturnChange={o.onReturnChange ?? jest.fn()}
-        fillTotals={o.fillTotals}
-        fillKey={o.fillKey}
-        returnCurrencyFollowsTender={true}
-        {...(o.initialLines ? { initialLines: o.initialLines } : {})}
-        {...(o.onKeptChange ? { onKeptChange: o.onKeptChange } : {})}
         {...(o.unreturned ? { unreturnedChangeTo: "CUSTOMER_ACCOUNT" } : {})}
       />
     );
@@ -2897,13 +2877,12 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={BOTH}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          change={{ onReturn: onReturnChange, cashOnly: true }}
+          labels={{ account: "the supplier's account" }}
           showDiscount={false}
           onChange={jest.fn()}
-          onReturnChange={onReturnChange}
           unreturnedChangeTo="ACCOUNT_BALANCE"
-          accountLabel="the supplier's account"
-          cashOnlyReturn={true}
           payer="shop"
         />
       );
@@ -2985,13 +2964,12 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={BOTH}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          change={{ onReturn: onReturnChange, cashOnly: true }}
+          labels={{ account: "the supplier's account" }}
           showDiscount={false}
           onChange={jest.fn()}
-          onReturnChange={onReturnChange}
           unreturnedChangeTo="ACCOUNT_BALANCE"
-          accountLabel="the supplier's account"
-          cashOnlyReturn={true}
           payer="shop"
         />,
       );
@@ -3014,14 +2992,16 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={[{ code: "USD", symbol: "$" }]}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          change={{
+            onReturn: onReturnChange,
+            cashOnly: true,
+            currencies: ["USD"],
+            smartSplit: true,
+          }}
           showDiscount={false}
           onChange={jest.fn()}
-          onReturnChange={onReturnChange}
           unreturnedChangeTo="ACCOUNT_BALANCE"
-          cashOnlyReturn={true}
-          returnCurrencies={["USD"]}
-          smartSplitOverpay={true}
         />,
       );
       fireEvent.change(amountInput(), { target: { value: "150.50" } });
@@ -3042,12 +3022,12 @@ describe("MultiPaymentInput.lira313AccountToggle (LIRA-313)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={BOTH}
-          exchangeRate={RATE}
+          rate={{ value: RATE }}
+          payout={{ excessToAccount: excess }}
+          labels={{ account: "the client's credit" }}
           showDiscount={false}
           onChange={jest.fn()}
           payer="payout"
-          payoutExcessToAccount={excess}
-          accountLabel="the client's credit"
         />
       );
     }
@@ -3106,14 +3086,13 @@ describe("MultiPaymentInput.lira372PerCurrencyFollow (LIRA-372)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
+        rate={{ value: 90_000 }}
+        client={{ known: false }}
+        fill={{ totals: fillTotals, key: fillKey }}
+        prefill={{ lines: SEED }}
         showDiscount={false}
-        hasClient={false}
         payer="shop"
         onChange={onChange}
-        initialLines={SEED}
-        fillTotals={fillTotals}
-        fillKey={fillKey}
       />
     );
   }
@@ -3204,13 +3183,15 @@ describe("MultiPaymentInput.paidToneAndChangeCopy", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        {...(opts.direction === "payout" ? { payer: "payout" as const } : {})}
+        rate={{ value: 89_000 }}
+        change={{
+          cashOnly: true,
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
-        {...(opts.direction ? { direction: opts.direction } : {})}
         {...(opts.payer ? { payer: opts.payer } : {})}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
       />,
     );
   }
@@ -3426,14 +3407,16 @@ describe("MultiPaymentInput.payer", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        {...(opts.direction === "payout" ? { payer: "payout" as const } : {})}
+        rate={{ value: RATE }}
+        change={{
+          cashOnly: true,
+          onReturn: opts.onReturnChange,
+          onKept: opts.onKeptChange,
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
-        onReturnChange={opts.onReturnChange}
-        onKeptChange={opts.onKeptChange}
         {...(opts.payer ? { payer: opts.payer } : {})}
-        {...(opts.direction ? { direction: opts.direction } : {})}
       />,
     );
   }
@@ -3683,14 +3666,16 @@ describe("MultiPaymentInput.payerSwitch", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
+        {...(opts.direction === "payout" ? { payer: "payout" as const } : {})}
+        rate={{ value: 90_000 }}
+        change={{
+          cashOnly: true,
+          onReturn: opts.onReturnChange ?? jest.fn(),
+          onKept: opts.onKeptChange,
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
-        onReturnChange={opts.onReturnChange ?? jest.fn()}
-        onKeptChange={opts.onKeptChange}
         {...(opts.payer ? { payer: opts.payer } : {})}
-        {...(opts.direction ? { direction: opts.direction } : {})}
       />
     );
   }
@@ -3854,11 +3839,11 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
+        change={{ onKept: props.onKept }}
         payer="payout"
         maxDiscount={2}
         onChange={props.onLines}
-        onKeptChange={props.onKept}
         onDiscountChange={(d) => {
           props.onDiscount(d);
           setDiscount(d);
@@ -3916,7 +3901,7 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
           totalAmountCurrency="USD"
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          rate={{ value: 89_000 }}
           payer="payout"
           onChange={jest.fn()}
         />,
@@ -3932,7 +3917,7 @@ describe("MultiPaymentInput.payoutDiscount (LIRA-269)", () => {
           totalAmountCurrency="USD"
           paymentMethods={PAYMENT_METHODS}
           currencies={CURRENCIES}
-          exchangeRate={89_000}
+          rate={{ value: 89_000 }}
           maxDiscount={10}
           onChange={jest.fn()}
           onDiscountChange={jest.fn()}
@@ -3985,16 +3970,18 @@ describe("MultiPaymentInput.payoutExtraLess (LIRA-382)", () => {
         totalAmountCurrency={opts.currency}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
+        change={{
+          cashOnly: true,
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
+        payout={{
+          ...(opts.onRoundUpChange ? { onRoundUp: opts.onRoundUpChange } : {}),
+          ...(opts.payoutExcessToAccount ? { excessToAccount: true } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
         payer="payout"
-        {...(opts.onRoundUpChange
-          ? { onRoundUpChange: opts.onRoundUpChange }
-          : {})}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
-        {...(opts.payoutExcessToAccount ? { payoutExcessToAccount: true } : {})}
       />
     );
   }
@@ -4236,12 +4223,14 @@ describe("MultiPaymentInput.payoutKeepChange", () => {
         totalAmountCurrency={opts.currency}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        {...(opts.direction === "payout" ? { payer: "payout" as const } : {})}
+        rate={{ value: 89_000 }}
+        change={{
+          cashOnly: true,
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
-        {...(opts.direction ? { direction: opts.direction } : {})}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
       />,
     );
   }
@@ -4546,15 +4535,15 @@ describe("MultiPaymentInput.payoutRoundUp (LIRA-334)", () => {
         totalAmountCurrency={opts.currency}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={89_000}
+        rate={{ value: 89_000 }}
+        change={{ cashOnly: true }}
+        payout={{
+          ...(opts.onRoundUpChange ? { onRoundUp: opts.onRoundUpChange } : {}),
+          ...(opts.payoutExcessToAccount ? { excessToAccount: true } : {}),
+        }}
         showDiscount={false}
-        cashOnlyReturn={true}
         onChange={jest.fn()}
         payer={opts.payer ?? "payout"}
-        {...(opts.onRoundUpChange
-          ? { onRoundUpChange: opts.onRoundUpChange }
-          : {})}
-        {...(opts.payoutExcessToAccount ? { payoutExcessToAccount: true } : {})}
       />
     );
   }
@@ -4732,25 +4721,27 @@ describe("MultiPaymentInput.perCurrencyTotals (LIRA-322)", () => {
       <MultiPaymentInput
         totals={TOTALS}
         {...(opts.perCurrencyTotals ? { perCurrencyTotals: true } : {})}
-        initialLines={[
-          { method: "CASH", currencyCode: "USD", amount: 497 },
-          { method: "CASH", currencyCode: "LBP", amount: 900_000 },
-        ]}
+        rate={{ value: 89_000 }}
+        change={{
+          currencies: ["USD", "LBP"],
+          cashOnly: true,
+          ...(opts.onReturnChange ? { onReturn: opts.onReturnChange } : {}),
+        }}
+        prefill={{
+          lines: [
+            { method: "CASH", currencyCode: "USD", amount: 497 },
+            { method: "CASH", currencyCode: "LBP", amount: 900_000 },
+          ],
+        }}
         currency="USD"
         totalAmountCurrency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        returnCurrencies={["USD", "LBP"]}
-        exchangeRate={89_000}
         showDiscount={false}
         waiveDisabled
-        cashOnlyReturn
         unreturnedChangeTo="ACCOUNT_BALANCE"
         payer="shop"
         onChange={jest.fn()}
-        {...(opts.onReturnChange
-          ? { onReturnChange: opts.onReturnChange }
-          : {})}
       />,
     );
   }
@@ -4980,16 +4971,22 @@ describe("MultiPaymentInput", () => {
         totals={totals}
         currency={opts.currency ?? "USD"}
         totalAmountCurrency={opts.totalAmountCurrency ?? "USD"}
-        hasClient={opts.hasClient ?? false}
-        requiresClientForDebt={opts.requiresClientForDebt ?? true}
-        autoDebtRemainder={opts.autoDebtRemainder ?? false}
+        rate={{
+          value: opts.exchangeRate ?? EXCHANGE_RATE,
+          ...(opts.onExchangeRateChange
+            ? { onChange: opts.onExchangeRateChange }
+            : {}),
+        }}
+        client={{
+          known: opts.hasClient ?? false,
+          requiredForDebt: opts.requiresClientForDebt ?? true,
+          autoDebtRemainder: opts.autoDebtRemainder ?? false,
+        }}
+        {...(opts.initialLines
+          ? { prefill: { lines: opts.initialLines } }
+          : {})}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={opts.exchangeRate ?? EXCHANGE_RATE}
-        {...(opts.initialLines ? { initialLines: opts.initialLines } : {})}
-        {...(opts.onExchangeRateChange
-          ? { onExchangeRateChange: opts.onExchangeRateChange }
-          : {})}
         // Hide the discount field so the summary stays focused on totals.
         showDiscount={false}
         onChange={onChange}
@@ -5438,11 +5435,10 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={jest.fn()}
             onWaiveRemaining={onWaiveRemaining}
@@ -5470,11 +5466,10 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={jest.fn()}
             onWaiveRemaining={onWaiveRemaining}
@@ -5498,14 +5493,13 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: EXCHANGE_RATE }}
+            change={{ cashOnly: true }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={jest.fn()}
-            cashOnlyReturn={true}
           />,
         );
 
@@ -5529,14 +5523,13 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: EXCHANGE_RATE }}
+            change={{ smartSplit: true }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={jest.fn()}
-            smartSplitOverpay={true}
           />,
         );
 
@@ -5660,14 +5653,12 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: rate, onChange: onExchangeRateChange }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={rate}
             showDiscount={false}
             onChange={jest.fn()}
-            onExchangeRateChange={onExchangeRateChange}
           />
         );
         const { rerender } = render(ui(90_000));
@@ -5738,13 +5729,15 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 600_000, currency: "LBP" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
-            autoDebtRemainder={false}
+            rate={{ value: 90_000 }}
+            client={{
+              known: false,
+              requiredForDebt: true,
+              autoDebtRemainder: false,
+            }}
+            prefill={{ lines: [{ currencyCode: "LBP", amount: 600_000 }] }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={90_000}
-            initialLines={[{ currencyCode: "LBP", amount: 600_000 }]}
             showDiscount={false}
             onChange={jest.fn()}
           />,
@@ -5803,28 +5796,27 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
-            paymentMethods={PAYMENT_METHODS}
-            currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
-            showDiscount={false}
-            onChange={jest.fn()}
-            onReturnChange={
-              opts.onReturnChange as unknown as (legs: PaymentLine[]) => void
-            }
-            onKeptChange={
-              opts.onKeptChange as unknown as (
+            rate={{ value: EXCHANGE_RATE }}
+            change={{
+              onReturn: opts.onReturnChange as unknown as (
+                legs: PaymentLine[],
+              ) => void,
+              onKept: opts.onKeptChange as unknown as (
                 kept: {
                   usd: number;
                   lbp: number;
                   exactUsd: number;
                   exactLbp: number;
                 } | null,
-              ) => void
-            }
-            cashOnlyReturn={true}
-            {...(opts.smartSplitOverpay ? { smartSplitOverpay: true } : {})}
+              ) => void,
+              cashOnly: true,
+              ...(opts.smartSplitOverpay ? { smartSplit: true } : {}),
+            }}
+            client={{ known: false, requiredForDebt: true }}
+            paymentMethods={PAYMENT_METHODS}
+            currencies={CURRENCIES}
+            showDiscount={false}
+            onChange={jest.fn()}
           />,
         );
       }
@@ -5963,27 +5955,26 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
-            paymentMethods={PAYMENT_METHODS}
-            currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
-            showDiscount={false}
-            onChange={jest.fn()}
-            onReturnChange={
-              opts.onReturnChange as unknown as (legs: PaymentLine[]) => void
-            }
-            onKeptChange={
-              opts.onKeptChange as unknown as (
+            rate={{ value: EXCHANGE_RATE }}
+            change={{
+              onReturn: opts.onReturnChange as unknown as (
+                legs: PaymentLine[],
+              ) => void,
+              onKept: opts.onKeptChange as unknown as (
                 kept: {
                   usd: number;
                   lbp: number;
                   exactUsd: number;
                   exactLbp: number;
                 } | null,
-              ) => void
-            }
-            cashOnlyReturn={true}
+              ) => void,
+              cashOnly: true,
+            }}
+            client={{ known: false, requiredForDebt: true }}
+            paymentMethods={PAYMENT_METHODS}
+            currencies={CURRENCIES}
+            showDiscount={false}
+            onChange={jest.fn()}
           />,
         );
       }
@@ -6038,27 +6029,26 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100000, currency: "LBP" }]}
             currency="LBP"
             totalAmountCurrency="LBP"
-            hasClient={false}
-            requiresClientForDebt={true}
-            paymentMethods={PAYMENT_METHODS}
-            currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
-            showDiscount={false}
-            onChange={jest.fn()}
-            onReturnChange={
-              onReturnChange as unknown as (legs: PaymentLine[]) => void
-            }
-            onKeptChange={
-              onKeptChange as unknown as (
+            rate={{ value: EXCHANGE_RATE }}
+            change={{
+              onReturn: onReturnChange as unknown as (
+                legs: PaymentLine[],
+              ) => void,
+              onKept: onKeptChange as unknown as (
                 kept: {
                   usd: number;
                   lbp: number;
                   exactUsd: number;
                   exactLbp: number;
                 } | null,
-              ) => void
-            }
-            cashOnlyReturn={true}
+              ) => void,
+              cashOnly: true,
+            }}
+            client={{ known: false, requiredForDebt: true }}
+            paymentMethods={PAYMENT_METHODS}
+            currencies={CURRENCIES}
+            showDiscount={false}
+            onChange={jest.fn()}
           />,
         );
 
@@ -6170,16 +6160,17 @@ describe("MultiPaymentInput", () => {
               totals={[{ amount: 100, currency: "USD" }]}
               currency="USD"
               totalAmountCurrency="USD"
-              hasClient={false}
-              requiresClientForDebt={true}
+              rate={{ value: EXCHANGE_RATE }}
+              change={{
+                onReturn: jest.fn(),
+                onKept: onKeptChange,
+                cashOnly: true,
+              }}
+              client={{ known: false, requiredForDebt: true }}
               paymentMethods={PAYMENT_METHODS}
               currencies={CURRENCIES}
-              exchangeRate={EXCHANGE_RATE}
               showDiscount={false}
               onChange={jest.fn()}
-              onReturnChange={jest.fn()}
-              onKeptChange={onKeptChange}
-              cashOnlyReturn={true}
             />
           </StrictMode>,
         );
@@ -6215,26 +6206,25 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={true}
-            requiresClientForDebt={true}
-            paymentMethods={PAYMENT_METHODS}
-            currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
-            showDiscount={false}
-            onChange={jest.fn()}
-            onReturnChange={
-              onReturnChange as unknown as (legs: PaymentLine[]) => void
-            }
-            onKeptChange={
-              onKeptChange as unknown as (
+            rate={{ value: EXCHANGE_RATE }}
+            change={{
+              onReturn: onReturnChange as unknown as (
+                legs: PaymentLine[],
+              ) => void,
+              onKept: onKeptChange as unknown as (
                 kept: {
                   usd: number;
                   lbp: number;
                   exactUsd: number;
                   exactLbp: number;
                 } | null,
-              ) => void
-            }
+              ) => void,
+            }}
+            client={{ known: true, requiredForDebt: true }}
+            paymentMethods={PAYMENT_METHODS}
+            currencies={CURRENCIES}
+            showDiscount={false}
+            onChange={jest.fn()}
           />,
         );
 
@@ -6273,21 +6263,12 @@ describe("MultiPaymentInput", () => {
         const ui = (rate: number) => (
           <MultiPaymentInput
             totals={[{ amount: 90, currency: "EUR" }]}
-            rateTable={{
-              base: "USD",
-              rates: {
-                LBP: { buy: 89_000, sell: 89_500 },
-                EUR: { buy: 0.9, sell: 0.92 },
-              },
-            }}
-            side="buy"
+            rate={{ side: "buy", value: rate }}
+            client={{ known: false, requiredForDebt: true }}
             currency="EUR"
             totalAmountCurrency="EUR"
-            hasClient={false}
-            requiresClientForDebt={true}
             paymentMethods={PAYMENT_METHODS}
             currencies={[...CURRENCIES, { code: "EUR", symbol: "€" }]}
-            exchangeRate={rate}
             showDiscount={false}
             onChange={jest.fn()}
           />
@@ -6387,15 +6368,17 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 315, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={true}
-            requiresClientForDebt={true}
-            autoDebtRemainder={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{
+              known: true,
+              requiredForDebt: true,
+              autoDebtRemainder: true,
+            }}
             paymentMethods={[
               { code: "CASH", label: "Cash" },
               { code: "OMT", label: "OMT" },
             ]}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={onChange}
           />,
@@ -6581,12 +6564,14 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: total, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={true}
-            requiresClientForDebt={true}
-            autoDebtRemainder={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{
+              known: true,
+              requiredForDebt: true,
+              autoDebtRemainder: true,
+            }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={onChange}
           />
@@ -6621,12 +6606,14 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: total, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={true}
-            requiresClientForDebt={true}
-            autoDebtRemainder={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{
+              known: true,
+              requiredForDebt: true,
+              autoDebtRemainder: true,
+            }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={onChange}
           />
@@ -6682,11 +6669,10 @@ describe("MultiPaymentInput", () => {
             totals={[{ amount: 100, currency: "USD" }]}
             currency="USD"
             totalAmountCurrency="USD"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: EXCHANGE_RATE }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={EXCHANGE_RATE}
             showDiscount={false}
             onChange={mainOnChange}
             {...(opts.payer ? { payer: opts.payer } : {})}
@@ -7838,11 +7824,13 @@ describe("MultiPaymentInput.underReturnKept (LIRA-259)", () => {
         currency="USD"
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        rate={{ value: RATE }}
+        change={{
+          onReturn: opts.onReturnChange,
+          ...(opts.onKeptChange ? { onKept: opts.onKeptChange } : {}),
+        }}
         showDiscount={false}
         onChange={jest.fn()}
-        onReturnChange={opts.onReturnChange}
-        {...(opts.onKeptChange ? { onKeptChange: opts.onKeptChange } : {})}
       />,
     );
     const amount = document.querySelector<HTMLInputElement>(
@@ -8071,11 +8059,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
         totals={[{ amount: total, currency: totalCurrency }]}
         currency={totalCurrency}
         totalAmountCurrency={totalCurrency}
-        hasClient={false}
-        requiresClientForDebt={true}
+        rate={{ value: RATE }}
+        client={{ known: false, requiredForDebt: true }}
         paymentMethods={PAYMENT_METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
         showDiscount={false}
         onChange={jest.fn()}
         {...extra}
@@ -8160,8 +8147,11 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
       it("follows Remaining: hidden when an automatic account line covers the gap", () => {
         renderMpi(16.5, "USD", {
           onWaiveRemaining: jest.fn(),
-          hasClient: true,
-          autoDebtRemainder: true,
+          client: {
+            known: true,
+            requiredForDebt: true,
+            autoDebtRemainder: true,
+          },
         });
         pay("16");
         expect(screen.queryByTestId("remaining-row")).not.toBeInTheDocument();
@@ -8206,11 +8196,10 @@ describe("MultiPaymentInput.waive (LIRA-310)", () => {
             totals={[{ amount: 1_000_000, currency: "LBP" }]}
             currency="USD"
             totalAmountCurrency="LBP"
-            hasClient={false}
-            requiresClientForDebt={true}
+            rate={{ value: RATE }}
+            client={{ known: false, requiredForDebt: true }}
             paymentMethods={PAYMENT_METHODS}
             currencies={CURRENCIES}
-            exchangeRate={RATE}
             showDiscount={true}
             maxDiscount={100_000}
             onDiscountChange={onDiscount}

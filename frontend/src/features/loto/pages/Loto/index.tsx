@@ -740,8 +740,10 @@ export function LotoPage() {
                       totalAmountCurrency="LBP"
                       currency="LBP"
                       onChange={setPaymentLines}
-                      onReturnChange={setReturnLegs}
-                      onKeptChange={setKeptChange}
+                      change={{
+                        onReturn: setReturnLegs,
+                        onKept: setKeptChange,
+                      }}
                       // LIRA-310: the Discount is booked (sent as
                       // discount_lbp) and capped at the commission, so the
                       // built-in Waive works too. Hidden in session-cart
@@ -760,24 +762,27 @@ export function LotoPage() {
                               : 0,
                           }
                         : {})}
-                      showPmFee={false}
                       paymentMethods={methods}
                       currencies={[
                         { code: "USD", symbol: "$" },
                         { code: "LBP", symbol: "LBP" },
                       ]}
-                      exchangeRate={exchangeRate}
-                      onExchangeRateChange={setTenderRate}
-                      initialMethod={initialPaymentMethod}
-                      // GIFT_CARD lines pick the selected client's voucher
-                      // (same wiring as POS/Recharge); the code rides on the
-                      // leg as `voucherCode`.
-                      clientId={clientId}
-                      fetchClientVouchers={fetchClientVouchers}
-                      hasClient={
-                        !!clientId ||
-                        (!!clientName.trim() && !!clientPhone.trim())
-                      }
+                      rate={{ value: exchangeRate, onChange: setTenderRate }}
+                      prefill={{ method: initialPaymentMethod }}
+                      client={{
+                        // GIFT_CARD lines pick the selected client's voucher
+                        // (same wiring as POS/Recharge); the code rides on the
+                        // leg as `voucherCode`.
+                        id: clientId,
+                        fetchVouchers: fetchClientVouchers,
+                        known:
+                          !!clientId ||
+                          (!!clientName.trim() && !!clientPhone.trim()),
+                        // Ticket sale (charge flow): shortfall → client debt.
+                        autoDebtRemainder:
+                          !!clientId ||
+                          (!!clientName.trim() && !!clientPhone.trim()),
+                      }}
                       // Change not handed back → store credit (OUT
                       // CUSTOMER_ACCOUNT leg). The submit resolves/creates
                       // the client from id or name+phone before saving.
@@ -787,11 +792,6 @@ export function LotoPage() {
                       {...(!activeSession
                         ? { unreturnedChangeTo: "CUSTOMER_ACCOUNT" as const }
                         : {})}
-                      // Ticket sale (charge flow): shortfall → client debt.
-                      autoDebtRemainder={
-                        !!clientId ||
-                        (!!clientName.trim() && !!clientPhone.trim())
-                      }
                     />
                   </div>
                 )}

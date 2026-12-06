@@ -77,12 +77,12 @@ jest.mock("@liratek/ui", () => ({
   MultiPaymentInput: ({
     paymentMethods,
     label,
-    autoDebtRemainder,
+    client,
     onChange,
   }: {
     paymentMethods?: { code: string }[];
     label?: string;
-    autoDebtRemainder?: boolean;
+    client?: { autoDebtRemainder?: boolean };
     onChange: (
       lines: {
         id: string;
@@ -97,7 +97,7 @@ jest.mock("@liratek/ui", () => ({
         {JSON.stringify({
           methodCodes: (paymentMethods ?? []).map((m) => m.code),
           label,
-          autoDebtRemainder: !!autoDebtRemainder,
+          autoDebtRemainder: !!client?.autoDebtRemainder,
         })}
       </div>
       <button

@@ -141,7 +141,7 @@ jest.mock("@liratek/ui", () => {
     MultiPaymentInput: (props: {
       payer?: string;
       totals?: Array<{ amount: number; currency: string }>;
-      onKeptChange?: (k: { usd: number; lbp: number } | null) => void;
+      change?: { onKept?: (k: { usd: number; lbp: number } | null) => void };
     }) => {
       mockPaymentProps.push(props as Record<string, unknown>);
       return (
@@ -149,7 +149,7 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             data-testid="keep-one-dollar"
-            onClick={() => props.onKeptChange?.({ usd: 1, lbp: 0 })}
+            onClick={() => props.change?.onKept?.({ usd: 1, lbp: 0 })}
           >
             keep $1
           </button>
@@ -250,7 +250,6 @@ function submitButton(): HTMLButtonElement {
     .closest("button") as HTMLButtonElement;
 }
 
-
 const IS_FREE: keyof CreateCustomServiceInput = "is_free";
 const PAYMENTS: keyof CreateCustomServiceInput = "payments";
 const PARTNER_MODE: keyof CreateCustomServiceInput = "partnerMode";
@@ -307,7 +306,9 @@ describe("CustomServices — Free, no charge (LIRA-363)", () => {
     fireEvent.click(screen.getByTestId("custom-service-free-toggle"));
 
     expect(screen.queryByTestId("multi-payment-input")).toBeNull();
-    expect(screen.getByTestId("custom-service-free-notice")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("custom-service-free-notice"),
+    ).toBeInTheDocument();
     expect((usdInputs().price as HTMLInputElement).disabled).toBe(true);
     expect(submitButton().disabled).toBe(false);
 

@@ -140,9 +140,7 @@ jest.mock("@liratek/ui", () => {
     ),
     // Stand-in for the real widget: records its props, and lets the test
     // put the whole price on the customer's account (one IN line).
-    MultiPaymentInput: (props: {
-      onChange: (lines: unknown[]) => void;
-    }) => {
+    MultiPaymentInput: (props: { onChange: (lines: unknown[]) => void }) => {
       mockPaymentProps.push(props as Record<string, unknown>);
       return (
         <div data-testid="multi-payment-input">
@@ -293,8 +291,11 @@ describe("CustomServices — a new client (name + phone) can be charged to accou
     fillCostAndPrice("3", "5");
     typeNewClient("Maya Khoury", "70555111");
     const props = lastPaymentProps();
-    expect(props.hasClient).toBe(true);
-    expect(props.autoDebtRemainder).toBe(true);
+    const client = props.client as
+      | { known?: boolean; autoDebtRemainder?: boolean }
+      | undefined;
+    expect(client?.known).toBe(true);
+    expect(client?.autoDebtRemainder).toBe(true);
     expect(props.unreturnedChangeTo).toBe("CUSTOMER_ACCOUNT");
   });
 
@@ -303,8 +304,11 @@ describe("CustomServices — a new client (name + phone) can be charged to accou
     fillCostAndPrice("3", "5");
     typeNewClient("Maya Khoury", "");
     const props = lastPaymentProps();
-    expect(props.hasClient).toBe(false);
-    expect(props.autoDebtRemainder).toBe(false);
+    const client = props.client as
+      | { known?: boolean; autoDebtRemainder?: boolean }
+      | undefined;
+    expect(client?.known).toBe(false);
+    expect(client?.autoDebtRemainder).toBe(false);
     expect(props.unreturnedChangeTo).toBeUndefined();
   });
 

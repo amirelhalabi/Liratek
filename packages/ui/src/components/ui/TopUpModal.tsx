@@ -629,7 +629,10 @@ export default function TopUpModal({
                     autoComplete="off"
                     value={fmtCommas(amount)}
                     onChange={(e) => {
-                      const cleaned = normalizeDigits(e.target.value).replace(/,/g, "");
+                      const cleaned = normalizeDigits(e.target.value).replace(
+                        /,/g,
+                        "",
+                      );
                       if (isPartialDecimal(cleaned)) setAmount(cleaned);
                     }}
                     placeholder={currency === "LBP" ? "0" : "0.00"}
@@ -666,7 +669,9 @@ export default function TopUpModal({
                           autoComplete="off"
                           value={fmtCommas(manualFee)}
                           onChange={(e) => {
-                            const cleaned = normalizeDigits(e.target.value).replace(/,/g, "");
+                            const cleaned = normalizeDigits(
+                              e.target.value,
+                            ).replace(/,/g, "");
                             if (isPartialDecimal(cleaned))
                               setManualFee(cleaned);
                           }}
@@ -786,9 +791,11 @@ export default function TopUpModal({
                         // a small shortfall is kept as profit.
                         payer="payout"
                         onChange={setClientPayoutLines}
-                        onKeptChange={setClientPayoutKept}
-                        onRoundUpChange={setClientPayoutRoundUp}
-                        onAddedChange={setClientAddedChange}
+                        change={{ onKept: setClientPayoutKept }}
+                        payout={{
+                          onRoundUp: setClientPayoutRoundUp,
+                          onAddedChange: setClientAddedChange,
+                        }}
                         counterFlow={{
                           label: tp("counterFlow.customerGivesChange"),
                           optional: true,
@@ -799,11 +806,13 @@ export default function TopUpModal({
                           onStateChange: setClientGivesState,
                           paymentMethods: clientPayoutMethods,
                         }}
-                        onExchangeRateChange={setClientPayoutExchangeRate}
+                        rate={{ onChange: setClientPayoutExchangeRate }}
                         showDiscount={false}
-                        requiresClientForDebt={false}
-                        hasClient={!!selectedClientId}
-                        autoDebtRemainder={false}
+                        client={{
+                          requiredForDebt: false,
+                          known: !!selectedClientId,
+                          autoDebtRemainder: false,
+                        }}
                       />
                     )}
                   </div>
@@ -908,7 +917,10 @@ export default function TopUpModal({
                     autoComplete="off"
                     value={fmtCommas(amount)}
                     onChange={(e) => {
-                      const cleaned = normalizeDigits(e.target.value).replace(/,/g, "");
+                      const cleaned = normalizeDigits(e.target.value).replace(
+                        /,/g,
+                        "",
+                      );
                       if (isPartialDecimal(cleaned)) setAmount(cleaned);
                     }}
                     placeholder={currency === "LBP" ? "0" : "0.00"}
@@ -1001,8 +1013,12 @@ export default function TopUpModal({
                       ? t("topUp.infoPartner", { provider: getProviderLabel() })
                       : t("topUp.infoClient", { provider: getProviderLabel() })
                     : isSupplierCredit
-                      ? t("topUp.infoSupplier", { provider: getProviderLabel() })
-                      : t("topUp.infoTransfer", { provider: getProviderLabel() })}
+                      ? t("topUp.infoSupplier", {
+                          provider: getProviderLabel(),
+                        })
+                      : t("topUp.infoTransfer", {
+                          provider: getProviderLabel(),
+                        })}
                 </p>
               </div>
             </div>

@@ -48,6 +48,7 @@ import {
   accountMethodOnPick,
   clientPaymentProps,
   type ClientPaymentProps,
+  mpiClientProps,
 } from "@/shared/utils/clientPaymentProps";
 import { toCamelLegs, toSnakeLegs } from "@/utils/paymentUtils";
 import {
@@ -176,7 +177,8 @@ const chargeable = (c: Customer) =>
 const ROWS: Row[] = [
   {
     window: "Custom services / insurance",
-    source: "custom-services/pages/CustomServices/index.tsx (clientPaymentProps)",
+    source:
+      "custom-services/pages/CustomServices/index.tsx (clientPaymentProps)",
     flow: "sale",
     methods: () => SHOP_METHODS,
     props: builderProps("sale", true),
@@ -208,7 +210,8 @@ const ROWS: Row[] = [
   },
   {
     window: "Voucher sale",
-    source: "vouchers/pages/Vouchers/index.tsx (clientPaymentProps, no change to account)",
+    source:
+      "vouchers/pages/Vouchers/index.tsx (clientPaymentProps, no change to account)",
     flow: "sale",
     methods: (c) => voucherSaleMethodOptions(SHOP_METHODS, chargeable(c)),
     props: builderProps("sale", false),
@@ -278,12 +281,12 @@ function mount(row: Row, c: Customer, onChange: jest.Mock) {
         { code: "USD", symbol: "$" },
         { code: "LBP", symbol: "LBP" },
       ]}
-      exchangeRate={90_000}
+      rate={{ value: 90_000 }}
+      {...(pick ? { prefill: { method: pick } } : {})}
       showDiscount={false}
       onChange={onChange}
       {...(row.flow === "payout" ? { payer: "payout" as const } : {})}
-      {...props}
-      {...(pick ? { initialMethod: pick } : {})}
+      {...mpiClientProps(props)}
     />,
   );
 }

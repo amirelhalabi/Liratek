@@ -42,7 +42,11 @@ const mockSession: {
   activeSession: { id: number; customer_name: string } | null;
   addToCart: jest.Mock;
   linkTransaction: jest.Mock;
-} = { activeSession: null, addToCart: mockAddToCart, linkTransaction: jest.fn() };
+} = {
+  activeSession: null,
+  addToCart: mockAddToCart,
+  linkTransaction: jest.fn(),
+};
 
 const HOLD = {
   id: 5,
@@ -149,9 +153,11 @@ jest.mock("@liratek/ui", () => {
     ),
     MultiPaymentInput: (p: {
       onChange: (l: PaymentLine[]) => void;
-      onReturnChange?: (l: PaymentLine[]) => void;
-      onKeptChange?: (k: { usd: number; lbp: number } | null) => void;
-      onExchangeRateChange?: (r: number) => void;
+      change?: {
+        onReturn?: (l: PaymentLine[]) => void;
+        onKept?: (k: { usd: number; lbp: number } | null) => void;
+      };
+      rate?: { onChange?: (r: number) => void };
       onDiscountChange?: (n: number) => void;
       onExtraChange?: (n: number) => void;
     }) => (
@@ -160,17 +166,17 @@ jest.mock("@liratek/ui", () => {
           type="button"
           onClick={() => {
             p.onChange(stubLines);
-            p.onReturnChange?.(stubReturn);
+            p.change?.onReturn?.(stubReturn);
           }}
         >
           stub-pay
         </button>
-        <button type="button" onClick={() => p.onExchangeRateChange?.(87000)}>
+        <button type="button" onClick={() => p.rate?.onChange?.(87000)}>
           stub-rate
         </button>
         <button
           type="button"
-          onClick={() => p.onKeptChange?.({ usd: 0.5, lbp: 0 })}
+          onClick={() => p.change?.onKept?.({ usd: 0.5, lbp: 0 })}
         >
           stub-keep
         </button>
@@ -334,7 +340,9 @@ const SCENARIOS: Scenario[] = [
   {
     name: "walk-in USD service: client, note, rate, change, kept, discount",
     setup: () => {
-      stubLines = [{ id: "a", method: "CASH", currencyCode: "USD", amount: 12 }];
+      stubLines = [
+        { id: "a", method: "CASH", currencyCode: "USD", amount: 12 },
+      ];
       stubReturn = [
         { id: "r", method: "CASH", currencyCode: "USD", amount: 3 },
       ];
@@ -405,7 +413,9 @@ const SCENARIOS: Scenario[] = [
   {
     name: "insurance: Via Partner pre-selected, starts at ORDERED",
     setup: () => {
-      stubLines = [{ id: "a", method: "CASH", currencyCode: "USD", amount: 30 }];
+      stubLines = [
+        { id: "a", method: "CASH", currencyCode: "USD", amount: 30 },
+      ];
     },
     run: async () => {
       clickButton(tx("categories.insurance", "Insurance"));
@@ -478,7 +488,9 @@ const SCENARIOS: Scenario[] = [
     name: "in a customer session → basket item",
     session: true,
     setup: () => {
-      stubLines = [{ id: "a", method: "CASH", currencyCode: "USD", amount: 10 }];
+      stubLines = [
+        { id: "a", method: "CASH", currencyCode: "USD", amount: 10 },
+      ];
     },
     run: async () => {
       fireEvent.change(screen.getByTestId("stub-search"), {
@@ -538,7 +550,9 @@ const SCENARIOS: Scenario[] = [
   {
     name: "Hold Money: partial pickup",
     setup: () => {
-      stubLines = [{ id: "a", method: "CASH", currencyCode: "USD", amount: 20 }];
+      stubLines = [
+        { id: "a", method: "CASH", currencyCode: "USD", amount: 20 },
+      ];
     },
     run: async () => {
       clickButton(tx("categories.hold_money", "Hold Money"));

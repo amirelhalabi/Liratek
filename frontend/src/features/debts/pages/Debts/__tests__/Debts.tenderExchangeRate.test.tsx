@@ -7,7 +7,7 @@
  * `addRepaymentSchema`/`debtCashOutSchema` both carry an optional
  * `tender_exchange_rate: number` so `transactions.exchange_rate` reflects the
  * rate the operator actually tendered at (`repayModalRate`, fed by
- * MultiPaymentInput's `onExchangeRateChange` in the repayment/cash-out
+ * MultiPaymentInput's `rate.onChange` in the repayment/cash-out
  * payment sheet) instead of always falling back to the live market-rate
  * snapshot (`EXCHANGE_RATE` = `buyRate`).
  *
@@ -103,13 +103,13 @@ jest.mock("@liratek/ui", () => {
       confirmLabel: string;
       multiPaymentInput: {
         onChange: (lines: unknown[]) => void;
-        onExchangeRateChange: (rate: number) => void;
+        rate?: { onChange?: (rate: number) => void };
       };
     }) => (
       <div data-testid="settle-modal">
         <button
           type="button"
-          onClick={() => multiPaymentInput.onExchangeRateChange(93000)}
+          onClick={() => multiPaymentInput.rate?.onChange?.(93000)}
         >
           Set Rate
         </button>

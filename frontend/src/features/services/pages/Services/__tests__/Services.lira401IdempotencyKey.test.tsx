@@ -50,12 +50,14 @@ jest.mock("@liratek/ui", () => ({
   // $100 OMT send + fee, cashier handed back $15, keeping the rest".
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
-    onReturnChange?: (legs: unknown[]) => void;
-    onKeptChange?: (kept: { usd: number; lbp: number } | null) => void;
+    change?: {
+      onReturn?: (legs: unknown[]) => void;
+      onKept?: (kept: { usd: number; lbp: number } | null) => void;
+    };
     payer?: string;
   }) => {
-    mockSeenProps.onKeptChange = props.onKeptChange;
-    mockSeenProps.onReturnChange = props.onReturnChange;
+    mockSeenProps.onKeptChange = props.change?.onKept;
+    mockSeenProps.onReturnChange = props.change?.onReturn;
     mockSeenProps.payer = props.payer;
     mockSeenProps.renders += 1;
     return (
@@ -66,7 +68,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "L1", method: "CASH", currencyCode: "USD", amount: 120 },
             ]);
-            props.onReturnChange?.([
+            props.change?.onReturn?.([
               {
                 id: "R1",
                 method: "CASH",
@@ -75,7 +77,7 @@ jest.mock("@liratek/ui", () => ({
                 direction: "OUT",
               },
             ]);
-            props.onKeptChange?.({ usd: 4, lbp: 0 });
+            props.change?.onKept?.({ usd: 4, lbp: 0 });
           }}
         />
         {/* RECEIVE payout: exact $100 — nothing kept. */}
@@ -94,7 +96,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 100 },
             ]);
-            props.onKeptChange?.({ usd: 0.73, lbp: 0 });
+            props.change?.onKept?.({ usd: 0.73, lbp: 0 });
           }}
         />
       </div>

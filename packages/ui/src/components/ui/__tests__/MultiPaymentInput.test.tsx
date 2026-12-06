@@ -21,6 +21,7 @@ import {
 import { i18n, loadLanguage } from "@/i18n/setup";
 import MultiPaymentInput, {
   type AccountRateProp,
+  type MultiPaymentChange,
   type MultiPaymentInputProps,
   type PaymentLine,
 } from "../MultiPaymentInput";
@@ -251,7 +252,7 @@ describe("MultiPaymentInput.lira365CounterFlowDiscount (LIRA-365)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={90_000}
+        rate={{ value: 90_000 }}
         showDiscount={false}
         onChange={() => {}}
         counterFlow={{
@@ -402,7 +403,7 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
         totalAmountCurrency="EUR"
         paymentMethods={METHODS}
         currencies={EUR_ONLY}
-        hasClient
+        client={{ known: true }}
         showDiscount={false}
         onChange={() => {}}
         {...overrides}
@@ -422,7 +423,10 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
         value: 1.1,
         onChange: jest.fn(),
       };
-      renderEurPayout({ initialMethod: "CUSTOMER_ACCOUNT", accountRate: rate });
+      renderEurPayout({
+        prefill: { method: "CUSTOMER_ACCOUNT" },
+        accountRate: rate,
+      });
       const box = screen.getByTestId(
         "payment-account-rate",
       ) as HTMLInputElement;
@@ -435,7 +439,7 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
     it("typing fires onChange with the number; emptying fires 0", () => {
       const onChange = jest.fn();
       renderEurPayout({
-        initialMethod: "CUSTOMER_ACCOUNT",
+        prefill: { method: "CUSTOMER_ACCOUNT" },
         accountRate: { currency: "EUR", value: 1.1, onChange },
       });
       const box = screen.getByTestId(
@@ -471,9 +475,9 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          exchangeRate={90_000}
-          hasClient
-          initialMethod="CUSTOMER_ACCOUNT"
+          rate={{ value: 90_000 }}
+          client={{ known: true }}
+          prefill={{ method: "CUSTOMER_ACCOUNT" }}
           onChange={() => {}}
         />,
       );
@@ -541,7 +545,7 @@ describe("MultiPaymentInput.lira369RatePair (LIRA-369)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={USD_LBP}
-          exchangeRate={90_000}
+          rate={{ value: 90_000 }}
           showDiscount={false}
           onChange={() => {}}
           counterFlow={{
@@ -644,16 +648,22 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
       };
     const props = {
       onChange: rec("onChange") as (p: PaymentLine[]) => void,
-      onReturnChange: rec("onReturnChange") as (p: PaymentLine[]) => void,
-      onKeptChange: rec("onKeptChange") as NonNullable<
-        MultiPaymentInputProps["onKeptChange"]
-      >,
-      onPmFeesChange: rec("onPmFeesChange") as (
-        f: Record<string, number>,
-      ) => void,
-      onExchangeRateChange: rec("onExchangeRateChange") as (r: number) => void,
+      change: {
+        onReturn: rec("onReturnChange") as (p: PaymentLine[]) => void,
+        onKept: rec("onKeptChange") as NonNullable<
+          MultiPaymentChange["onKept"]
+        >,
+      },
+      rate: {
+        onChange: rec("onExchangeRateChange") as (r: number) => void,
+      },
     };
-    return { log, rec, props };
+    // The PM-fee callback lives in `fees.pm`, whose presence SHOWS the fee:
+    // only the scenario that shows it wires it.
+    const onPmFees = rec("onPmFeesChange") as (
+      f: Record<string, number>,
+    ) => void;
+    return { log, rec, props, onPmFees };
   }
 
   const amountInputs = (): HTMLInputElement[] =>
@@ -702,13 +712,15 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             totalAmountCurrency="USD"
             paymentMethods={METHODS}
             currencies={CURRENCIES}
-            exchangeRate={RATE}
+            rate={{ ...props.rate, value: RATE }}
+            change={{ ...props.change, smartSplit: true }}
+            prefill={{
+              lines: [
+                { method: "CASH", currencyCode: "USD", amount: 50 },
+                { method: "CASH", currencyCode: "LBP", amount: 4_550_000 },
+              ],
+            }}
             showDiscount={false}
-            smartSplitOverpay
-            initialLines={[
-              { method: "CASH", currencyCode: "USD", amount: 50 },
-              { method: "CASH", currencyCode: "LBP", amount: 4_550_000 },
-            ]}
           />,
         );
         type(screen.getByTestId("return-usd"), "4");
@@ -727,9 +739,9 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             totalAmountCurrency="USD"
             paymentMethods={METHODS}
             currencies={CURRENCIES}
-            exchangeRate={RATE}
+            rate={{ ...props.rate, value: RATE }}
+            client={{ known: true }}
             showDiscount={false}
-            hasClient
             unreturnedChangeTo="CUSTOMER_ACCOUNT"
           />,
         );
@@ -749,7 +761,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
           showDiscount={false}
         />,
       );
@@ -767,10 +779,9 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
+          client={{ known: true, autoDebtRemainder: true }}
           showDiscount={false}
-          hasClient
-          autoDebtRemainder
         />,
       );
       type(amountInputs()[0], "60");
@@ -779,6 +790,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
     "customer: wallet fee, discount, rate edit, split add line": ({
       props,
       rec,
+      onPmFees,
     }) => {
       render(
         <MultiPaymentInput
@@ -788,9 +800,8 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
-          showPmFee
-          pmFeeRate={0.01}
+          rate={{ ...props.rate, value: RATE }}
+          fees={{ pm: { rate: 0.01, onChange: onPmFees } }}
           maxDiscount={10}
           onDiscountChange={rec("onDiscountChange")}
         />,
@@ -820,7 +831,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
           onDiscountChange={rec("onDiscountChange")}
           onExtraChange={rec("onExtraChange")}
         />,
@@ -838,7 +849,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
           maxDiscount={50}
           onDiscountChange={rec("onDiscountChange")}
         />,
@@ -857,7 +868,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
           showDiscount={false}
         />,
       );
@@ -876,7 +887,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
           showDiscount={false}
         />,
       );
@@ -894,7 +905,7 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             totalAmountCurrency="USD"
             paymentMethods={METHODS}
             currencies={CURRENCIES}
-            exchangeRate={RATE}
+            rate={{ ...props.rate, value: RATE }}
             showDiscount={false}
             counterFlow={{
               label: "Customer pays — fee",
@@ -930,13 +941,15 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
           totalAmountCurrency="USD"
           paymentMethods={METHODS}
           currencies={CURRENCIES}
-          exchangeRate={RATE}
+          rate={{ ...props.rate, value: RATE }}
+          prefill={{
+            lines: [
+              { method: "CASH", currencyCode: "USD", amount: 80 },
+              { method: "CASH", currencyCode: "LBP", amount: 1_000_000 },
+            ],
+          }}
           showDiscount={false}
           waiveDisabled
-          initialLines={[
-            { method: "CASH", currencyCode: "USD", amount: 80 },
-            { method: "CASH", currencyCode: "LBP", amount: 1_000_000 },
-          ]}
         />,
       );
       type(amountInputs()[0], "100");
@@ -976,12 +989,12 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
         totalAmountCurrency="USD"
         paymentMethods={METHODS}
         currencies={CURRENCIES}
-        exchangeRate={RATE}
+        rate={{ value: RATE }}
+        change={{ onReturn: jest.fn() }}
+        client={{ known: true }}
         showDiscount={false}
-        hasClient
         unreturnedChangeTo="CUSTOMER_ACCOUNT"
         onChange={jest.fn()}
-        onReturnChange={jest.fn()}
       />
     );
   }
@@ -1015,15 +1028,16 @@ describe("MultiPaymentInput.payloadLanguage (LIRA-331)", () => {
             totalAmountCurrency="USD"
             paymentMethods={METHODS}
             currencies={CURRENCIES}
-            exchangeRate={RATE}
+            rate={{ value: RATE }}
+            fees={{ pm: { onChange: onPmFeesChange } }}
+            prefill={{
+              lines: [
+                { method: "WHISH", currencyCode: "USD", amount: 60 },
+                { method: "CASH", currencyCode: "USD", amount: 40 },
+              ],
+            }}
             showDiscount={false}
-            showPmFee
-            initialLines={[
-              { method: "WHISH", currencyCode: "USD", amount: 60 },
-              { method: "CASH", currencyCode: "USD", amount: 40 },
-            ]}
             onChange={jest.fn()}
-            onPmFeesChange={onPmFeesChange}
           />,
         );
         type(pmFeeInput(), typed);
@@ -1207,9 +1221,9 @@ describe("MultiPaymentInput.lineFees (LIRA-400)", () => {
         paymentMethods={METHODS}
         currencies={USD_LBP}
         showDiscount={false}
-        initialMethod="WHISH"
+        fees={{ lineFees: true }}
+        prefill={{ method: "WHISH" }}
         onChange={onChange}
-        lineFees
         {...props}
       />,
     );
@@ -1246,16 +1260,16 @@ describe("MultiPaymentInput.lineFees (LIRA-400)", () => {
   });
 
   it("a cash line has no + fee control (today's layout)", () => {
-    renderMpi({ initialMethod: "CASH" });
+    renderMpi({ prefill: { method: "CASH" } });
     expect(feeAdd()).toBeNull();
     expect(feeBox()).toBeNull();
   });
 
   it("off by default, and never together with the transfer page's rate fee", () => {
-    renderMpi({ lineFees: false });
+    renderMpi({ fees: { lineFees: false } });
     expect(feeAdd()).toBeNull();
     cleanup();
-    renderMpi({ showPmFee: true });
+    renderMpi({ fees: { lineFees: true, pm: {} } });
     expect(feeAdd()).toBeNull();
   });
 
@@ -1316,7 +1330,7 @@ describe("MultiPaymentInput counterFlow.lineFees (LIRA-400 phase 2, Exchange)", 
           { code: "USD", symbol: "$" },
           { code: "LBP", symbol: "LBP" },
         ]}
-        exchangeRate={90_000}
+        rate={{ value: 90_000 }}
         showDiscount={false}
         onChange={() => {}}
         counterFlow={{

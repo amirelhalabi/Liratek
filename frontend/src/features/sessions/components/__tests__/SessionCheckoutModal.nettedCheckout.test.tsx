@@ -134,9 +134,9 @@ jest.mock("@liratek/ui", () => ({
           onChange([
             { id: "l1", method: "CASH", currencyCode: "USD", amount: 50 },
           ]);
-          const onReturnChange = props.onReturnChange as (
-            legs: unknown[],
-          ) => void;
+          const onReturnChange = (
+            props.change as { onReturn: (legs: unknown[]) => void }
+          ).onReturn;
           onReturnChange([
             {
               id: "r1",

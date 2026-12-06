@@ -164,7 +164,6 @@ jest.mock("../../../components/CheckpointScheduler", () => ({
   CheckpointScheduler: () => null,
 }));
 
-
 function sellButton(): HTMLElement {
   // The tab header is also a "Sell Ticket" button; the submit one is last.
   const b = screen.getAllByRole("button", { name: /sell ticket/i });
@@ -241,7 +240,10 @@ describe("LotoPage — the Discount / Waive is booked and sent (LIRA-310)", () =
     fireEvent.click(screen.getByText("stub-discount"));
     fireEvent.click(sellButton());
     await waitFor(() => expect(mockAddToCart).toHaveBeenCalledTimes(1));
-    const formData = mockAddToCart.mock.calls[0][0].formData as Record<string, unknown>;
+    const formData = mockAddToCart.mock.calls[0][0].formData as Record<
+      string,
+      unknown
+    >;
     expect("discount_lbp" in formData).toBe(false);
   });
 });
@@ -263,7 +265,7 @@ describe("LotoPage — change to account is not offered inside a session", () =>
     render(<LotoPage />);
     enterSale();
     fireEvent.click(screen.getByText("pick-client"));
-    expect(lastPaymentProps.hasClient).toBe(true);
+    expect((lastPaymentProps.client as { known?: boolean }).known).toBe(true);
     expect(lastPaymentProps.unreturnedChangeTo).toBe("CUSTOMER_ACCOUNT");
   });
 
@@ -274,7 +276,7 @@ describe("LotoPage — change to account is not offered inside a session", () =>
     fireEvent.click(screen.getByText("pick-client"));
     // Rule 28a: the sheet rendered with a client, so only the session gate
     // can be what withholds the account.
-    expect(lastPaymentProps.hasClient).toBe(true);
+    expect((lastPaymentProps.client as { known?: boolean }).known).toBe(true);
     expect(lastPaymentProps.unreturnedChangeTo).toBeUndefined();
   });
 });

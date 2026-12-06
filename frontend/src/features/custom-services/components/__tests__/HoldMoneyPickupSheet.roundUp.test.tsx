@@ -36,11 +36,10 @@ interface CapturedProps {
   currency?: string;
   totalAmountCurrency?: string;
   onChange?: (lines: unknown[]) => void;
-  onKeptChange?: KeptCb;
-  onRoundUpChange?:
-    | ((r: { usd: number; lbp: number } | null) => void)
-    | undefined;
-  onReturnChange?: unknown;
+  change?: { onKept?: KeptCb; onReturn?: unknown };
+  payout?: {
+    onRoundUp?: ((r: { usd: number; lbp: number } | null) => void) | undefined;
+  };
 }
 
 const mockCaptured: { props: CapturedProps | null } = { props: null };
@@ -120,13 +119,13 @@ beforeEach(() => {
 describe("HoldMoneyPickupSheet — payout round-up (LIRA-334)", () => {
   it("one-currency: held $50.90, hands $51 → sends rounding_given_usd 0.1 and no kept change", async () => {
     const view = renderSheet(50.9, 0);
-    expect(typeof mockCaptured.props!.onRoundUpChange).toBe("function");
+    expect(typeof mockCaptured.props!.payout?.onRoundUp).toBe("function");
     act(() => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 51 },
       ]);
-      mockCaptured.props!.onKeptChange?.(null);
-      mockCaptured.props!.onRoundUpChange?.({ usd: 0.1, lbp: 0 });
+      mockCaptured.props!.change?.onKept?.(null);
+      mockCaptured.props!.payout?.onRoundUp?.({ usd: 0.1, lbp: 0 });
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -145,7 +144,7 @@ describe("HoldMoneyPickupSheet — payout round-up (LIRA-334)", () => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "LBP", amount: 1_000_000 },
       ]);
-      mockCaptured.props!.onRoundUpChange?.({ usd: 0, lbp: 5_000 });
+      mockCaptured.props!.payout?.onRoundUp?.({ usd: 0, lbp: 5_000 });
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -158,7 +157,7 @@ describe("HoldMoneyPickupSheet — payout round-up (LIRA-334)", () => {
       mockCaptured.props!.onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 50 },
       ]);
-      mockCaptured.props!.onRoundUpChange?.(null);
+      mockCaptured.props!.payout?.onRoundUp?.(null);
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -169,7 +168,7 @@ describe("HoldMoneyPickupSheet — payout round-up (LIRA-334)", () => {
 
   it("two-currency pickup: never wires onRoundUpChange", () => {
     renderSheet(50, 1_000_000);
-    expect(mockCaptured.props!.onRoundUpChange).toBeUndefined();
+    expect(mockCaptured.props!.payout?.onRoundUp).toBeUndefined();
   });
 
   it("a one-currency round-up is not sent once the pickup becomes two-currency", async () => {
@@ -179,17 +178,17 @@ describe("HoldMoneyPickupSheet — payout round-up (LIRA-334)", () => {
       target: { value: "0" },
     });
     await waitFor(() =>
-      expect(typeof mockCaptured.props!.onRoundUpChange).toBe("function"),
+      expect(typeof mockCaptured.props!.payout?.onRoundUp).toBe("function"),
     );
     act(() => {
-      mockCaptured.props!.onRoundUpChange!({ usd: 0.5, lbp: 0 });
+      mockCaptured.props!.payout?.onRoundUp!({ usd: 0.5, lbp: 0 });
     });
     // Then both currencies again.
     fireEvent.change(view.getByTestId("hold-pickup-lbp"), {
       target: { value: "1000000" },
     });
     await waitFor(() =>
-      expect(mockCaptured.props!.onRoundUpChange).toBeUndefined(),
+      expect(mockCaptured.props!.payout?.onRoundUp).toBeUndefined(),
     );
     act(() => {
       mockCaptured.props!.onChange!([

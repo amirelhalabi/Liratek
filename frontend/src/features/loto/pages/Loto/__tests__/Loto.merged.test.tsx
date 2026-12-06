@@ -71,9 +71,9 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             onClick={() =>
-              (p.onExchangeRateChange as ((r: number) => void) | undefined)?.(
-                TYPED_RATE,
-              )
+              (
+                p.rate as { onChange?: (r: number) => void } | undefined
+              )?.onChange?.(TYPED_RATE)
             }
           >
             stub-type-rate

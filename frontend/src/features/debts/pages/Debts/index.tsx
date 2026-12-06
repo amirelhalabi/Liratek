@@ -3167,28 +3167,34 @@ export default function Debts() {
               ],
               // Repayments convert at the BUY side (owner decision
               // 2026-07-06) — passed explicitly, never defaulted silently.
-              side: "buy",
+              rate: {
+                value: EXCHANGE_RATE,
+                onChange: setRepayModalRate,
+                side: "buy",
+              },
               // Seeded ONCE on mount — the discount is 0 at that point, so
               // the raw due/credit is the correct initial prefill; the
               // reactive `totals` above carries any later discount.
-              initialLines: [
-                ...((repayMode === "cashout" ? creditUsd : dueUsd) > 0
-                  ? [
-                      {
-                        currencyCode: "USD",
-                        amount: repayMode === "cashout" ? creditUsd : dueUsd,
-                      },
-                    ]
-                  : []),
-                ...((repayMode === "cashout" ? creditLbp : dueLbp) > 0
-                  ? [
-                      {
-                        currencyCode: "LBP",
-                        amount: repayMode === "cashout" ? creditLbp : dueLbp,
-                      },
-                    ]
-                  : []),
-              ],
+              prefill: {
+                lines: [
+                  ...((repayMode === "cashout" ? creditUsd : dueUsd) > 0
+                    ? [
+                        {
+                          currencyCode: "USD",
+                          amount: repayMode === "cashout" ? creditUsd : dueUsd,
+                        },
+                      ]
+                    : []),
+                  ...((repayMode === "cashout" ? creditLbp : dueLbp) > 0
+                    ? [
+                        {
+                          currencyCode: "LBP",
+                          amount: repayMode === "cashout" ? creditLbp : dueLbp,
+                        },
+                      ]
+                    : []),
+                ],
+              },
               currency: "USD",
               // LIRA-308 — the amount fills to the TICKED sum while `totals`
               // stays the whole debt: an amount between the two pays more
@@ -3199,23 +3205,23 @@ export default function Debts() {
               // leg → "Overpayment kept as credit", reversed with the
               // repayment). Nothing is
               // kept as profit on a repayment any more. A tick change keeps
-              // the cashier's payment lines (answer 3 — MPI `fillKey`).
+              // the cashier's payment lines (answer 3 — MPI `fill.key`).
               ...(repayMode === "repay"
                 ? {
                     unreturnedChangeTo: "CUSTOMER_ACCOUNT" as const,
-                    // Decision 9: an LBP overpay is LBP credit.
-                    returnCurrencyFollowsTender: true,
-                    hasClient: true,
+                    client: { known: true },
                     // `repayWaiveTotals` (the ticked sum net of the
                     // discount) still drives the "Remaining on ticked" row.
                     // LIRA-372 (owner option B) — the payment fills to the
                     // ticked sum / due NET of the discount, and re-fills
                     // when the discount changes, even over a typed amount.
-                    fillTotals: repayFillTotals,
-                    fillKey: repayDiscountFillKey,
-                    // LIRA-383 — the lines follow the ticked items' own
-                    // currencies (an LBP tick seeds an LBP line).
-                    fillLinesFollowCurrencies: true,
+                    fill: {
+                      totals: repayFillTotals,
+                      key: repayDiscountFillKey,
+                      // LIRA-383 — the lines follow the ticked items' own
+                      // currencies (an LBP tick seeds an LBP line).
+                      followCurrencies: true,
+                    },
                     ...(repayWaiveTotals
                       ? { waiveTotals: repayWaiveTotals }
                       : {}),
@@ -3231,7 +3237,6 @@ export default function Debts() {
                     ...(hasDebt
                       ? {
                           totalBeforeDiscount: repayGrossTotals,
-                          owedLabel: t("forgive.clientWillOwe"),
                           // LIRA-372 — the ONE settle Discount line.
                           discountRow: (
                             <SettleDiscountLine
@@ -3275,22 +3280,25 @@ export default function Debts() {
               // LIRA-313 — paying out more than the credit is the client's
               // new debt, not a mistake.
               ...(repayMode === "cashout"
-                ? {
-                    payoutExcessToAccount: true,
-                    accountLabel: t("repay.clientsCredit"),
-                  }
+                ? { payout: { excessToAccount: true } }
                 : {}),
+              // One labels object: "Client will owe" on a repayment with a
+              // debt, the credit's own label on a cash-out.
+              labels: {
+                ...(repayMode === "repay" && hasDebt
+                  ? { owed: t("forgive.clientWillOwe") }
+                  : {}),
+                ...(repayMode === "cashout"
+                  ? { account: t("repay.clientsCredit") }
+                  : {}),
+              },
               ...(repayMode === "cashout" && creditUsd <= 0 && creditLbp > 0
                 ? { totalAmountCurrency: "LBP" }
                 : {}),
               onChange: setRepayPaymentLines,
-              ...(repayMode === "repay"
-                ? { onReturnChange: setRepayReturnLegs }
-                : {}),
-              showPmFee: false,
               // LIRA-400: "+ fee" on wallet lines of a repayment (the debt
               // drops by the amount only); never on a cash-out (a payout).
-              lineFees: repayMode === "repay",
+              fees: { lineFees: repayMode === "repay" },
               // CQ-10: MultiPaymentInput's built-in discount is a single
               // scalar normalized to ONE target currency — it doesn't map
               // cleanly onto a mixed USD+LBP debt position, so the page's own
@@ -3305,8 +3313,6 @@ export default function Debts() {
                 { code: "USD", symbol: "$" },
                 { code: "LBP", symbol: "LBP" },
               ],
-              exchangeRate: EXCHANGE_RATE,
-              onExchangeRateChange: setRepayModalRate,
               // Kept change: cash-out keeps a small payout shortfall as
               // profit (owner decision 2026-10-07) — single-currency credits
               // only, since the server owes a payout in ONE currency and
@@ -3314,9 +3320,20 @@ export default function Debts() {
               // unreturned change goes to the customer's account by default
               // (LIRA-308 owner answer 1); the change box's "Keep" button
               // keeps it as profit instead (owner 2026-10-24).
-              ...(repayMode !== "cashout" || creditUsd > 0 !== creditLbp > 0
-                ? { onKeptChange: setRepayKeptChange }
-                : {}),
+              // ONE change object: the repayment's return legs and
+              // tender-following currency, and the kept change above.
+              change: {
+                ...(repayMode === "repay"
+                  ? {
+                      onReturn: setRepayReturnLegs,
+                      // Decision 9: an LBP overpay is LBP credit.
+                      followsTender: true,
+                    }
+                  : {}),
+                ...(repayMode !== "cashout" || creditUsd > 0 !== creditLbp > 0
+                  ? { onKept: setRepayKeptChange }
+                  : {}),
+              },
             }}
           >
             {repayPreview && (

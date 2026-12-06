@@ -36,6 +36,7 @@ import { SHORTFALL_MAX } from "@liratek/core";
 import {
   accountMethodOnPick,
   clientPaymentProps,
+  mpiClientProps,
 } from "@/shared/utils/clientPaymentProps";
 
 type StatusFilter = "all" | "pending" | "redeemed" | "expired" | "cancelled";
@@ -530,11 +531,10 @@ export function VouchersPage() {
                 <MultiPaymentInput
                   key={`${currency}-${faceValue}`}
                   totals={[{ amount: faceValue, currency }]}
-                  side="buy"
                   currency={currency}
                   totalAmountCurrency={currency}
                   onChange={setPaymentLines}
-                  onReturnChange={setReturnLegs}
+                  change={{ onReturn: setReturnLegs }}
                   // LIRA-365: the voucher keeps its face value, so core
                   // books the discount as a "Discount given" expense.
                   // Capped by the shared shortfall cap.
@@ -543,31 +543,35 @@ export function VouchersPage() {
                   maxDiscount={
                     currency === "LBP" ? SHORTFALL_MAX.LBP : SHORTFALL_MAX.USD
                   }
-                  showPmFee={false}
                   paymentMethods={saleMethods}
                   currencies={[
                     { code: "USD", symbol: "$" },
                     { code: "LBP", symbol: "LBP" },
                   ]}
-                  exchangeRate={buyRate}
-                  onExchangeRateChange={setEffectiveRate}
+                  rate={{
+                    value: buyRate,
+                    onChange: setEffectiveRate,
+                    side: "buy",
+                  }}
                   label={t("form.paymentLabel")}
                   // LIRA-387: the shared client rules — a picked client or
                   // a typed name + phone can be charged, and a shortfall
                   // goes on the account. Change can NOT go to the account
                   // on a voucher sale (the server refuses it), so the
                   // change box offers cash only.
-                  {...clientPaymentProps({
-                    clientId: selectedClient?.id ?? null,
-                    name: clientQuery,
-                    phone: clientPhone,
-                    flow: "sale",
-                    paymentLines,
-                    inSession: false,
-                    changeToAccount: false,
-                  })}
+                  {...mpiClientProps(
+                    clientPaymentProps({
+                      clientId: selectedClient?.id ?? null,
+                      name: clientQuery,
+                      phone: clientPhone,
+                      flow: "sale",
+                      paymentLines,
+                      inSession: false,
+                      changeToAccount: false,
+                    }),
+                  )}
                   {...(paymentInitialMethod
-                    ? { initialMethod: paymentInitialMethod }
+                    ? { prefill: { method: paymentInitialMethod } }
                     : {})}
                 />
               </div>

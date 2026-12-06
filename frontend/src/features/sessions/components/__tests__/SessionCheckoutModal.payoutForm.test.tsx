@@ -82,19 +82,25 @@ jest.mock("@liratek/ui", () => ({
   MultiPaymentInput: (props: Record<string, unknown>) => {
     const payer = (props.payer as string | undefined) ?? "customer";
     const onChange = props.onChange as (lines: Line[]) => void;
-    const onKept = props.onKeptChange as
-      | ((
-          k: {
-            usd: number;
-            lbp: number;
-            exactUsd: number;
-            exactLbp: number;
-          } | null,
-        ) => void)
-      | undefined;
-    const onRound = props.onRoundUpChange as
-      | ((r: { usd: number; lbp: number } | null) => void)
-      | undefined;
+    const onKept = (
+      props.change as
+        | {
+            onKept?: (
+              k: {
+                usd: number;
+                lbp: number;
+                exactUsd: number;
+                exactLbp: number;
+              } | null,
+            ) => void;
+          }
+        | undefined
+    )?.onKept;
+    const onRound = (
+      props.payout as
+        | { onRoundUp?: (r: { usd: number; lbp: number } | null) => void }
+        | undefined
+    )?.onRoundUp;
     return (
       <div data-testid={`mpi-${payer}`}>
         <div data-testid={`mpi-${payer}-totals`}>

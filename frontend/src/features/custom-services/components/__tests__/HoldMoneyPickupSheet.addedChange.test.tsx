@@ -34,7 +34,7 @@ interface CapturedCounterFlow {
 
 interface CapturedProps {
   onChange?: (lines: unknown[]) => void;
-  onAddedChange?: ((a: Pair) => void) | undefined;
+  payout?: { onAddedChange?: ((a: Pair) => void) | undefined };
   counterFlow?: CapturedCounterFlow;
 }
 
@@ -122,7 +122,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
     expect(cf!.allowAddedChange).toBe(true);
     expect(cf!.totalAmount).toBe(0);
     expect(cf!.currency).toBe("USD");
-    expect(typeof props().onAddedChange).toBe("function");
+    expect(typeof props().payout?.onAddedChange).toBe("function");
   });
 
   it("held $197, customer gives $3, $200 handed → customerPayments [$3] and added_change_usd 3", async () => {
@@ -135,7 +135,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
       props().onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 200 },
       ]);
-      props().onAddedChange!({ usd: 3, lbp: 0 });
+      props().payout?.onAddedChange!({ usd: 3, lbp: 0 });
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -161,7 +161,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
       props().onChange!([
         { id: "1", method: "CASH", currencyCode: "LBP", amount: 5_000_000 },
       ]);
-      props().onAddedChange!({ usd: 0, lbp: 450_000 });
+      props().payout?.onAddedChange!({ usd: 0, lbp: 450_000 });
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -181,7 +181,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
       props().onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 197 },
       ]);
-      props().onAddedChange!(null);
+      props().payout?.onAddedChange!(null);
     });
     fireEvent.click(view.getByTestId("hold-money-pickup-submit"));
     await waitFor(() => expect(mockCollect).toHaveBeenCalled());
@@ -211,7 +211,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
       props().onChange!([
         { id: "1", method: "CASH", currencyCode: "USD", amount: 197 },
       ]);
-      props().onAddedChange!(null);
+      props().payout?.onAddedChange!(null);
     });
     const submit = view.getByTestId("hold-money-pickup-submit");
     expect(submit).toBeDisabled();
@@ -262,7 +262,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
   it("two-currency pickup: no section, no onAddedChange", () => {
     renderSheet(50, 1_000_000);
     expect(props().counterFlow).toBeUndefined();
-    expect(props().onAddedChange).toBeUndefined();
+    expect(props().payout?.onAddedChange).toBeUndefined();
   });
 
   it("a one-currency claim is not sent once the pickup becomes two-currency", async () => {
@@ -275,7 +275,7 @@ describe("HoldMoneyPickupSheet — customer adds change (LIRA-336)", () => {
       props().counterFlow!.onChange([
         { id: "c1", method: "CASH", currencyCode: "USD", amount: 1 },
       ]);
-      props().onAddedChange!({ usd: 1, lbp: 0 });
+      props().payout?.onAddedChange!({ usd: 1, lbp: 0 });
     });
     fireEvent.change(view.getByTestId("hold-pickup-lbp"), {
       target: { value: "1000000" },

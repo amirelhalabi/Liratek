@@ -863,7 +863,10 @@ export function PartnerSettleSheet({
                       >
                         {t("settle.discountOverpaid", {
                           amount: formatMoney(
-                            roundPartnerMoney(Math.max(0, m.due - m.forgive), c),
+                            roundPartnerMoney(
+                              Math.max(0, m.due - m.forgive),
+                              c,
+                            ),
                             c,
                           ),
                         })}
@@ -947,21 +950,24 @@ export function PartnerSettleSheet({
                       // LIRA-372 (owner 2026-11-05, option B) — the payment
                       // follows the discount: a new discount re-fills the
                       // line to due − discount, even one typed by hand.
-                      fillTotals={[
-                        {
-                          amount: roundPartnerMoney(
-                            Math.max(0, m.due - m.forgive),
-                            c,
-                          ),
-                          currency: c,
-                        },
-                      ]}
-                      fillKey={`discount:${m.forgive}`}
-                      owedLabel={
-                        partnerPays
+                      fill={{
+                        totals: [
+                          {
+                            amount: roundPartnerMoney(
+                              Math.max(0, m.due - m.forgive),
+                              c,
+                            ),
+                            currency: c,
+                          },
+                        ],
+                        key: `discount:${m.forgive}`,
+                      }}
+                      labels={{
+                        owed: partnerPays
                           ? t("settle.partnerWillOwe")
-                          : t("settleDays.youWillOwe")
-                      }
+                          : t("settleDays.youWillOwe"),
+                        account: t("settle.partnerAccount"),
+                      }}
                       totalAmountCurrency={c}
                       currency={c}
                       onChange={(next) =>
@@ -969,18 +975,17 @@ export function PartnerSettleSheet({
                       }
                       // Change handed back (OUT legs) or, when not handed
                       // back, left on the partner's account.
-                      onReturnChange={(next) =>
-                        setReturnLegs((prev) => ({ ...prev, [c]: next }))
-                      }
+                      change={{
+                        onReturn: (next) =>
+                          setReturnLegs((prev) => ({ ...prev, [c]: next })),
+                        cashOnly: true,
+                        // LIRA-359 — a box may be paid in either currency.
+                        currencies: ["USD", "LBP"],
+                      }}
                       unreturnedChangeTo="ACCOUNT_BALANCE"
-                      accountLabel={t("settle.partnerAccount")}
-                      cashOnlyReturn
-                      // LIRA-359 — a box may be paid in either currency.
-                      returnCurrencies={["USD", "LBP"]}
                       payer={partnerPays ? "customer" : "shop"}
                       // LIRA-372 — no Waive on any settle screen.
                       waiveDisabled
-                      showPmFee={false}
                       showDiscount={false}
                       paymentMethods={partnerLegMethods(
                         t("common:payment.CASH"),
@@ -991,8 +996,7 @@ export function PartnerSettleSheet({
                         { code: "USD", symbol: "$" },
                         { code: "LBP", symbol: "LBP" },
                       ]}
-                      exchangeRate={exchangeRate}
-                      onExchangeRateChange={setPaymentRate}
+                      rate={{ value: exchangeRate, onChange: setPaymentRate }}
                     />
                   )}
                   <p

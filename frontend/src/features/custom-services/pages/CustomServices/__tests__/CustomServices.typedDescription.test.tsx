@@ -140,14 +140,14 @@ jest.mock("@liratek/ui", () => ({
     totals,
     currency,
     totalAmountCurrency,
-    onExchangeRateChange,
+    rate,
   }: {
     totalAmount?: number;
     onChange?: (payments: unknown[]) => void;
     totals?: { amount: number; currency: string }[];
     currency?: string;
     totalAmountCurrency?: string;
-    onExchangeRateChange?: (rate: number) => void;
+    rate?: { onChange?: (rate: number) => void };
   }) => (
     <div data-testid="multi-payment-input">
       {/* Exposes the currency contract the page feeds the payment section —
@@ -177,7 +177,7 @@ jest.mock("@liratek/ui", () => ({
       <button
         type="button"
         data-testid="stub-edit-rate"
-        onClick={() => onExchangeRateChange?.(91000)}
+        onClick={() => rate?.onChange?.(91000)}
       >
         Edit Rate
       </button>

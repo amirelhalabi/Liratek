@@ -638,17 +638,20 @@ export default function Expenses() {
                 currency={billCurrency}
                 totalAmountCurrency={billCurrency}
                 onChange={setPaymentLines}
-                onReturnChange={setReturnLegs}
-                onKeptChange={(kept) =>
-                  setKeptChange(kept ? { usd: kept.usd, lbp: kept.lbp } : null)
-                }
-                onExchangeRateChange={setTenderRate}
+                change={{
+                  onReturn: setReturnLegs,
+                  onKept: (kept) =>
+                    setKeptChange(
+                      kept ? { usd: kept.usd, lbp: kept.lbp } : null,
+                    ),
+                  // The vendor hands change back in cash, into the drawer.
+                  cashOnly: true,
+                }}
+                rate={{ value: exchangeRate, onChange: setTenderRate }}
                 // Owner rule 2026-10-12 (LIRA-310 follow-up): Waive only
                 // when money comes IN to the shop. An expense is money going
                 // OUT (the shop pays a vendor), so there is no Waive here.
                 waiveDisabled
-                // The vendor hands change back in cash, into the drawer.
-                cashOnlyReturn
                 paymentMethods={drawerAffectingMethods.map((m) => ({
                   code: m.code,
                   label: m.label,
@@ -657,10 +660,8 @@ export default function Expenses() {
                   { code: "USD", symbol: "$" },
                   { code: "LBP", symbol: "LBP" },
                 ]}
-                exchangeRate={exchangeRate}
                 label={t("form.cashHanded")}
                 showDiscount={false}
-                showPmFee={false}
                 // LIRA-185: split stays off — an expense is paid with ONE
                 // method (the server refuses a handed line with a different
                 // method than paid_by_method). The bill above is now the

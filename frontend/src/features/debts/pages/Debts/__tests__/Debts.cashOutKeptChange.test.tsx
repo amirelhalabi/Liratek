@@ -50,15 +50,17 @@ interface MpiProps {
   totalAmountCurrency?: string;
   paymentMethods?: Array<{ code: string }>;
   onChange: (lines: unknown[]) => void;
-  onReturnChange?: (legs: unknown[]) => void;
-  onKeptChange?: (
-    kept: {
-      usd: number;
-      lbp: number;
-      exactUsd?: number;
-      exactLbp?: number;
-    } | null,
-  ) => void;
+  change?: {
+    onReturn?: (legs: unknown[]) => void;
+    onKept?: (
+      kept: {
+        usd: number;
+        lbp: number;
+        exactUsd?: number;
+        exactLbp?: number;
+      } | null,
+    ) => void;
+  };
 }
 let lastMpi: MpiProps | null = null;
 
@@ -111,7 +113,7 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             onClick={() =>
-              multiPaymentInput.onKeptChange?.({
+              multiPaymentInput.change?.onKept?.({
                 usd: 0.12,
                 lbp: 0,
                 exactUsd: 0.12,
@@ -124,7 +126,7 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             onClick={() =>
-              multiPaymentInput.onKeptChange?.({
+              multiPaymentInput.change?.onKept?.({
                 usd: 0,
                 lbp: 50_000,
                 exactUsd: 0,
@@ -239,8 +241,8 @@ describe("Debts page — credit cash-out kept change", () => {
     withBalance(-101.12, 0);
     await openCashOut();
     expect(lastMpi?.payer).toBe("payout");
-    expect(lastMpi?.onReturnChange).toBeUndefined();
-    expect(typeof lastMpi?.onKeptChange).toBe("function");
+    expect(lastMpi?.change?.onReturn).toBeUndefined();
+    expect(typeof lastMpi?.change?.onKept).toBe("function");
     expect(lastMpi?.totalAmountCurrency ?? "USD").toBe("USD");
     expect(lastMpi?.paymentMethods?.map((m) => m.code)).toEqual(["CASH"]);
   });
@@ -305,7 +307,7 @@ describe("Debts page — credit cash-out kept change", () => {
     withBalance(-50, -900_000);
     await openCashOut();
     expect(lastMpi?.payer).toBe("payout");
-    expect(lastMpi?.onKeptChange).toBeUndefined();
+    expect(lastMpi?.change?.onKept).toBeUndefined();
   });
 
   it("repayment: the sheet's rate is sent even when the cashier never edited it", async () => {

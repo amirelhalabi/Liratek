@@ -89,7 +89,8 @@ jest.mock("@liratek/ui", () => ({
       onChange([
         {
           id: "l1",
-          method: props.initialMethod as string,
+          method: (props.prefill as { method?: string } | undefined)
+            ?.method as string,
           currencyCode: "USD",
           amount: total,
         },

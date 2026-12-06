@@ -47,11 +47,13 @@ jest.mock("@liratek/ui", () => ({
   // kept report, then the round-up report).
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
-    onKeptChange?: (kept: { usd: number; lbp: number } | null) => void;
-    onRoundUpChange?: (r: { usd: number; lbp: number } | null) => void;
+    change?: { onKept?: (kept: { usd: number; lbp: number } | null) => void };
+    payout?: {
+      onRoundUp?: (r: { usd: number; lbp: number } | null) => void;
+    };
     payer?: string;
   }) => {
-    mockSeenProps.onRoundUpChange = props.onRoundUpChange;
+    mockSeenProps.onRoundUpChange = props.payout?.onRoundUp;
     mockSeenProps.payer = props.payer;
     return (
       <div data-testid="stub-multi-payment-input">
@@ -62,8 +64,8 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 103 },
             ]);
-            props.onKeptChange?.(null);
-            props.onRoundUpChange?.({ usd: 0.1, lbp: 0 });
+            props.change?.onKept?.(null);
+            props.payout?.onRoundUp?.({ usd: 0.1, lbp: 0 });
           }}
         />
         <button
@@ -72,7 +74,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 102.9 },
             ]);
-            props.onRoundUpChange?.(null);
+            props.payout?.onRoundUp?.(null);
           }}
         />
         {/* Lines only — no report (the input does not re-report on a

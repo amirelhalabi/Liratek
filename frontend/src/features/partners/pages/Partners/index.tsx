@@ -693,9 +693,11 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
               totals: [{ amount: nettedBalance, currency }],
               // LIRA-372 (owner 2026-11-05, option B) — the payment follows
               // the discount: a new discount re-fills the line to owed −
-              // discount, even one the cashier typed (fillKey).
-              fillTotals: [{ amount: nettedBalance, currency }],
-              fillKey: `discount:${parsedDiscount}`,
+              // discount, even one the cashier typed (fill.key).
+              fill: {
+                totals: [{ amount: nettedBalance, currency }],
+                key: `discount:${parsedDiscount}`,
+              },
               ...(forgiveLine
                 ? {
                     discountRow: forgiveLine,
@@ -704,7 +706,10 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
                     ],
                   }
                 : {}),
-              owedLabel: t("settle.partnerWillOwe"),
+              labels: {
+                owed: t("settle.partnerWillOwe"),
+                account: t("settle.partnerAccount"),
+              },
               totalAmountCurrency: currency,
               currency,
               onChange: setSettleLines,
@@ -712,16 +717,16 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
               // handed back (default) or left on the partner's account.
               // Change comes back only in the settlement currency (every
               // leg must be in it) and only as cash.
-              onReturnChange: setSettleReturnLegs,
+              change: {
+                onReturn: setSettleReturnLegs,
+                cashOnly: true,
+                currencies: [currency],
+              },
               unreturnedChangeTo: "ACCOUNT_BALANCE",
-              accountLabel: t("settle.partnerAccount"),
-              cashOnlyReturn: true,
-              returnCurrencies: [currency],
               payer: shopPays ? "shop" : "customer",
               // LIRA-372 — no Waive on any settle screen: the cashier types
               // the discount.
               waiveDisabled: true,
-              showPmFee: false,
               showDiscount: false,
               // Locked to the single selected currency — the operator can
               // never build a leg in the OTHER currency (the backend rejects
@@ -733,8 +738,7 @@ function SettleModal({ partner, onClose, onSettled }: SettleModalProps) {
                   ? { code: "USD", symbol: "$" }
                   : { code: "LBP", symbol: "LBP" },
               ],
-              exchangeRate,
-              onExchangeRateChange: setPaymentRate,
+              rate: { value: exchangeRate, onChange: setPaymentRate },
             }
       }
       // Paper-only settle: no payment box, so the same line sits below.

@@ -84,12 +84,14 @@ jest.mock("@liratek/ui", () => ({
   // Stub: fires callbacks in the order the real input does.
   MultiPaymentInput: (props: {
     onChange: (lines: unknown[]) => void;
-    onAddedChange?: (a: { usd: number; lbp: number } | null) => void;
+    payout?: {
+      onAddedChange?: (a: { usd: number; lbp: number } | null) => void;
+    };
     counterFlow?: SeenCounterFlow;
     payer?: string;
   }) => {
     mockSeen.counterFlow = props.counterFlow;
-    mockSeen.onAddedChange = props.onAddedChange;
+    mockSeen.onAddedChange = props.payout?.onAddedChange;
     mockSeen.payer = props.payer;
     return (
       <div data-testid="stub-multi-payment-input">
@@ -104,7 +106,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 200 },
             ]);
-            props.onAddedChange?.({ usd: 3, lbp: 0 });
+            props.payout?.onAddedChange?.({ usd: 3, lbp: 0 });
           }}
         />
         {/* The cashier opened the section but typed nothing (0 CASH line). */}
@@ -117,7 +119,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 197 },
             ]);
-            props.onAddedChange?.(null);
+            props.payout?.onAddedChange?.(null);
           }}
         />
         <button
@@ -142,7 +144,7 @@ jest.mock("@liratek/ui", () => ({
               overpaid: true,
               addedChange: 0,
             });
-            props.onAddedChange?.(null);
+            props.payout?.onAddedChange?.(null);
           }}
         />
         {/* The customer's lines only (payout set by its own click first). */}
@@ -153,7 +155,7 @@ jest.mock("@liratek/ui", () => ({
               { id: "C1", method: "CASH", currencyCode: "USD", amount: 3 },
             ]);
             props.counterFlow?.onStateChange?.(BALANCED);
-            props.onAddedChange?.({ usd: 3, lbp: 0 });
+            props.payout?.onAddedChange?.({ usd: 3, lbp: 0 });
           }}
         />
         {/* Payout variants (FR-014): Whish wallet, account, splits. */}
@@ -212,7 +214,7 @@ jest.mock("@liratek/ui", () => ({
             props.onChange([
               { id: "P1", method: "CASH", currencyCode: "USD", amount: 103 },
             ]);
-            props.onAddedChange?.({ usd: 3, lbp: 0 });
+            props.payout?.onAddedChange?.({ usd: 3, lbp: 0 });
           }}
         />
       </div>

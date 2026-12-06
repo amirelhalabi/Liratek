@@ -107,7 +107,11 @@ jest.mock("@liratek/ui", () => ({
           (props.onChange as (lines: unknown[]) => void)([
             { id: "l1", method: "CASH", currencyCode: "USD", amount: 105 },
           ]);
-          (props.onKeptChange as (k: { usd: number; lbp: number }) => void)({
+          (
+            props.change as {
+              onKept: (k: { usd: number; lbp: number }) => void;
+            }
+          ).onKept({
             usd: 5,
             lbp: 0,
           });

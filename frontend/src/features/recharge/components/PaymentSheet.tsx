@@ -11,8 +11,10 @@ import {
   type Money,
   type AccountRateProp,
   type Currency,
+  type MultiPaymentChange,
   type MultiPaymentInputProps,
   type MultiPaymentPayer,
+  type MultiPaymentPayout,
   type PaymentLine,
   type VoucherOption,
 } from "@liratek/ui";
@@ -130,21 +132,21 @@ export interface PaymentSheetProps {
    *  flows (see MultiPaymentInputProps.autoDebtRemainder). */
   autoDebtRemainder?: boolean;
   onPaymentChange: (lines: PaymentLine[]) => void;
-  onReturnChange?: (returnLegs: PaymentLine[]) => void;
+  onReturnChange?: MultiPaymentChange["onReturn"];
   /** T3 kept-change pass-through — only wire on flows whose backend
    *  accepts kept_change_* on the same payload. Wired, handing back less
    *  change than due keeps the rest as profit automatically (owner decision
    *  2026-10-06 — no "Keep change" button); unwired, an under-return stays
    *  the red "not covered" warning. */
-  onKeptChange?: (kept: { usd: number; lbp: number } | null) => void;
+  onKeptChange?: MultiPaymentChange["onKept"];
   /** LIRA-334 payout round-up pass-through (MultiPaymentInput's
    *  `onRoundUpChange`) — only on a payout sheet whose backend accepts
    *  `rounding_given_*` on the same payload. */
-  onRoundUpChange?: (roundUp: { usd: number; lbp: number } | null) => void;
+  onRoundUpChange?: MultiPaymentPayout["onRoundUp"];
   /** LIRA-336 pass-through (MultiPaymentInput's `onAddedChange`): the
    *  change the customer adds on a payout sheet, in the payout currency —
    *  only on a sheet whose backend accepts `added_change_*`. */
-  onAddedChange?: (added: { usd: number; lbp: number } | null) => void;
+  onAddedChange?: MultiPaymentPayout["onAddedChange"];
   /** Pass-through to MultiPaymentInput's `direction`: "payout" when the
    *  lines are cash the shop hands OUT (Exchange) — keep-change then keeps
    *  a small SHORTFALL instead of an overpay. Default "payment". */
@@ -496,22 +498,55 @@ export function PaymentSheet({
                 setLatestLines(lines);
                 onPaymentChange(lines);
               }}
-              {...(onKeptChange ? { onKeptChange } : {})}
-              {...(onRoundUpChange ? { onRoundUpChange } : {})}
-              {...(onAddedChange ? { onAddedChange } : {})}
-              {...(direction ? { direction } : {})}
-              {...(payer ? { payer } : {})}
-              {...(unreturnedChangeTo ? { unreturnedChangeTo } : {})}
-              requiresClientForDebt={requiresClientForDebt}
-              hasClient={hasClient}
-              autoDebtRemainder={autoDebtRemainder}
-              {...(initialPaymentMethod !== undefined
-                ? { initialMethod: initialPaymentMethod }
+              {...(onReturnChange || onKeptChange
+                ? {
+                    change: {
+                      ...(onReturnChange ? { onReturn: onReturnChange } : {}),
+                      ...(onKeptChange ? { onKept: onKeptChange } : {}),
+                    },
+                  }
                 : {})}
-              showPmFee={showPmFee}
-              lineFees={lineFees}
-              {...(pmFeeRate !== undefined ? { pmFeeRate } : {})}
-              {...(onPmFeesChange ? { onPmFeesChange } : {})}
+              {...(onRoundUpChange || onAddedChange
+                ? {
+                    payout: {
+                      ...(onRoundUpChange
+                        ? { onRoundUp: onRoundUpChange }
+                        : {}),
+                      ...(onAddedChange ? { onAddedChange } : {}),
+                    },
+                  }
+                : {})}
+              // `payer` wins over the legacy `direction` pass-through;
+              // direction="payment" is the default customer payer.
+              {...(payer
+                ? { payer }
+                : direction === "payout"
+                  ? { payer: "payout" as const }
+                  : {})}
+              {...(unreturnedChangeTo ? { unreturnedChangeTo } : {})}
+              client={{
+                ...(clientId != null ? { id: clientId } : {}),
+                known: hasClient,
+                requiredForDebt: requiresClientForDebt,
+                autoDebtRemainder,
+                ...(fetchClientVouchers
+                  ? { fetchVouchers: fetchClientVouchers }
+                  : {}),
+              }}
+              {...(initialPaymentMethod !== undefined
+                ? { prefill: { method: initialPaymentMethod } }
+                : {})}
+              fees={{
+                ...(showPmFee
+                  ? {
+                      pm: {
+                        ...(pmFeeRate !== undefined ? { rate: pmFeeRate } : {}),
+                        ...(onPmFeesChange ? { onChange: onPmFeesChange } : {}),
+                      },
+                    }
+                  : {}),
+                lineFees,
+              }}
               showDiscount={showDiscount}
               {...(maxDiscount !== undefined ? { maxDiscount } : {})}
               {...(onDiscountChange ? { onDiscountChange } : {})}
@@ -527,11 +562,18 @@ export function PaymentSheet({
               paymentMethods={paymentMethods}
               currencies={currencies}
               {...(accountRate ? { accountRate } : {})}
-              {...(exchangeRate !== undefined ? { exchangeRate } : {})}
-              {...(onExchangeRateChange ? { onExchangeRateChange } : {})}
-              {...(clientId != null ? { clientId } : {})}
-              {...(fetchClientVouchers ? { fetchClientVouchers } : {})}
-              {...(onReturnChange ? { onReturnChange } : {})}
+              {...(exchangeRate !== undefined || onExchangeRateChange
+                ? {
+                    rate: {
+                      ...(exchangeRate !== undefined
+                        ? { value: exchangeRate }
+                        : {}),
+                      ...(onExchangeRateChange
+                        ? { onChange: onExchangeRateChange }
+                        : {}),
+                    },
+                  }
+                : {})}
               {...(counterFlow ? { counterFlow } : {})}
             />
           </div>

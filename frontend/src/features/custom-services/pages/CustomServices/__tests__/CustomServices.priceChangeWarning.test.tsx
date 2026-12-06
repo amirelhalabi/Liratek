@@ -150,14 +150,14 @@ jest.mock("@liratek/ui", () => ({
     totals,
     currency,
     totalAmountCurrency,
-    onExchangeRateChange,
+    rate,
   }: {
     totalAmount?: number;
     onChange?: (payments: unknown[]) => void;
     totals?: { amount: number; currency: string }[];
     currency?: string;
     totalAmountCurrency?: string;
-    onExchangeRateChange?: (rate: number) => void;
+    rate?: { onChange?: (rate: number) => void };
   }) => (
     <div data-testid="multi-payment-input">
       {/* Exposes the currency contract the page feeds the payment section —
@@ -187,7 +187,7 @@ jest.mock("@liratek/ui", () => ({
       <button
         type="button"
         data-testid="stub-edit-rate"
-        onClick={() => onExchangeRateChange?.(91000)}
+        onClick={() => rate?.onChange?.(91000)}
       >
         Edit Rate
       </button>
@@ -317,7 +317,6 @@ jest.mock("@/shared/components/SaveAsClientCheckbox", () => ({
   SaveAsClientCheckbox: () => null,
 }));
 
-
 function priceInput(): HTMLInputElement {
   return document.getElementById("svc-price") as HTMLInputElement;
 }
@@ -336,16 +335,22 @@ describe("CustomServices — price-change warning (LIRA-260)", () => {
 
   it("edit a preset price -> warning with preset vs new; restore -> gone", async () => {
     await pickPreset();
-    expect(screen.queryByTestId("price-change-warning")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("price-change-warning"),
+    ).not.toBeInTheDocument();
 
     fireEvent.change(priceInput(), { target: { value: "20" } });
     expect(await screen.findByTestId("price-change-warning")).toHaveTextContent(
       "Price changed: catalog $25.00 → $20.00",
     );
-    expect(screen.getByText("Submit Service").closest("button")).not.toBeDisabled();
+    expect(
+      screen.getByText("Submit Service").closest("button"),
+    ).not.toBeDisabled();
 
     fireEvent.change(priceInput(), { target: { value: "25" } });
-    expect(screen.queryByTestId("price-change-warning")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("price-change-warning"),
+    ).not.toBeInTheDocument();
   });
 
   it("switching currency drops the comparison (no stale $ baseline vs LBP)", async () => {
@@ -353,11 +358,15 @@ describe("CustomServices — price-change warning (LIRA-260)", () => {
     fireEvent.change(priceInput(), { target: { value: "20" } });
     await screen.findByTestId("price-change-warning");
     fireEvent.click(screen.getByRole("button", { name: "LBP" }));
-    expect(screen.queryByTestId("price-change-warning")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("price-change-warning"),
+    ).not.toBeInTheDocument();
     // Back to USD: the field was cleared by the toggle — an empty field is
     // not "$0", so no false "catalog $25.00 → $0.00".
     fireEvent.click(screen.getByRole("button", { name: "USD" }));
-    expect(screen.queryByTestId("price-change-warning")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("price-change-warning"),
+    ).not.toBeInTheDocument();
     // Typing a real price still compares against the preset.
     fireEvent.change(priceInput(), { target: { value: "20" } });
     expect(await screen.findByTestId("price-change-warning")).toHaveTextContent(
@@ -371,6 +380,8 @@ describe("CustomServices — price-change warning (LIRA-260)", () => {
       target: { value: "Custom job" },
     });
     fireEvent.change(priceInput(), { target: { value: "20" } });
-    expect(screen.queryByTestId("price-change-warning")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("price-change-warning"),
+    ).not.toBeInTheDocument();
   });
 });

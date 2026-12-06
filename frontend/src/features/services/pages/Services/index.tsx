@@ -46,6 +46,7 @@ import { ClientAutocompleteInput } from "@/shared/components/ClientAutocompleteI
 import {
   accountMethodOnPick,
   clientPaymentProps,
+  mpiClientProps,
   hasResolvableClient,
 } from "@/shared/utils/clientPaymentProps";
 import { useSellRate } from "@/hooks/useSellRate";
@@ -355,9 +356,7 @@ export default function Services() {
   const senderClientId =
     senderPick && senderPick.name === senderName ? senderPick.id : null;
   const receiverClientId =
-    receiverPick && receiverPick.name === receiverName
-      ? receiverPick.id
-      : null;
+    receiverPick && receiverPick.name === receiverName ? receiverPick.id : null;
   // The payment box's method after a pick (a SEND switches to the picked
   // client's account, as on POS / Loto / Custom Services).
   const [paymentInitialMethod, setPaymentInitialMethod] = useState<
@@ -1011,10 +1010,8 @@ export default function Services() {
   // LIRA-401: the form is always on screen, so one key per payment: the
   // same key for every submit/retry until one succeeds (a double tap or a
   // retry books once), then a fresh key for the next customer.
-  const {
-    key: serviceIdempotencyKey,
-    reset: resetServiceIdempotencyKey,
-  } = useIdempotencyKeyWithReset(true);
+  const { key: serviceIdempotencyKey, reset: resetServiceIdempotencyKey } =
+    useIdempotencyKeyWithReset(true);
 
   // Submits the built OMT/Whish payload and handles the result — factored
   // out of handleSubmit (Primary Cash Drawer plan §8.5, owner decision #11)
@@ -2875,35 +2872,34 @@ export default function Services() {
                     // account (the server registers a new one from the
                     // name + phone). A For-Partner transaction never reaches
                     // this sheet (LIRA-258).
-                    {...(serviceType === "SEND"
-                      ? clientPaymentProps({
-                          clientId: senderClientId,
-                          name: senderName,
-                          phone: senderPhone,
-                          flow: "sale",
-                          paymentLines,
-                          inSession: !!activeSession,
-                          changeToAccount: true,
-                        })
-                      : clientPaymentProps({
-                          clientId: receiverClientId,
-                          name: receiverName,
-                          phone: receiverPhone,
-                          flow: "payout",
-                          paymentLines,
-                          inSession: !!activeSession,
-                          changeToAccount: false,
-                        }))}
+                    {...mpiClientProps(
+                      serviceType === "SEND"
+                        ? clientPaymentProps({
+                            clientId: senderClientId,
+                            name: senderName,
+                            phone: senderPhone,
+                            flow: "sale",
+                            paymentLines,
+                            inSession: !!activeSession,
+                            changeToAccount: true,
+                          })
+                        : clientPaymentProps({
+                            clientId: receiverClientId,
+                            name: receiverName,
+                            phone: receiverPhone,
+                            flow: "payout",
+                            paymentLines,
+                            inSession: !!activeSession,
+                            changeToAccount: false,
+                          }),
+                    )}
                     // Only while the pick still holds (a retyped name drops
                     // it, so a remount never re-seeds an account line).
                     {...(serviceType === "SEND" &&
                     senderClientId &&
                     paymentInitialMethod
-                      ? { initialMethod: paymentInitialMethod }
+                      ? { prefill: { method: paymentInitialMethod } }
                       : {})}
-                    showPmFee={multiPmFeeApplies}
-                    pmFeeRate={PM_FEE_DEFAULT_RATE}
-                    onPmFeesChange={setMultiPmFees}
                     // Deliberately SEND-only (not a leftover hardcode): this
                     // prop drives MultiPaymentInput's OWN built-in breakdown,
                     // hardcoded inside that shared component as "Send Amount" /
@@ -2921,11 +2917,20 @@ export default function Services() {
                     // plus the single-line payment-method fee the total above
                     // now carries — so the box's "Send Amount" (total − this)
                     // still reads the amount sent.
-                    providerFee={
-                      serviceType === "SEND" && !includingFees
-                        ? renderProviderFee + singlePmFee
-                        : 0
-                    }
+                    fees={{
+                      ...(multiPmFeeApplies
+                        ? {
+                            pm: {
+                              rate: PM_FEE_DEFAULT_RATE,
+                              onChange: setMultiPmFees,
+                            },
+                          }
+                        : {}),
+                      provider:
+                        serviceType === "SEND" && !includingFees
+                          ? renderProviderFee + singlePmFee
+                          : 0,
+                    }}
                     paymentMethods={
                       serviceType === "RECEIVE"
                         ? allPaymentMethods.filter(
@@ -2947,66 +2952,80 @@ export default function Services() {
                       { code: "USD", symbol: "$" },
                       { code: "LBP", symbol: "LBP" },
                     ]}
-                    exchangeRate={exchangeRate}
-                    onExchangeRateChange={setEffectiveRate}
+                    rate={{ value: exchangeRate, onChange: setEffectiveRate }}
                     // RECEIVE is a payout (owner decisions 2026-10-07): no
                     // change (OUT) legs ever; a small shortfall is kept as
                     // profit instead (see `keptChangeApplies`).
                     {...(serviceType === "RECEIVE"
                       ? { payer: "payout" as const }
-                      : { onReturnChange: setReturnLegs })}
-                    {...(keptChangeApplies
+                      : {})}
+                    {...(serviceType !== "RECEIVE" || keptChangeApplies
                       ? {
-                          onKeptChange: (
-                            k: { usd: number; lbp: number } | null,
-                          ) =>
-                            setKeptChange(
-                              k
-                                ? {
-                                    usd: k.usd,
-                                    lbp: k.lbp,
-                                    payout: serviceType === "RECEIVE",
-                                  }
-                                : null,
-                            ),
+                          change: {
+                            ...(serviceType !== "RECEIVE"
+                              ? { onReturn: setReturnLegs }
+                              : {}),
+                            ...(keptChangeApplies
+                              ? {
+                                  onKept: (
+                                    k: { usd: number; lbp: number } | null,
+                                  ) =>
+                                    setKeptChange(
+                                      k
+                                        ? {
+                                            usd: k.usd,
+                                            lbp: k.lbp,
+                                            payout: serviceType === "RECEIVE",
+                                          }
+                                        : null,
+                                    ),
+                                }
+                              : {}),
+                          },
                         }
                       : {})}
                     // LIRA-334: a small overpay on the payout is a round-up
                     // (booked as change rounding) — CASH walk-in RECEIVE only.
-                    {...(roundUpApplies
-                      ? {
-                          onRoundUpChange: (
-                            r: { usd: number; lbp: number } | null,
-                          ) =>
-                            setRoundUp(
-                              r
-                                ? {
-                                    usd: r.usd,
-                                    lbp: r.lbp,
-                                    payout: serviceType === "RECEIVE",
-                                  }
-                                : null,
-                            ),
-                        }
-                      : {})}
                     // LIRA-336: change the customer adds (payout currency),
                     // keyed to the section that reported it.
-                    {...(addedChangeApplies
+                    {...(roundUpApplies || addedChangeApplies
                       ? {
-                          onAddedChange: (
-                            a: { usd: number; lbp: number } | null,
-                          ) =>
-                            setAddedChange(
-                              a
-                                ? {
-                                    usd: a.usd,
-                                    lbp: a.lbp,
-                                    section: showFeeCounterFlow
-                                      ? "fee"
-                                      : "optional",
-                                  }
-                                : null,
-                            ),
+                          payout: {
+                            ...(roundUpApplies
+                              ? {
+                                  onRoundUp: (
+                                    r: { usd: number; lbp: number } | null,
+                                  ) =>
+                                    setRoundUp(
+                                      r
+                                        ? {
+                                            usd: r.usd,
+                                            lbp: r.lbp,
+                                            payout: serviceType === "RECEIVE",
+                                          }
+                                        : null,
+                                    ),
+                                }
+                              : {}),
+                            ...(addedChangeApplies
+                              ? {
+                                  onAddedChange: (
+                                    a: { usd: number; lbp: number } | null,
+                                  ) =>
+                                    setAddedChange(
+                                      a
+                                        ? {
+                                            usd: a.usd,
+                                            lbp: a.lbp,
+                                            section: showFeeCounterFlow
+                                              ? "fee"
+                                              : "optional",
+                                          }
+                                        : null,
+                                    ),
+                                }
+                              : {}),
+                          },
                         }
                       : {})}
                     // BIDIRECTIONAL_PAYMENT_LEGS_PLAN.md §4 Phase C: a WHISH

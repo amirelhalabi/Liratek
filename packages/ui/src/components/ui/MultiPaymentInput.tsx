@@ -111,6 +111,223 @@ export type TransactionType =
  */
 export type MultiPaymentPayer = "customer" | "payout" | "shop";
 
+/** Header rate field ("1 USD = X LBP") and the quote side used for every conversion. */
+export interface MultiPaymentRate {
+  /** Current exchange rate (1 USD = X LBP). Defaults to 89000 if not provided */
+  value?: number;
+  onChange?: (rate: number) => void;
+  /** Callback when exchange rate changes */
+  onTyped?: (rate: number) => void;
+  /** Quote side used for EVERY conversion (business decision per flow, e.g.
+   *  debt repayments use "buy"). Default "buy". */
+  side?: RateSide;
+}
+
+/** Overpay / change handed back (shop to customer, or outsider to shop on a shop payer). */
+export interface MultiPaymentChange {
+  /** Emitted when the customer overpays — array of shop→customer change legs
+   *  (direction "OUT"), empty when balanced/underpaid.
+   *  Consumers append these to the `payments` array sent to the backend. */
+  onReturn?: (returnLegs: PaymentLine[]) => void;
+  /** T3 "keep change" (docs/plans/done_plans/T3_KEEP_CHANGE_PLAN.md). Kept
+   *  change is AUTOMATIC (owner decision 2026-10-06 — the "Keep change"
+   *  button is gone): when the CASH change handed back (the two return
+   *  fields → onReturnChange's OUT legs) is LESS than the change due, this
+   *  fires with the per-currency amount the shop KEEPS ({usd, lbp}); null
+   *  when the return matches (or exceeds) the change due, or nothing is
+   *  overpaid. The caller sends the kept amounts as `kept_change_*` on the
+   *  SAME payload so the server books them as profit.
+   *
+   *  OPT-IN by wiring: pass it ONLY when the consumer's backend accepts
+   *  kept change. Without it an under-return stays the red "not covered"
+   *  warning (the server's leg reconciliation would reject it anyway). */
+  onKept?: (
+    kept: {
+      usd: number;
+      lbp: number;
+      /** Unrounded excess `allocatePayments` actually computed (rate
+       *  0.056179775280899236, not the $0.06 `usd` above rounds to). A
+       *  consumer that does further cross-currency ARITHMETIC with the
+       *  kept amount — e.g. debt-reduction netting — MUST use this, not
+       *  the currency-rounded `usd`/`lbp` display figures: rounding kept
+       *  change to USD cents before converting the LBP remainder at the
+       *  day's rate manufactures a several-hundred-LBP residual (owner
+       *  note #8, 2026-09-23). A consumer that only DISPLAYS or forwards
+       *  the kept amount to the backend as a profit stamp should keep
+       *  using `usd`/`lbp` — that rounding is correct there. */
+      exactUsd: number;
+      exactLbp: number;
+    } | null,
+  ) => void;
+  /** LIRA-313 — limit the CASH return fields to these currencies (e.g. a
+   *  partner settlement whose legs must all be in the settlement currency).
+   *  Default: both USD and LBP. */
+  currencies?: string[];
+  /** LIRA-308 decision 9 — when every payment line is in ONE currency, a
+   *  non-cash change (e.g. account credit) is expressed in that currency
+   *  instead of `totalAmountCurrency`: an LBP overpay on an LBP debt
+   *  becomes LBP credit, not a converted USD figure. Re-applied whenever the
+   *  lines' currencies change; the cashier can still pick another. */
+  followsTender?: boolean;
+  /** When true and totalAmountCurrency is "USD", auto-seed the CASH return
+   *  fields as integer USD notes + LBP remainder (the dual-currency
+   *  cash-drawer convention) instead of a single lump sum in one currency.
+   *  Default false — existing single-currency behavior, unaffected for
+   *  consumers that don't pass this. */
+  smartSplit?: boolean;
+  /** When true, always treat change/return as CASH — hides the return-method
+   *  picker and forces the dual USD/LBP cash fields regardless of what
+   *  forward payment methods are offered. Use when the consumer's backend
+   *  repository has no OUT-leg handling for non-CASH returns (it would
+   *  otherwise silently book a non-cash return leg as an ordinary inbound
+   *  payment). Default false — return method follows the forward methods,
+   *  as today. */
+  cashOnly?: boolean;
+}
+
+/** Payout-only extras (`payer="payout"`). */
+export interface MultiPaymentPayout {
+  /** LIRA-313 (owner decision 2026-10-12) — payout mode only: paying out
+   *  MORE than the total is not a mistake but becomes the other side's
+   *  debt (Debts → Cash Out above the credit). The Paid figure is not
+   *  flagged red, and a note says how much the other side will owe. */
+  excessToAccount?: boolean;
+  /** LIRA-334 — payout only, OPT-IN by wiring: paying out a little MORE
+   *  than the total (up to and including the shared core cap,
+   *  `isWithinShortfallMax` — $5 / 450,000 LBP, in the total's currency) is
+   *  accepted as a round-up the shop books as a change-rounding expense.
+   *  The Paid figure is not flagged red, an emerald note says so, and this
+   *  fires with the round-up `{usd, lbp}` (rounded: USD cents, LBP whole
+   *  pounds, in the total's currency only) — null whenever there is none,
+   *  including when the payer is not payout. The caller sends it as
+   *  `rounding_given_*` on the SAME payload as the legs. Ignored when
+   *  `payoutExcessToAccount` is set (the excess is the other side's debt). */
+  onRoundUp?: (roundUp: { usd: number; lbp: number } | null) => void;
+  /** LIRA-336 — payout only, with `counterFlow.allowAddedChange`: the change
+   *  the customer adds on top of what they owe (owner example: $197 owed,
+   *  the customer gives $3, the shop hands out $200), converted into the
+   *  total's currency and rounded (USD cents, LBP whole pounds), reported in
+   *  that currency only. It already raised the payout target, so round-up
+   *  and kept change are measured above it. null whenever there is none:
+   *  not a payout, the optional section closed, nothing added, or over the
+   *  $5 / 450,000 LBP cap (`isWithinShortfallMax`, in the total's currency
+   *  — the section then shows as overpaid). The caller sends it as
+   *  `added_change_*` on the SAME payload as the legs. */
+  onAddedChange?: (added: { usd: number; lbp: number } | null) => void;
+}
+
+/** Fees paid on top of the price. */
+export interface MultiPaymentFees {
+  /** The transfer page's rate fee on wallet lines. Present = shown (was
+   *  `showPmFee`). Never together with `lineFees`: with both, `lineFees`
+   *  is ignored so a payment can never be charged twice. */
+  pm?: {
+    /** Default 0.01. */
+    rate?: number;
+    onChange?: (fees: Record<string, number>) => void;
+  };
+  /**
+   * LIRA-400 — "+ fee" on wallet (non-cash) money-in lines: the cashier types
+   * a payment-method fee per line, carried on the line as `fee` and paid ON
+   * TOP of the price (summary: a "Payment method fee" line, Paid = price +
+   * fee; change/overpay/discount stay on the price). Off by default. Never
+   * together with `showPmFee` (the transfer page's rate fee) — with both,
+   * `lineFees` is ignored so a payment can never be charged twice.
+   */
+  lineFees?: boolean;
+  /** Provider fee (e.g. OMT INTRA $1) charged on top of the send amount.
+   *  Shown in the summary so the grand total = totalPaid + providerFee + totalPmFees. */
+  provider?: number;
+}
+
+/** The client on this payment: account lines, debt remainder and vouchers. */
+export interface MultiPaymentClient {
+  /** Selected client (voucher owner). Required to offer GIFT_CARD vouchers. */
+  id?: number | null;
+  known?: boolean;
+  requiredForDebt?: boolean;
+  /** OPT-IN: when true and the single payment line underpays the total, a
+   *  live CUSTOMER_ACCOUNT remainder leg is auto-added so the shortfall books
+   *  as client debt instead of being silently dropped (the lira-122 incident:
+   *  in single mode only the method + FULL total ever reached the backend).
+   *
+   *  Default false — the consumer must opt in, passing its OWN validated
+   *  charge-eligibility predicate (canChargeToCustomerAccount-grade: existing
+   *  client or name+phone), NOT the loosely-defined hasClient. Never enable
+   *  on money-OUT flows (RECEIVE cashouts, payouts): there CUSTOMER_ACCOUNT
+   *  means "credit the customer's account" and an auto IN-direction debt leg
+   *  inverts the sign of the unpaid remainder. */
+  autoDebtRemainder?: boolean;
+  /** Fetch the client's redeemable vouchers. When provided, GIFT_CARD lines show
+   *  a dropdown of that client's vouchers (auto-selected when only one exists)
+   *  instead of a manual code field. The selected voucher's value is deposited to
+   *  the account on redemption; the leg amount stays the charged portion. */
+  fetchVouchers?: (clientId: number) => Promise<VoucherOption[]>;
+}
+
+/** What the amount fills to when it differs from `totals` (LIRA-308). */
+export interface MultiPaymentFill {
+  /** LIRA-308 (owner decisions 2026-10-11) — what the amount FILLS to,
+   *  per currency, when it differs from what is owed (`totals`). The Debts
+   *  repayment sheet passes the ticked items' sum here while `totals` stays
+   *  the whole debt, so an amount between the two is a normal (bigger)
+   *  payment and only an amount above `totals` is an overpay. Taken as-is
+   *  (the caller nets any discount of its own). Default: `totals`. */
+  totals: Money[];
+  /** LIRA-308 decision 2 — changing this value re-fills the amount to
+   *  `fillTotals`, even after the operator typed an amount (a tick change
+   *  always resets the amount). Owner answer 3 (2026-10-11): the operator's
+   *  payment lines are KEPT — only the total changes, and the LAST line
+   *  absorbs the difference; a last line that would drop to zero or below
+   *  is removed and the one before it absorbs the rest (never below zero);
+   *  with no line left, one line (the first line's method and currency)
+   *  is created. Ignored on mount. */
+  key: string | number;
+  /** LIRA-383 (owner 2026-11-11) — opt-in (the Debts repayment sheet): on
+   *  a `fillKey` change the lines follow `fillTotals`' OWN currencies — a
+   *  line in a currency the fill no longer has is removed, a currency the
+   *  fill gained gets a line (the first line's method), and each
+   *  currency's last line absorbs that currency's fill (never converted
+   *  from another currency). So ticking only an LBP item on a client who
+   *  also owes USD seeds one LBP line, instead of the default rule turning
+   *  it into a USD line that pays the unticked USD item. When only some
+   *  currencies' fill changed (a discount in one currency), the others
+   *  keep their lines (LIRA-372). Default false: every other screen keeps
+   *  the owner-answer-3 rule. */
+  followCurrencies?: boolean;
+}
+
+/** Lines and method seeded ONCE on mount. */
+export interface MultiPaymentPrefill {
+  /** Pre-seed the payment lines (e.g. one line per currency for a
+   *  mixed-currency debt position). Read ONCE on mount; more than one line
+   *  opens the form in split mode. This is the supported way to prefill —
+   *  parent-held line state is never displayed by this component. */
+  lines?: Array<{
+    method?: string;
+    currencyCode: string;
+    amount: number;
+  }>;
+  /** Initial payment method for the first line (used on mount/remount). */
+  method?: string;
+}
+
+/** Summary labels. The header label stays the top-level `label`. */
+export interface MultiPaymentLabels {
+  /** Label of the summary's total-of-lines figure (defaults to "Paid").
+   *  A refund passes "Hand back" — there the lines are money the shop
+   *  returns, not money the customer paid. */
+  paid?: string;
+  /** LIRA-318 — label for what is still owed after this payment, e.g.
+   *  "Client will owe". Replaces "Remaining (Debt)" and also shows at 0
+   *  (not when overpaid — the change box covers that). Customer payer only. */
+  owed?: string;
+  /** LIRA-313 — whose account the unreturned change lands on, for the
+   *  change-box copy (e.g. "the supplier's account"). Default "the
+   *  customer's account". */
+  account?: string;
+}
+
 export interface MultiPaymentInputProps {
   currency: string;
   /** The currency the summary/aggregate surfaces (total row, return-field
@@ -137,114 +354,19 @@ export interface MultiPaymentInputProps {
    *  in this mode (callers pass `showDiscount={false}` / `waiveDisabled`).
    *  Off/absent: unchanged behaviour. */
   perCurrencyTotals?: boolean;
-  /** Rate table for cross-currency math. Defaults to a USD-based table whose
-   *  LBP pair tracks the header rate field (which also overrides the LBP pair
-   *  of a provided table — the operator sets today's counter rate). */
-  rateTable?: RateTable;
-  /** Quote side used for EVERY conversion (business decision per flow, e.g.
-   *  debt repayments use "buy"). Default "buy". */
-  side?: RateSide;
+  /** Header rate field ("1 USD = X LBP") and the quote side used for every conversion. See {@link MultiPaymentRate}. */
+  rate?: MultiPaymentRate;
   onChange: (payments: PaymentLine[]) => void;
-  /** Emitted when the customer overpays — array of shop→customer change legs
-   *  (direction "OUT"), empty when balanced/underpaid.
-   *  Consumers append these to the `payments` array sent to the backend. */
-  onReturnChange?: (returnLegs: PaymentLine[]) => void;
-  /** T3 "keep change" (docs/plans/done_plans/T3_KEEP_CHANGE_PLAN.md). Kept
-   *  change is AUTOMATIC (owner decision 2026-10-06 — the "Keep change"
-   *  button is gone): when the CASH change handed back (the two return
-   *  fields → onReturnChange's OUT legs) is LESS than the change due, this
-   *  fires with the per-currency amount the shop KEEPS ({usd, lbp}); null
-   *  when the return matches (or exceeds) the change due, or nothing is
-   *  overpaid. The caller sends the kept amounts as `kept_change_*` on the
-   *  SAME payload so the server books them as profit.
-   *
-   *  OPT-IN by wiring: pass it ONLY when the consumer's backend accepts
-   *  kept change. Without it an under-return stays the red "not covered"
-   *  warning (the server's leg reconciliation would reject it anyway). */
-  onKeptChange?: (
-    kept: {
-      usd: number;
-      lbp: number;
-      /** Unrounded excess `allocatePayments` actually computed (rate
-       *  0.056179775280899236, not the $0.06 `usd` above rounds to). A
-       *  consumer that does further cross-currency ARITHMETIC with the
-       *  kept amount — e.g. debt-reduction netting — MUST use this, not
-       *  the currency-rounded `usd`/`lbp` display figures: rounding kept
-       *  change to USD cents before converting the LBP remainder at the
-       *  day's rate manufactures a several-hundred-LBP residual (owner
-       *  note #8, 2026-09-23). A consumer that only DISPLAYS or forwards
-       *  the kept amount to the backend as a profit stamp should keep
-       *  using `usd`/`lbp` — that rounding is correct there. */
-      exactUsd: number;
-      exactLbp: number;
-    } | null,
-  ) => void;
-  requiresClientForDebt?: boolean;
-  hasClient?: boolean;
-  onExchangeRateChange?: (rate: number) => void;
-  showPmFee?: boolean;
-  pmFeeRate?: number;
-  onPmFeesChange?: (fees: Record<string, number>) => void;
-  /**
-   * LIRA-400 — "+ fee" on wallet (non-cash) money-in lines: the cashier types
-   * a payment-method fee per line, carried on the line as `fee` and paid ON
-   * TOP of the price (summary: a "Payment method fee" line, Paid = price +
-   * fee; change/overpay/discount stay on the price). Off by default. Never
-   * together with `showPmFee` (the transfer page's rate fee) — with both,
-   * `lineFees` is ignored so a payment can never be charged twice.
-   */
-  lineFees?: boolean;
-  /** Provider fee (e.g. OMT INTRA $1) charged on top of the send amount.
-   *  Shown in the summary so the grand total = totalPaid + providerFee + totalPmFees. */
-  providerFee?: number;
-  /** Pre-seed the payment lines (e.g. one line per currency for a
-   *  mixed-currency debt position). Read ONCE on mount; more than one line
-   *  opens the form in split mode. This is the supported way to prefill —
-   *  parent-held line state is never displayed by this component. */
-  initialLines?: Array<{
-    method?: string;
-    currencyCode: string;
-    amount: number;
-  }>;
-  /** LIRA-308 (owner decisions 2026-10-11) — what the amount FILLS to,
-   *  per currency, when it differs from what is owed (`totals`). The Debts
-   *  repayment sheet passes the ticked items' sum here while `totals` stays
-   *  the whole debt, so an amount between the two is a normal (bigger)
-   *  payment and only an amount above `totals` is an overpay. Taken as-is
-   *  (the caller nets any discount of its own). Default: `totals`. */
-  fillTotals?: Money[];
-  /** LIRA-308 decision 2 — changing this value re-fills the amount to
-   *  `fillTotals`, even after the operator typed an amount (a tick change
-   *  always resets the amount). Owner answer 3 (2026-10-11): the operator's
-   *  payment lines are KEPT — only the total changes, and the LAST line
-   *  absorbs the difference; a last line that would drop to zero or below
-   *  is removed and the one before it absorbs the rest (never below zero);
-   *  with no line left, one line (the first line's method and currency)
-   *  is created. Ignored on mount. */
-  fillKey?: string | number;
-  /** LIRA-383 (owner 2026-11-11) — opt-in (the Debts repayment sheet): on
-   *  a `fillKey` change the lines follow `fillTotals`' OWN currencies — a
-   *  line in a currency the fill no longer has is removed, a currency the
-   *  fill gained gets a line (the first line's method), and each
-   *  currency's last line absorbs that currency's fill (never converted
-   *  from another currency). So ticking only an LBP item on a client who
-   *  also owes USD seeds one LBP line, instead of the default rule turning
-   *  it into a USD line that pays the unticked USD item. When only some
-   *  currencies' fill changed (a discount in one currency), the others
-   *  keep their lines (LIRA-372). Default false: every other screen keeps
-   *  the owner-answer-3 rule. */
-  fillLinesFollowCurrencies?: boolean;
-  /** The change-return method selected when an overpay first appears
-   *  (default "CASH"). LIRA-308 decision 6: the Debts repayment sheet
-   *  passes "CUSTOMER_ACCOUNT" so an amount above the whole debt becomes
-   *  account credit unless the cashier picks cash change. */
-  defaultReturnMethod?: string;
-  /** LIRA-308 decision 9 — when every payment line is in ONE currency, a
-   *  non-cash change (e.g. account credit) is expressed in that currency
-   *  instead of `totalAmountCurrency`: an LBP overpay on an LBP debt
-   *  becomes LBP credit, not a converted USD figure. Re-applied whenever the
-   *  lines' currencies change; the cashier can still pick another. */
-  returnCurrencyFollowsTender?: boolean;
+  /** Overpay / change handed back (shop to customer, or outsider to shop on a shop payer). See {@link MultiPaymentChange}. */
+  change?: MultiPaymentChange;
+  /** The client on this payment: account lines, debt remainder and vouchers. See {@link MultiPaymentClient}. */
+  client?: MultiPaymentClient;
+  /** Fees paid on top of the price. See {@link MultiPaymentFees}. */
+  fees?: MultiPaymentFees;
+  /** Lines and method seeded ONCE on mount. See {@link MultiPaymentPrefill}. */
+  prefill?: MultiPaymentPrefill;
+  /** What the amount fills to when it differs from `totals` (LIRA-308). See {@link MultiPaymentFill}. */
+  fill?: MultiPaymentFill;
   /** LIRA-308 owner answer 1 (2026-10-11): "if the customer pays 85, and we
    *  didn't set $1 in the returned amount, then $1 is account credit". When
    *  set, the CASH return fields start EMPTY (the cashier types what is
@@ -266,49 +388,14 @@ export interface MultiPaymentInputProps {
    *    on the counterparty's balance. Works for the customer AND shop
    *    payer, and needs no `hasClient`. */
   unreturnedChangeTo?: "CUSTOMER_ACCOUNT" | "ACCOUNT_BALANCE";
-  /** LIRA-313 — whose account the unreturned change lands on, for the
-   *  change-box copy (e.g. "the supplier's account"). Default "the
-   *  customer's account". */
-  accountLabel?: string;
-  /** LIRA-313 — limit the CASH return fields to these currencies (e.g. a
-   *  partner settlement whose legs must all be in the settlement currency).
-   *  Default: both USD and LBP. */
-  returnCurrencies?: string[];
-  /** LIRA-313 (owner decision 2026-10-12) — payout mode only: paying out
-   *  MORE than the total is not a mistake but becomes the other side's
-   *  debt (Debts → Cash Out above the credit). The Paid figure is not
-   *  flagged red, and a note says how much the other side will owe. */
-  payoutExcessToAccount?: boolean;
-  /** LIRA-334 — payout only, OPT-IN by wiring: paying out a little MORE
-   *  than the total (up to and including the shared core cap,
-   *  `isWithinShortfallMax` — $5 / 450,000 LBP, in the total's currency) is
-   *  accepted as a round-up the shop books as a change-rounding expense.
-   *  The Paid figure is not flagged red, an emerald note says so, and this
-   *  fires with the round-up `{usd, lbp}` (rounded: USD cents, LBP whole
-   *  pounds, in the total's currency only) — null whenever there is none,
-   *  including when the payer is not payout. The caller sends it as
-   *  `rounding_given_*` on the SAME payload as the legs. Ignored when
-   *  `payoutExcessToAccount` is set (the excess is the other side's debt). */
-  onRoundUpChange?: (roundUp: { usd: number; lbp: number } | null) => void;
-  /** LIRA-336 — payout only, with `counterFlow.allowAddedChange`: the change
-   *  the customer adds on top of what they owe (owner example: $197 owed,
-   *  the customer gives $3, the shop hands out $200), converted into the
-   *  total's currency and rounded (USD cents, LBP whole pounds), reported in
-   *  that currency only. It already raised the payout target, so round-up
-   *  and kept change are measured above it. null whenever there is none:
-   *  not a payout, the optional section closed, nothing added, or over the
-   *  $5 / 450,000 LBP cap (`isWithinShortfallMax`, in the total's currency
-   *  — the section then shows as overpaid). The caller sends it as
-   *  `added_change_*` on the SAME payload as the legs. */
-  onAddedChange?: (added: { usd: number; lbp: number } | null) => void;
+  /** Summary labels. The header label stays the top-level `label`. See {@link MultiPaymentLabels}. */
+  labels?: MultiPaymentLabels;
+  /** Payout-only extras (`payer="payout"`). See {@link MultiPaymentPayout}. */
+  payout?: MultiPaymentPayout;
   /** Payment methods to display in dropdown */
   paymentMethods: PaymentMethod[];
   /** Available currencies */
   currencies: Currency[];
-  /** Current exchange rate (1 USD = X LBP). Defaults to 89000 if not provided */
-  exchangeRate?: number;
-  /** Callback when exchange rate changes */
-  onRateChange?: (rate: number) => void;
   /** Show an optional discount field that reduces the amount the customer pays.
    *  Discount is subtracted from the totals before payment matching.
    *  On a payout (`payer="payout"`, LIRA-269) the discount is the shop giving
@@ -345,35 +432,8 @@ export interface MultiPaymentInputProps {
    *  "Total Amount" shows it, and an "After …" row shows `totals` when they
    *  differ. */
   totalBeforeDiscount?: Money[];
-  /** Label of the after-discount row. Default "After Discount". */
-  afterDiscountLabel?: string;
-  /** LIRA-318 — false: a discount never moves the payment line. The line
-   *  auto-fills to the total BEFORE the discount (`totalBeforeDiscount`),
-   *  and `fillTotals`, when given, must be gross too. Default true (the line
-   *  follows the total). LIRA-372 (owner 2026-11-05) reversed LIRA-318 for
-   *  Debts and Partners: no settle screen passes `false` any more — they
-   *  pass `fillTotals` net of the discount and put the discount in
-   *  `fillKey`, so even a typed payment follows it. Kept for callers. */
-  discountMovesPayment?: boolean;
-  /** LIRA-318 — label for what is still owed after this payment, e.g.
-   *  "Client will owe". Replaces "Remaining (Debt)" and also shows at 0
-   *  (not when overpaid — the change box covers that). Customer payer only. */
-  owedLabel?: string;
   /** Custom label for the header (defaults to "Payment") */
   label?: string;
-  /** Label of the summary's total-of-lines figure (defaults to "Paid").
-   *  A refund passes "Hand back" — there the lines are money the shop
-   *  returns, not money the customer paid. */
-  paidLabel?: string;
-  /** Initial payment method for the first line (used on mount/remount). */
-  initialMethod?: string;
-  /** Selected client (voucher owner). Required to offer GIFT_CARD vouchers. */
-  clientId?: number | null;
-  /** Fetch the client's redeemable vouchers. When provided, GIFT_CARD lines show
-   *  a dropdown of that client's vouchers (auto-selected when only one exists)
-   *  instead of a manual code field. The selected voucher's value is deposited to
-   *  the account on redemption; the leg amount stays the charged portion. */
-  fetchClientVouchers?: (clientId: number) => Promise<VoucherOption[]>;
   /** LIRA-310 — the Waive button. It lives in the Remaining row, so it only
    *  ever shows when Remaining does (owner: "Waive follows Remaining"), never
    *  on a payout, and only for a shortfall up to and including the
@@ -409,32 +469,6 @@ export interface MultiPaymentInputProps {
    *  never on a payout, honours `waiveDisabled`. Taken as-is (the caller
    *  nets any discount of its own). Default: the effective totals. */
   waiveTotals?: Money[];
-  /** When true and totalAmountCurrency is "USD", auto-seed the CASH return
-   *  fields as integer USD notes + LBP remainder (the dual-currency
-   *  cash-drawer convention) instead of a single lump sum in one currency.
-   *  Default false — existing single-currency behavior, unaffected for
-   *  consumers that don't pass this. */
-  smartSplitOverpay?: boolean;
-  /** When true, always treat change/return as CASH — hides the return-method
-   *  picker and forces the dual USD/LBP cash fields regardless of what
-   *  forward payment methods are offered. Use when the consumer's backend
-   *  repository has no OUT-leg handling for non-CASH returns (it would
-   *  otherwise silently book a non-cash return leg as an ordinary inbound
-   *  payment). Default false — return method follows the forward methods,
-   *  as today. */
-  cashOnlyReturn?: boolean;
-  /** OPT-IN: when true and the single payment line underpays the total, a
-   *  live CUSTOMER_ACCOUNT remainder leg is auto-added so the shortfall books
-   *  as client debt instead of being silently dropped (the lira-122 incident:
-   *  in single mode only the method + FULL total ever reached the backend).
-   *
-   *  Default false — the consumer must opt in, passing its OWN validated
-   *  charge-eligibility predicate (canChargeToCustomerAccount-grade: existing
-   *  client or name+phone), NOT the loosely-defined hasClient. Never enable
-   *  on money-OUT flows (RECEIVE cashouts, payouts): there CUSTOMER_ACCOUNT
-   *  means "credit the customer's account" and an auto IN-direction debt leg
-   *  inverts the sign of the unpaid remainder. */
-  autoDebtRemainder?: boolean;
   /** OPT-IN counter-flow section (BIDIRECTIONAL_PAYMENT_LEGS_PLAN.md, owner
    *  decision #2: ONE payment form, a direction per line, never a second
    *  form). Renders a second, independent set of payment lines BELOW the
@@ -532,25 +566,6 @@ export interface MultiPaymentInputProps {
    *  teaching the expense schema/repository to post one leg per line
    *  (a bigger, cross-layer change). */
   allowSplit?: boolean;
-  /** "payment" (default — every existing consumer, unchanged): the lines are
-   *  money the customer PAYS the shop. "payout": the lines are cash the shop
-   *  HANDS OUT (the Exchange payout sheet). In payout mode "keep change"
-   *  flips direction (owner decision 2026-10-06, D9 refined): when the lines
-   *  are SHORT of the total by a small leftover (up to
-   *  `PAYOUT_KEEP_CHANGE_MAX` in the total's currency — $5 / 450,000 LBP,
-   *  inclusive),
-   *  the leftover is kept AUTOMATICALLY (no button — owner decision
-   *  2026-10-06) and `onKeptChange` reports it (e.g. $101.12 owed, $101
-   *  handed over → kept $0.12). Over the cap it stays "Remaining to pay
-   *  out". The overpay Return/Change block never renders in payout mode —
-   *  paying out more than owed is a mistake to fix, never change to return
-   *  or profit to keep — and no OUT legs are ever emitted. Still OPT-IN via
-   *  `onKeptChange`.
-   *
-   *  @deprecated Alias of `payer`: "payout" ≡ `payer="payout"`, "payment" ≡
-   *  `payer="customer"`. Kept so existing call sites compile unchanged;
-   *  `payer` wins when both are passed. */
-  direction?: "payment" | "payout";
   /** Who pays on this sheet — see {@link MultiPaymentPayer}. Decides
    *  whether the change fields show, the kept-change math, the note copy
    *  and what `onKeptChange` reports. Kept change stays OPT-IN via
@@ -891,71 +906,82 @@ export default function MultiPaymentInput({
   totalAmountCurrency = "USD",
   totals: totalsProp,
   perCurrencyTotals = false,
-  rateTable: rateTableProp,
-  side = "buy",
   onChange,
-  onReturnChange,
-  onKeptChange,
-  requiresClientForDebt = true,
-  hasClient = false,
-  onExchangeRateChange,
-  showPmFee = false,
-  pmFeeRate = 0.01,
-  onPmFeesChange,
-  lineFees = false,
-  providerFee = 0,
+  unreturnedChangeTo,
   paymentMethods = [],
   currencies = [],
-  exchangeRate,
-  onRateChange,
   showDiscount = true,
   maxDiscount,
   onDiscountChange,
   onExtraChange,
   maxExtra,
+  discountRow,
+  totalBeforeDiscount,
   label,
-  paidLabel: paidLabelProp,
-  initialMethod,
-  initialLines,
-  fillTotals,
-  fillKey,
-  fillLinesFollowCurrencies = false,
-  defaultReturnMethod,
-  returnCurrencyFollowsTender = false,
-  unreturnedChangeTo,
-  accountLabel,
-  returnCurrencies,
-  payoutExcessToAccount = false,
-  onRoundUpChange,
-  onAddedChange,
-  clientId,
-  fetchClientVouchers,
   onWaiveRemaining,
   waiveRemainingThreshold,
   waiveRemainingMax,
   waiveDisabled = false,
   waiveTotals,
-  discountRow,
-  totalBeforeDiscount,
-  afterDiscountLabel: afterDiscountLabelProp,
-  discountMovesPayment = true,
-  owedLabel,
-  smartSplitOverpay = false,
-  cashOnlyReturn = false,
-  autoDebtRemainder = false,
   counterFlow,
   accountRate,
   allowSplit = true,
-  direction = "payment",
   payer: payerProp,
+  rate,
+  change,
+  payout,
+  fees,
+  client,
+  fill,
+  prefill,
+  labels,
 }: MultiPaymentInputProps) {
+  // The grouped props are unpacked into the names the body has always used,
+  // so the grouping changes the API only, never the logic below.
+  const {
+    value: exchangeRate,
+    onChange: onExchangeRateChange,
+    onTyped: onRateChange,
+    side = "buy",
+  } = rate ?? {};
+  const {
+    onReturn: onReturnChange,
+    onKept: onKeptChange,
+    currencies: returnCurrencies,
+    followsTender: returnCurrencyFollowsTender = false,
+    smartSplit: smartSplitOverpay = false,
+    cashOnly: cashOnlyReturn = false,
+  } = change ?? {};
+  const {
+    excessToAccount: payoutExcessToAccount = false,
+    onRoundUp: onRoundUpChange,
+    onAddedChange,
+  } = payout ?? {};
+  const { lineFees = false, provider: providerFee = 0 } = fees ?? {};
+  const showPmFee = !!fees?.pm;
+  const pmFeeRate = fees?.pm?.rate ?? 0.01;
+  const onPmFeesChange = fees?.pm?.onChange;
+  const {
+    id: clientId,
+    known: hasClient = false,
+    requiredForDebt: requiresClientForDebt = true,
+    autoDebtRemainder = false,
+    fetchVouchers: fetchClientVouchers,
+  } = client ?? {};
+  const fillTotals = fill?.totals;
+  const fillKey = fill?.key;
+  const fillLinesFollowCurrencies = fill?.followCurrencies ?? false;
+  const { lines: initialLines, method: initialMethod } = prefill ?? {};
+  const {
+    paid: paidLabelProp,
+    owed: owedLabel,
+    account: accountLabel,
+  } = labels ?? {};
   const { t } = useTranslation("payment");
   const { t: tUi } = useTranslation("ui");
   const paidLabel = paidLabelProp ?? t("summary.paid");
-  const afterDiscountLabel =
-    afterDiscountLabelProp ?? t("summary.afterDiscount");
-  const payer: MultiPaymentPayer =
-    payerProp ?? (direction === "payout" ? "payout" : "customer");
+  const afterDiscountLabel = t("summary.afterDiscount");
+  const payer: MultiPaymentPayer = payerProp ?? "customer";
   const isPayout = payer === "payout";
   // Shop pays an outsider: change not returned is a COST, never profit.
   const isShopPayer = payer === "shop";
@@ -1028,9 +1054,7 @@ export default function MultiPaymentInput({
   );
 
   // --- Return / change (shop → customer) state ---
-  const [returnMethod, setReturnMethod] = useState<string>(
-    defaultReturnMethod ?? "CASH",
-  );
+  const [returnMethod, setReturnMethod] = useState<string>("CASH");
   // For non-CASH returns: which currency to express the amount in.
   const [returnCurrency, setReturnCurrency] =
     useState<string>(totalAmountCurrency);
@@ -1078,8 +1102,7 @@ export default function MultiPaymentInput({
   // mode instead of leaving a stuck one-line "Split" UI.
   const autoRevealedRef = useRef<boolean>(false);
 
-  const safeExchangeRate =
-    exchangeRate || rateTableProp?.rates["LBP"]?.[side] || 89000;
+  const safeExchangeRate = exchangeRate || 89000;
   const [customExchangeRate, setCustomExchangeRate] = useState<string>(
     safeExchangeRate.toString(),
   );
@@ -1111,12 +1134,11 @@ export default function MultiPaymentInput({
 
   // ── Multi-currency engine model (docs/plans/done_plans/MULTI_CURRENCY_PAYMENT_PLAN.md) ──
   // Every conversion in this component goes through this table. The header
-  // rate field ("1 USD = X LBP") overrides the USD↔LBP pair — other pairs of
-  // a provided table (e.g. EUR) pass through untouched.
+  // rate field ("1 USD = X LBP") is the USD↔LBP pair. (No caller ever passed
+  // a wider table; the unused `rateTable` prop was removed.)
   const internalRates: RateTable = {
-    base: rateTableProp?.base ?? "USD",
+    base: "USD",
     rates: {
-      ...rateTableProp?.rates,
       LBP: { buy: effectiveRate, sell: effectiveRate },
     },
   };
@@ -1408,13 +1430,8 @@ export default function MultiPaymentInput({
     const { remaining } = allocatePayments(
       {
         // LIRA-308: fill to `fillTotals` when the caller gives one.
-        // LIRA-318: a discount that must not move the payment fills to the
-        // total before it.
         totals:
-          fillTotals ??
-          (!discountMovesPayment && totalBeforeDiscount
-            ? totalBeforeDiscount
-            : fillTotalsWithBump(payoutBumpOverride ?? payoutBump)),
+          fillTotals ?? fillTotalsWithBump(payoutBumpOverride ?? payoutBump),
         payments: otherPayments,
         rates: internalRates,
         side,
@@ -2019,9 +2036,16 @@ export default function MultiPaymentInput({
   // when the actual fee VALUES change, not on every render (avoids infinite loop
   // caused by pmFeesMap being a new object reference each render).
   const pmFeesKey = JSON.stringify(pmFeesMap);
+  // `fees.pm` going away hides the fee, and the callback goes with it. Before
+  // the props were grouped the callback stayed wired while hidden, so the
+  // parent received `{}` and dropped its stored fees. Keep that: when the fee
+  // is hidden, report the empty map to the LAST callback the parent gave.
+  const lastPmFeesCbRef = useRef(onPmFeesChange);
+  if (onPmFeesChange) lastPmFeesCbRef.current = onPmFeesChange;
   useEffect(() => {
-    if (onPmFeesChange) {
-      onPmFeesChange(JSON.parse(pmFeesKey) as Record<string, number>);
+    const cb = onPmFeesChange ?? lastPmFeesCbRef.current;
+    if (cb) {
+      cb(JSON.parse(pmFeesKey) as Record<string, number>);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pmFeesKey]);

@@ -35,13 +35,13 @@ jest.mock("@liratek/ui", () => {
     useApi: () => mockApi,
     MultiPaymentInput: (props: {
       onChange: (lines: MockLine[]) => void;
-      onReturnChange?: (lines: MockLine[]) => void;
+      change?: { onReturn?: (lines: MockLine[]) => void };
     }) => (
       <div data-testid="mock-multi-payment-input">
         <button
           onClick={() => {
             props.onChange(mockLinesToSend.lines);
-            props.onReturnChange?.(mockLinesToSend.returns);
+            props.change?.onReturn?.(mockLinesToSend.returns);
           }}
         >
           Enter Lines
@@ -121,7 +121,9 @@ async function renderWithLines(lines: MockLine[], returns: MockLine[] = []) {
 
 describe("CheckoutModal — drawer the sale's money goes to", () => {
   it("a cash sale names General (the cash method's drawer), never DRAWER B", async () => {
-    await renderWithLines([{ method: "CASH", currencyCode: "USD", amount: 100 }]);
+    await renderWithLines([
+      { method: "CASH", currencyCode: "USD", amount: 100 },
+    ]);
     const line = screen.getByTestId("checkout-drawer-destination");
     expect(line).toHaveTextContent("Cash → General");
     expect(screen.queryByText(/DRAWER B/i)).not.toBeInTheDocument();

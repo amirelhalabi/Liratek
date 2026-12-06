@@ -127,15 +127,15 @@ jest.mock("@liratek/ui", () => {
     // Stand-in for the real widget's "Keep change" action: reports $1 kept,
     // exactly the shape MultiPaymentInput's onKeptChange emits.
     MultiPaymentInput: ({
-      onKeptChange,
+      change,
     }: {
-      onKeptChange?: (k: { usd: number; lbp: number } | null) => void;
+      change?: { onKept?: (k: { usd: number; lbp: number } | null) => void };
     }) => (
       <div data-testid="multi-payment-input">
         <button
           type="button"
           data-testid="keep-one-dollar"
-          onClick={() => onKeptChange?.({ usd: 1, lbp: 0 })}
+          onClick={() => change?.onKept?.({ usd: 1, lbp: 0 })}
         >
           keep $1
         </button>

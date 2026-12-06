@@ -374,18 +374,21 @@ export function HoldMoneyPickupSheet({
                   ? [{ amount: returnLbp, currency: "LBP" }]
                   : []),
               ]}
-              side="buy"
               payer="payout"
               currency={pickupCurrency ?? "USD"}
               totalAmountCurrency={pickupCurrency ?? "USD"}
               onChange={setPaymentLines}
               {...(pickupCurrency
                 ? {
-                    onKeptChange: (k: { usd: number; lbp: number } | null) =>
-                      setKeptChange(k ? { usd: k.usd, lbp: k.lbp } : null),
-                    onRoundUpChange: (r: { usd: number; lbp: number } | null) =>
-                      setRoundUp(r ? { usd: r.usd, lbp: r.lbp } : null),
-                    onAddedChange: setAddedChange,
+                    change: {
+                      onKept: (k: { usd: number; lbp: number } | null) =>
+                        setKeptChange(k ? { usd: k.usd, lbp: k.lbp } : null),
+                    },
+                    payout: {
+                      onRoundUp: (r: { usd: number; lbp: number } | null) =>
+                        setRoundUp(r ? { usd: r.usd, lbp: r.lbp } : null),
+                      onAddedChange: setAddedChange,
+                    },
                     counterFlow: {
                       label: tp("counterFlow.customerGivesChange"),
                       optional: true,
@@ -399,14 +402,12 @@ export function HoldMoneyPickupSheet({
                   }
                 : {})}
               showDiscount={false}
-              showPmFee={false}
               paymentMethods={allowedMethods}
               currencies={[
                 { code: "USD", symbol: "$" },
                 { code: "LBP", symbol: "LBP" },
               ]}
-              exchangeRate={buyRate}
-              onExchangeRateChange={setEffectiveRate}
+              rate={{ value: buyRate, onChange: setEffectiveRate, side: "buy" }}
               label={t("pickup.payoutLabel")}
             />
           </div>

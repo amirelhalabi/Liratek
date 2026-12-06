@@ -480,20 +480,17 @@ export function HoldMoneySection() {
                 ? [{ amount: lbpAmount, currency: "LBP" }]
                 : []),
             ]}
-            side="buy"
             currency="USD"
             totalAmountCurrency="USD"
             onChange={setPaymentLines}
-            onReturnChange={setReturnLegs}
+            change={{ onReturn: setReturnLegs }}
             showDiscount={false}
-            showPmFee={false}
             paymentMethods={allowedMethods}
             currencies={[
               { code: "USD", symbol: "$" },
               { code: "LBP", symbol: "LBP" },
             ]}
-            exchangeRate={buyRate}
-            onExchangeRateChange={setEffectiveRate}
+            rate={{ value: buyRate, onChange: setEffectiveRate, side: "buy" }}
             label={t("hold.paymentLabel")}
           />
         </div>

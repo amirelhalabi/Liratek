@@ -25,9 +25,11 @@ const mockGetOMTAnalytics = jest.fn().mockResolvedValue({
 });
 const mockGetSuppliers = jest.fn().mockResolvedValue([]);
 const mockGetSupplierBalances = jest.fn().mockResolvedValue([]);
-const mockPartnersGetAll = jest.fn().mockResolvedValue([
-  { id: 7, name: "Ziad Supplies", system_association: null, is_active: 1 },
-]);
+const mockPartnersGetAll = jest
+  .fn()
+  .mockResolvedValue([
+    { id: 7, name: "Ziad Supplies", system_association: null, is_active: 1 },
+  ]);
 const mockAddToCart = jest.fn();
 const mockMpiProps: Array<Record<string, unknown>> = [];
 
@@ -214,7 +216,9 @@ describe("Services page — session SEND offers no change-to-account", () => {
     // session's client pre-filled (so the client gate alone would pass).
     await waitFor(() => expect(mockMpiProps.length).toBeGreaterThan(0));
     const last = mockMpiProps[mockMpiProps.length - 1];
-    expect(last.onReturnChange).toBeDefined();
+    expect(
+      (last.change as { onReturn?: unknown } | undefined)?.onReturn,
+    ).toBeDefined();
     expect(last.unreturnedChangeTo).toBeUndefined();
   });
 });

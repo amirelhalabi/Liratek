@@ -1,4 +1,8 @@
-import type { MultiPaymentInputProps, PaymentLine } from "@liratek/ui";
+import type {
+  MultiPaymentClient,
+  MultiPaymentInputProps,
+  PaymentLine,
+} from "@liratek/ui";
 // Deep import on purpose: page tests mock the "@liratek/ui" barrel with a
 // hand-picked export list, and this rule must stay real under every mock.
 import { canChargeToCustomerAccount } from "@liratek/ui/utils/customerAccount";
@@ -43,11 +47,39 @@ export interface ClientPaymentInput {
 }
 
 /** The client-related props of a `MultiPaymentInput`. */
-export type ClientPaymentProps = Pick<
-  MultiPaymentInputProps,
-  "hasClient" | "requiresClientForDebt" | "autoDebtRemainder"
-> &
-  Partial<Pick<MultiPaymentInputProps, "unreturnedChangeTo">>;
+export interface ClientPaymentProps {
+  hasClient: boolean;
+  requiresClientForDebt: boolean;
+  autoDebtRemainder: boolean;
+  unreturnedChangeTo?: MultiPaymentInputProps["unreturnedChangeTo"];
+}
+
+/**
+ * The same client rules in `MultiPaymentInput`'s grouped shape: the `client`
+ * group plus `unreturnedChangeTo`. Derived from `clientPaymentProps`, never
+ * built by hand, so a page rendering the box directly and a page going
+ * through `PaymentSheet` cannot disagree (rules 14/22).
+ */
+export function mpiClientProps(
+  cp: ClientPaymentProps,
+  extra: {
+    id?: number | null;
+    fetchVouchers?: MultiPaymentClient["fetchVouchers"];
+  } = {},
+): Pick<MultiPaymentInputProps, "client" | "unreturnedChangeTo"> {
+  return {
+    client: {
+      ...(extra.id !== undefined ? { id: extra.id } : {}),
+      known: cp.hasClient,
+      requiredForDebt: cp.requiresClientForDebt,
+      autoDebtRemainder: cp.autoDebtRemainder,
+      ...(extra.fetchVouchers ? { fetchVouchers: extra.fetchVouchers } : {}),
+    },
+    ...(cp.unreturnedChangeTo
+      ? { unreturnedChangeTo: cp.unreturnedChangeTo }
+      : {}),
+  };
+}
 
 /** A picked client, or a typed name + phone that can register one. */
 export function hasResolvableClient(
@@ -95,8 +127,7 @@ export function accountMethodOnPick(p: {
   phone: string | null | undefined;
 }): "CUSTOMER_ACCOUNT" | undefined {
   const offered = p.methods.some((m) => m.code === "CUSTOMER_ACCOUNT");
-  return offered &&
-    canChargeToCustomerAccount({ name: p.name, phone: p.phone })
+  return offered && canChargeToCustomerAccount({ name: p.name, phone: p.phone })
     ? "CUSTOMER_ACCOUNT"
     : undefined;
 }

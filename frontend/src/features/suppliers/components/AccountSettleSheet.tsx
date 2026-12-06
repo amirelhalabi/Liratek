@@ -172,7 +172,6 @@ function formatCompact(amount: number, currency: SettleCurrency): string {
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
 }
 
-
 /** LIRA-370 — per currency: what OMT's SMS should say, what was typed and
  *  what it implies (see the `sms` memo in the sheet). */
 type SmsFigures = PerCurrency<{
@@ -205,7 +204,6 @@ function formatCreditInput(amount: number, currency: SettleCurrency): string {
 function typedSms(typed: string | null): number | null {
   return typed === null || typed === "" || typed === "-" ? null : Number(typed);
 }
-
 
 /** A "See transactions" row's own label: the transfer type, else the ledger entry
  *  type (data values, shown as stored like the Transactions window). */
@@ -1509,7 +1507,6 @@ export function AccountSettleSheet({
     return { closes, partial, untouched, partialLeft: partialLeft.join(" · ") };
   })();
 
-
   const creditCurrencies = SETTLE_CURRENCIES.filter(
     (c) => credit[c].total > SETTLE_EPS[c],
   );
@@ -1705,11 +1702,17 @@ export function AccountSettleSheet({
                 for (const sh of owedShares.filter((x) => x.currency === c)) {
                   sums.set(
                     sh.omt_service_type,
-                    roundMoney((sums.get(sh.omt_service_type) ?? 0) + sh.amount, c),
+                    roundMoney(
+                      (sums.get(sh.omt_service_type) ?? 0) + sh.amount,
+                      c,
+                    ),
                   );
                 }
                 for (const [ty, v] of sums) {
-                  byType.set(ty, [...(byType.get(ty) ?? []), formatMoney(v, c)]);
+                  byType.set(ty, [
+                    ...(byType.get(ty) ?? []),
+                    formatMoney(v, c),
+                  ]);
                 }
               }
               return (
@@ -1878,7 +1881,10 @@ export function AccountSettleSheet({
               onSmsChange={handleSmsChange}
               accountName={account.account_name}
               discounts={{ USD: discountOf("USD"), LBP: discountOf("LBP") }}
-              directions={{ USD: bases.USD.direction, LBP: bases.LBP.direction }}
+              directions={{
+                USD: bases.USD.direction,
+                LBP: bases.LBP.direction,
+              }}
             />
           )}
 
@@ -1914,29 +1920,41 @@ export function AccountSettleSheet({
                   // LIRA-372 (owner option B) — the Discount line; a new
                   // discount re-fills each currency's line to what the box
                   // pays minus it, even a typed one (per currency, MPI).
-                  fillTotals={mainTotals}
-                  fillKey={discountFillKey}
+                  fill={{ totals: mainTotals, key: discountFillKey }}
                   totalBeforeDiscount={mainGrossTotals}
                   discountRow={discountLine(mainCurrencies)}
                   // LIRA-343 — pre-filled with what the picked days owe
                   // minus the credit set, one Cash line per currency.
-                  initialLines={mainTotals.map((tot) => ({
-                    method: "CASH",
-                    currencyCode: tot.currency,
-                    amount: tot.amount,
-                  }))}
+                  prefill={{
+                    lines: mainTotals.map((tot) => ({
+                      method: "CASH",
+                      currencyCode: tot.currency,
+                      amount: tot.amount,
+                    })),
+                  }}
                   totalAmountCurrency={mainCurrencies[0]}
                   currency={mainCurrencies[0]}
                   onChange={setMainLines}
                   // LIRA-315 — change handed back (OUT legs) or, when not
                   // handed back, left on the account (server books it).
-                  onReturnChange={setMainReturnLegs}
+                  change={{
+                    onReturn: setMainReturnLegs,
+                    cashOnly: true,
+                    currencies: ["USD", "LBP"],
+                  }}
                   unreturnedChangeTo="ACCOUNT_BALANCE"
-                  accountLabel={t("accountSettle.accountLabel", {
-                    name: account.account_name,
-                  })}
-                  cashOnlyReturn
-                  showPmFee={false}
+                  labels={{
+                    account: t("accountSettle.accountLabel", {
+                      name: account.account_name,
+                    }),
+                    ...(mainDirection === "COLLECT"
+                      ? {
+                          owed: t("accountSettle.stillOwes", {
+                            name: account.account_name,
+                          }),
+                        }
+                      : {}),
+                  }}
                   showDiscount={false}
                   paymentMethods={paymentMethodOptions}
                   // FR-001 — only the currencies this box settles; LIRA-359:
@@ -1949,17 +1967,8 @@ export function AccountSettleSheet({
                       ? { code: "USD", symbol: "$" }
                       : { code: "LBP", symbol: "LBP" },
                   )}
-                  returnCurrencies={["USD", "LBP"]}
-                  exchangeRate={exchangeRate}
-                  onExchangeRateChange={setPaymentRate}
+                  rate={{ value: exchangeRate, onChange: setPaymentRate }}
                   payer={mainDirection === "PAY" ? "shop" : "customer"}
-                  {...(mainDirection === "COLLECT"
-                    ? {
-                        owedLabel: t("accountSettle.stillOwes", {
-                          name: account.account_name,
-                        }),
-                      }
-                    : {})}
                   // No Waive on any settle screen (LIRA-372: the cashier
                   // types the discount).
                   waiveDisabled
@@ -2011,18 +2020,20 @@ export function AccountSettleSheet({
                       // operator chose a direction) starts empty.
                       // LIRA-372 — net of the discount, re-filled when it
                       // changes (owner option B).
-                      fillTotals={[
-                        {
-                          amount: s.canChooseDirection
-                            ? 0
-                            : roundMoney(
-                                grossOf(s.currency) - discountOf(s.currency),
-                                s.currency,
-                              ),
-                          currency: s.currency,
-                        },
-                      ]}
-                      fillKey={discountFillKey}
+                      fill={{
+                        totals: [
+                          {
+                            amount: s.canChooseDirection
+                              ? 0
+                              : roundMoney(
+                                  grossOf(s.currency) - discountOf(s.currency),
+                                  s.currency,
+                                ),
+                            currency: s.currency,
+                          },
+                        ],
+                        key: discountFillKey,
+                      }}
                       {...(s.canChooseDirection
                         ? {}
                         : {
@@ -2042,18 +2053,28 @@ export function AccountSettleSheet({
                           [s.currency]: next,
                         }))
                       }
-                      onReturnChange={(next) =>
-                        setSideReturnLegs((prev) => ({
-                          ...prev,
-                          [s.currency]: next,
-                        }))
-                      }
+                      change={{
+                        onReturn: (next) =>
+                          setSideReturnLegs((prev) => ({
+                            ...prev,
+                            [s.currency]: next,
+                          })),
+                        cashOnly: true,
+                        currencies: ["USD", "LBP"],
+                      }}
                       unreturnedChangeTo="ACCOUNT_BALANCE"
-                      accountLabel={t("accountSettle.accountLabel", {
-                        name: account.account_name,
-                      })}
-                      cashOnlyReturn
-                      showPmFee={false}
+                      labels={{
+                        account: t("accountSettle.accountLabel", {
+                          name: account.account_name,
+                        }),
+                        ...(s.direction === "COLLECT"
+                          ? {
+                              owed: t("accountSettle.stillOwes", {
+                                name: account.account_name,
+                              }),
+                            }
+                          : {}),
+                      }}
                       showDiscount={false}
                       paymentMethods={paymentMethodOptions}
                       // FR-001 — money in this section is in its own currency;
@@ -2066,17 +2087,8 @@ export function AccountSettleSheet({
                           ? { code: "USD", symbol: "$" }
                           : { code: "LBP", symbol: "LBP" },
                       )}
-                      returnCurrencies={["USD", "LBP"]}
-                      exchangeRate={exchangeRate}
-                      onExchangeRateChange={setPaymentRate}
+                      rate={{ value: exchangeRate, onChange: setPaymentRate }}
                       payer={s.direction === "PAY" ? "shop" : "customer"}
-                      {...(s.direction === "COLLECT"
-                        ? {
-                            owedLabel: t("accountSettle.stillOwes", {
-                              name: account.account_name,
-                            }),
-                          }
-                        : {})}
                       waiveDisabled
                     />
                   )
@@ -2547,137 +2559,137 @@ function SmsEntry({
       data-testid="supplier-account-settle-sms-entry"
       className="bg-slate-800 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"
     >
-          {SETTLE_CURRENCIES.map((currency) => {
-            const lc = currency.toLowerCase();
-            const f = sms[currency];
-            const d = f.derived;
-            const typed = smsInput[currency];
-            const direction = directions[currency];
-            return (
-              <div key={currency} className="space-y-1 min-w-0">
-                <label
-                  htmlFor={`supplier-account-settle-sms-${lc}`}
-                  className="block text-[10px] text-slate-400 uppercase tracking-wider"
-                >
-                  {t("accountSettle.sms.label", {
-                    name: accountName,
-                    currency: currency,
-                  })}
-                </label>
-                {/* LIRA-398 (owner 2026-11-18) — the box opens empty with
+      {SETTLE_CURRENCIES.map((currency) => {
+        const lc = currency.toLowerCase();
+        const f = sms[currency];
+        const d = f.derived;
+        const typed = smsInput[currency];
+        const direction = directions[currency];
+        return (
+          <div key={currency} className="space-y-1 min-w-0">
+            <label
+              htmlFor={`supplier-account-settle-sms-${lc}`}
+              className="block text-[10px] text-slate-400 uppercase tracking-wider"
+            >
+              {t("accountSettle.sms.label", {
+                name: accountName,
+                currency: currency,
+              })}
+            </label>
+            {/* LIRA-398 (owner 2026-11-18) — the box opens empty with
                     LiraTek's own figure as its placeholder (OMT's sign:
                     minus = OMT pays you); what is typed is what is paid,
                     empty = LiraTek's figure. */}
-                <input
-                  id={`supplier-account-settle-sms-${lc}`}
-                  type="text"
-                  inputMode={currency === "USD" ? "decimal" : "numeric"}
-                  data-testid={`supplier-account-settle-sms-${lc}`}
-                  value={typed ?? ""}
-                  placeholder={t("accountSettle.sms.expected", {
-                    amount:
-                      (f.expected < 0 ? "-" : "") +
-                      formatMoney(Math.abs(f.expected), currency),
-                  })}
-                  onChange={(e) => onSmsChange(currency, e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
-                />
-                {f.beyondMargin > 0 && (
-                  <p
-                    className="text-amber-400 text-xs font-semibold"
-                    data-testid={`supplier-account-settle-sms-check-${lc}`}
-                  >
-                    {t("accountSettle.sms.checkTransactions", {
-                      amount: formatMoney(f.beyondMargin, currency),
-                      name: accountName,
-                    })}
-                  </p>
-                )}
-                {!f.noCommission && (
-                  <p
-                    className="text-xs text-slate-300"
-                    data-testid={`supplier-account-settle-sms-commission-${lc}`}
-                  >
-                    {t("accountSettle.sms.commission", {
-                      commission: formatMoney(d.commission, currency),
-                      expected: formatMoney(d.expectedPart, currency),
-                      extra: formatMoney(d.extraPart, currency),
-                    })}
-                  </p>
-                )}
-                {/* LIRA-372 (US3 AS2) — SMS amount, Commission and
+            <input
+              id={`supplier-account-settle-sms-${lc}`}
+              type="text"
+              inputMode={currency === "USD" ? "decimal" : "numeric"}
+              data-testid={`supplier-account-settle-sms-${lc}`}
+              value={typed ?? ""}
+              placeholder={t("accountSettle.sms.expected", {
+                amount:
+                  (f.expected < 0 ? "-" : "") +
+                  formatMoney(Math.abs(f.expected), currency),
+              })}
+              onChange={(e) => onSmsChange(currency, e.target.value)}
+              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+            />
+            {f.beyondMargin > 0 && (
+              <p
+                className="text-amber-400 text-xs font-semibold"
+                data-testid={`supplier-account-settle-sms-check-${lc}`}
+              >
+                {t("accountSettle.sms.checkTransactions", {
+                  amount: formatMoney(f.beyondMargin, currency),
+                  name: accountName,
+                })}
+              </p>
+            )}
+            {!f.noCommission && (
+              <p
+                className="text-xs text-slate-300"
+                data-testid={`supplier-account-settle-sms-commission-${lc}`}
+              >
+                {t("accountSettle.sms.commission", {
+                  commission: formatMoney(d.commission, currency),
+                  expected: formatMoney(d.expectedPart, currency),
+                  extra: formatMoney(d.extraPart, currency),
+                })}
+              </p>
+            )}
+            {/* LIRA-372 (US3 AS2) — SMS amount, Commission and
                     Discount stay three separate figures; the discount
                     never changes the commission. */}
-                {discounts[currency] > 0 && (
-                  <p
-                    className="text-xs text-emerald-300"
-                    data-testid={`supplier-account-settle-sms-discount-${lc}`}
-                  >
-                    {t("accountSettle.sms.discount", {
-                      amount: formatMoney(discounts[currency], currency),
-                    })}
-                  </p>
-                )}
-                {f.owedShares > SETTLE_EPS[currency] && (
-                  <p className="text-xs text-emerald-300">
-                    {t("accountSettle.sms.sharesIncluded", {
-                      amount: formatMoney(f.owedShares, currency),
-                      name: accountName,
-                    })}
-                  </p>
-                )}
-                {/* LIRA-392 — nothing ticked: the gap is not commission; it
+            {discounts[currency] > 0 && (
+              <p
+                className="text-xs text-emerald-300"
+                data-testid={`supplier-account-settle-sms-discount-${lc}`}
+              >
+                {t("accountSettle.sms.discount", {
+                  amount: formatMoney(discounts[currency], currency),
+                })}
+              </p>
+            )}
+            {f.owedShares > SETTLE_EPS[currency] && (
+              <p className="text-xs text-emerald-300">
+                {t("accountSettle.sms.sharesIncluded", {
+                  amount: formatMoney(f.owedShares, currency),
+                  name: accountName,
+                })}
+              </p>
+            )}
+            {/* LIRA-392 — nothing ticked: the gap is not commission; it
                     stays owed to OMT until a later settlement. */}
-                {f.gapOwed > SETTLE_EPS[currency] && (
-                  <p
-                    className="text-xs text-indigo-300"
-                    data-testid={`supplier-account-settle-sms-gap-owed-${lc}`}
-                  >
-                    {t(
-                      direction === "PAY"
-                        ? "accountSettle.sms.gapStaysOwed"
-                        : "accountSettle.sms.gapOnAccount",
-                      {
-                        name: accountName,
-                        amount: formatMoney(f.gapOwed, currency),
-                      },
-                    )}
-                  </p>
+            {f.gapOwed > SETTLE_EPS[currency] && (
+              <p
+                className="text-xs text-indigo-300"
+                data-testid={`supplier-account-settle-sms-gap-owed-${lc}`}
+              >
+                {t(
+                  direction === "PAY"
+                    ? "accountSettle.sms.gapStaysOwed"
+                    : "accountSettle.sms.gapOnAccount",
+                  {
+                    name: accountName,
+                    amount: formatMoney(f.gapOwed, currency),
+                  },
                 )}
-                {d.omtAsksMore ? (
-                  <p
-                    className="text-amber-400 text-xs"
-                    data-testid={`supplier-account-settle-sms-asks-more-${lc}`}
-                  >
-                    {t(
-                      direction === "PAY"
-                        ? "accountSettle.sms.asksMore"
-                        : "accountSettle.sms.paysLess",
-                      {
-                        name: accountName,
-                        amount: formatMoney(d.difference, currency),
-                      },
-                    )}
-                  </p>
-                ) : (
-                  d.lessThanExpected &&
-                  d.shortOfExpected > SETTLE_EPS[currency] && (
-                    <p
-                      className="text-slate-400 text-xs"
-                      data-testid={`supplier-account-settle-sms-less-${lc}`}
-                    >
-                      {t("accountSettle.sms.lessThanExpected", {
-                        expected: formatMoney(
-                          f.expectedCommission + f.owedShares,
-                          currency,
-                        ),
-                      })}
-                    </p>
-                  )
+              </p>
+            )}
+            {d.omtAsksMore ? (
+              <p
+                className="text-amber-400 text-xs"
+                data-testid={`supplier-account-settle-sms-asks-more-${lc}`}
+              >
+                {t(
+                  direction === "PAY"
+                    ? "accountSettle.sms.asksMore"
+                    : "accountSettle.sms.paysLess",
+                  {
+                    name: accountName,
+                    amount: formatMoney(d.difference, currency),
+                  },
                 )}
-              </div>
-            );
-          })}
+              </p>
+            ) : (
+              d.lessThanExpected &&
+              d.shortOfExpected > SETTLE_EPS[currency] && (
+                <p
+                  className="text-slate-400 text-xs"
+                  data-testid={`supplier-account-settle-sms-less-${lc}`}
+                >
+                  {t("accountSettle.sms.lessThanExpected", {
+                    expected: formatMoney(
+                      f.expectedCommission + f.owedShares,
+                      currency,
+                    ),
+                  })}
+                </p>
+              )
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

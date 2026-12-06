@@ -43,7 +43,16 @@ const mockApi = {
   partners: { getAll: jest.fn().mockResolvedValue([]) },
   addOMTTransaction: mockAddOMTTransaction,
 };
-const mockPaymentProps: Array<Record<string, unknown>> = [];
+const mockPaymentProps: Array<
+  Record<string, unknown> & {
+    client?: {
+      known?: boolean;
+      requiredForDebt?: boolean;
+      autoDebtRemainder?: boolean;
+    };
+    prefill?: { method?: string };
+  }
+> = [];
 
 jest.mock("@liratek/ui", () => ({
   ...jest.requireActual("@liratek/ui"),
@@ -277,8 +286,8 @@ describe("Services — a picked client (LIRA-387 F3)", () => {
   it("SEND: picking a client switches the payment to Customer Account", async () => {
     await startSend();
     fireEvent.click(screen.getByTestId("pick-service-sender-name"));
-    expect(lastProps().initialMethod).toBe("CUSTOMER_ACCOUNT");
-    expect(lastProps().hasClient).toBe(true);
+    expect(lastProps().prefill?.method).toBe("CUSTOMER_ACCOUNT");
+    expect(lastProps().client?.known).toBe(true);
   });
 
   it("SEND: the picked client's id rides the payload, even after the phone is edited", async () => {
@@ -315,8 +324,8 @@ describe("Services — a picked client (LIRA-387 F3)", () => {
     fireEvent.change(input("service-sender-name"), {
       target: { value: "Walk In" },
     });
-    expect(lastProps().hasClient).toBe(false);
-    expect(lastProps().autoDebtRemainder).toBe(false);
+    expect(lastProps().client?.known).toBe(false);
+    expect(lastProps().client?.autoDebtRemainder).toBe(false);
   });
 });
 
@@ -345,18 +354,18 @@ describe("Services — RECEIVE to the receiver's account (LIRA-387 F2, page half
       target: { value: "Nour Saleh" },
     });
     fireEvent.click(screen.getByTestId("mpi-account"));
-    expect(lastProps().requiresClientForDebt).toBe(true);
-    expect(lastProps().hasClient).toBe(false);
+    expect(lastProps().client?.requiredForDebt).toBe(true);
+    expect(lastProps().client?.known).toBe(false);
     fireEvent.change(input("service-receiver-phone"), {
       target: { value: "71222333" },
     });
-    expect(lastProps().hasClient).toBe(true);
+    expect(lastProps().client?.known).toBe(true);
   });
 
   it("a picked receiver's id rides the payload; picking does not switch the payout", async () => {
     await startReceive();
     fireEvent.click(screen.getByTestId("pick-service-receiver-name"));
-    expect(lastProps().initialMethod).toBeUndefined();
+    expect(lastProps().prefill?.method).toBeUndefined();
     fireEvent.click(screen.getByTestId("mpi-account"));
     const sent = await submit(/Record Receive/i);
     expect(sent.clientId).toBe(mockPicked.id);

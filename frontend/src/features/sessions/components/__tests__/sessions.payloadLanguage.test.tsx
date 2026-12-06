@@ -106,9 +106,9 @@ jest.mock("@liratek/ui", () => ({
     const totals = (props.totals as StubTotal[]) ?? [];
     const onChange = props.onChange as (lines: StubLine[]) => void;
     // LIRA-402: the payout box has no change lines (no onReturnChange).
-    const onReturnChange = props.onReturnChange as
-      | ((lines: StubLine[]) => void)
-      | undefined;
+    const onReturnChange = (
+      props.change as { onReturn?: (lines: StubLine[]) => void } | undefined
+    )?.onReturn;
     const apply = () => {
       const usd = totals.find((t) => t.currency === "USD")?.amount ?? 0;
       const lbp = totals.find((t) => t.currency === "LBP")?.amount ?? 0;

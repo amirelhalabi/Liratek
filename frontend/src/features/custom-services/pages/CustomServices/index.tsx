@@ -64,6 +64,7 @@ import {
   accountMethodOnPick,
   clientPaymentProps,
   hasResolvableClient,
+  mpiClientProps,
 } from "@/shared/utils/clientPaymentProps";
 // TODO(LIRA-387 follow-up): promote ensureRechargeClient to shared/ (it is
 // used by Loto and Custom Services too); left in place while the recharge
@@ -1668,7 +1669,6 @@ export default function CustomServices() {
                           currency={currency}
                           totalAmountCurrency={currency}
                           onChange={setPaymentLines}
-                          onReturnChange={setReturnLegs}
                           // LIRA-310 US5: the discount is booked — the page
                           // sends price − discount. Capped at the margin, so
                           // the built-in Waive (which adds the gap to this
@@ -1691,34 +1691,41 @@ export default function CustomServices() {
                           payer="customer"
                           // Unwired in a session: the basket checkout owns
                           // kept change, so the item sheet offers none.
-                          {...(activeSession
-                            ? {}
-                            : { onKeptChange: setKeptChange })}
+                          change={{
+                            onReturn: setReturnLegs,
+                            ...(activeSession ? {} : { onKept: setKeptChange }),
+                          }}
                           // LIRA-387: the shared client rules — a picked
                           // client or a typed name + phone (registered on
                           // Submit) can be charged; a shortfall and change
                           // not handed back go on the account (never the
                           // change inside a session: the basket owns it).
-                          {...clientPaymentProps({
-                            clientId,
-                            name: clientName,
-                            phone: phoneNumber,
-                            flow: "sale",
-                            paymentLines,
-                            inSession: !!activeSession,
-                            changeToAccount: true,
-                          })}
+                          {...mpiClientProps(
+                            clientPaymentProps({
+                              clientId,
+                              name: clientName,
+                              phone: phoneNumber,
+                              flow: "sale",
+                              paymentLines,
+                              inSession: !!activeSession,
+                              changeToAccount: true,
+                            }),
+                            {
+                              id: clientId,
+                              fetchVouchers: fetchClientVouchers,
+                            },
+                          )}
                           paymentMethods={methods}
                           currencies={[
                             { code: "USD", symbol: "$" },
                             { code: "LBP", symbol: "LBP" },
                           ]}
-                          exchangeRate={exchangeRate}
-                          onExchangeRateChange={setEffectiveRate}
-                          clientId={clientId}
-                          fetchClientVouchers={fetchClientVouchers}
+                          rate={{
+                            value: exchangeRate,
+                            onChange: setEffectiveRate,
+                          }}
                           {...(paymentInitialMethod
-                            ? { initialMethod: paymentInitialMethod }
+                            ? { prefill: { method: paymentInitialMethod } }
                             : {})}
                         />
                       )}

@@ -83,9 +83,9 @@ jest.mock("@liratek/ui", () => {
           <button
             type="button"
             onClick={() =>
-              (p.onExchangeRateChange as ((r: number) => void) | undefined)?.(
-                TYPED_RATE,
-              )
+              (
+                p.rate as { onChange?: (r: number) => void } | undefined
+              )?.onChange?.(TYPED_RATE)
             }
           >
             stub-type-rate
@@ -196,7 +196,7 @@ describe("LotoPage — sell payload (LIRA-258 G14 rollout)", () => {
     const raw = await sellWithStubLines();
     const parsed = lotoSellSchema.parse(raw);
     expect(parsed.tender_exchange_rate).toBe(BUY_RATE);
-    expect(lastPaymentProps.exchangeRate).toBe(BUY_RATE);
+    expect((lastPaymentProps.rate as { value?: number }).value).toBe(BUY_RATE);
   });
 
   // Owner decision 2026-10-07: a rate the cashier types by hand is sent —
@@ -229,9 +229,13 @@ describe("LotoPage — sell payload (LIRA-258 G14 rollout)", () => {
   it("gives the payment input a voucher source for the selected client", async () => {
     render(<LotoPage />);
     fireEvent.click(screen.getByText("pick-client"));
-    await waitFor(() => expect(lastPaymentProps.clientId).toBe(7));
-    expect(typeof lastPaymentProps.fetchClientVouchers).toBe("function");
-    await (lastPaymentProps.fetchClientVouchers as (id: number) => unknown)(7);
+    const mpiClient = () =>
+      lastPaymentProps.client as
+        | { id?: number | null; fetchVouchers?: (id: number) => unknown }
+        | undefined;
+    await waitFor(() => expect(mpiClient()?.id).toBe(7));
+    expect(typeof mpiClient()?.fetchVouchers).toBe("function");
+    await (mpiClient()?.fetchVouchers as (id: number) => unknown)(7);
     expect(mockFetchClientVouchers).toHaveBeenCalledWith(7);
   });
 });

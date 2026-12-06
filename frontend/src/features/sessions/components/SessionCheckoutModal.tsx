@@ -1525,13 +1525,27 @@ export function SessionCheckoutModal({
                       ]}
                       // Session payments convert at the BUY side (owner decision
                       // 2026-07-06), stated explicitly.
-                      side="buy"
+                      rate={{
+                        side: "buy",
+                        value: exchangeRate,
+                        onTyped: handleRateChange,
+                      }}
                       currency="USD"
                       totalAmountCurrency="USD"
-                      initialLines={paymentInitialLines}
+                      prefill={{
+                        lines: paymentInitialLines,
+                        method: chosenFirstMethod ?? initialMethod,
+                      }}
                       onChange={handlePaymentLinesChange}
-                      onReturnChange={setReturnLines}
-                      onKeptChange={setKeptChange}
+                      change={{
+                        onReturn: setReturnLines,
+                        onKept: setKeptChange,
+                        // Owner decision #11-A: suggest whole USD notes + an
+                        // LBP remainder for change (the dual-currency drawer
+                        // convention) instead of one lump-sum USD figure, so
+                        // the owner's "40$ + 10,000 LBP" example seeds itself.
+                        smartSplit: true,
+                      }}
                       // LIRA-319 / LIRA-341: no Waive while an extra or a
                       // discount is set. waiveDisabled also stops the
                       // input's built-in waive (it would grow the discount).
@@ -1540,8 +1554,12 @@ export function SessionCheckoutModal({
                         : { onWaiveRemaining: handleWaiveRemaining })}
                       // The customer pays the shop: change kept = profit.
                       payer="customer"
-                      requiresClientForDebt={true}
-                      hasClient={hasClient}
+                      client={{
+                        requiredForDebt: true,
+                        known: hasClient,
+                        id: sessionClientId,
+                        fetchVouchers: fetchClientVouchers,
+                      }}
                       // Change the cashier does not hand back becomes store
                       // credit: one more OUT CUSTOMER_ACCOUNT leg, booked by
                       // SessionPaymentService against the session client
@@ -1550,8 +1568,6 @@ export function SessionCheckoutModal({
                       unreturnedChangeTo="CUSTOMER_ACCOUNT"
                       paymentMethods={paymentMethodOptions}
                       currencies={currencies}
-                      exchangeRate={exchangeRate}
-                      onRateChange={handleRateChange}
                       // LIRA-319 / LIRA-341 (owner decisions): the basket
                       // takes ONE extra or ONE discount, here at the
                       // checkout — the input's "- Discount | + Extra"
@@ -1561,14 +1577,6 @@ export function SessionCheckoutModal({
                       onDiscountChange={handleDiscountChange}
                       onExtraChange={handleExtraChange}
                       label={t("checkout.payment")}
-                      initialMethod={chosenFirstMethod ?? initialMethod}
-                      clientId={sessionClientId}
-                      fetchClientVouchers={fetchClientVouchers}
-                      // Owner decision #11-A: suggest whole USD notes + an
-                      // LBP remainder for change (the dual-currency drawer
-                      // convention) instead of one lump-sum USD figure, so
-                      // the owner's "40$ + 10,000 LBP" example seeds itself.
-                      smartSplitOverpay
                     />
                   </div>
                 )}
@@ -1596,40 +1604,43 @@ export function SessionCheckoutModal({
                           ? [{ amount: payoutBoxLbp, currency: "LBP" }]
                           : []),
                       ]}
-                      side="buy"
+                      rate={{
+                        side: "buy",
+                        value: exchangeRate,
+                        onTyped: handleRateChange,
+                      }}
                       currency={payoutBoxCurrency}
                       totalAmountCurrency={payoutBoxCurrency}
-                      initialLines={[
-                        ...(payoutBoxUsd >= 0.01
-                          ? [
-                              {
-                                method: "CASH",
-                                currencyCode: "USD",
-                                amount: payoutBoxUsd,
-                              },
-                            ]
-                          : []),
-                        ...(payoutBoxLbp >= 0.5
-                          ? [
-                              {
-                                method: "CASH",
-                                currencyCode: "LBP",
-                                amount: payoutBoxLbp,
-                              },
-                            ]
-                          : []),
-                      ]}
-                      initialMethod="CASH"
+                      prefill={{
+                        method: "CASH",
+                        lines: [
+                          ...(payoutBoxUsd >= 0.01
+                            ? [
+                                {
+                                  method: "CASH",
+                                  currencyCode: "USD",
+                                  amount: payoutBoxUsd,
+                                },
+                              ]
+                            : []),
+                          ...(payoutBoxLbp >= 0.5
+                            ? [
+                                {
+                                  method: "CASH",
+                                  currencyCode: "LBP",
+                                  amount: payoutBoxLbp,
+                                },
+                              ]
+                            : []),
+                        ],
+                      }}
                       onChange={setPayoutLines}
-                      onKeptChange={setPayoutKept}
-                      onRoundUpChange={setPayoutRoundUp}
+                      change={{ onKept: setPayoutKept }}
+                      payout={{ onRoundUp: setPayoutRoundUp }}
                       payer="payout"
-                      requiresClientForDebt={true}
-                      hasClient={hasClient}
+                      client={{ requiredForDebt: true, known: hasClient }}
                       paymentMethods={payoutMethodChoices}
                       currencies={currencies}
-                      exchangeRate={exchangeRate}
-                      onRateChange={handleRateChange}
                       label={t("checkout.payoutBox")}
                     />
                   </div>

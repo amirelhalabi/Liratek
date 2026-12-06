@@ -1920,8 +1920,8 @@ export default function SuppliersPage() {
   //
   // LIRA-315 (owner decisions 2026-10-12/13): paying MORE than the net is
   // allowed — the extra goes on the supplier's account, and change the
-  // supplier hands back is sent as OUT legs (`onReturnChange` below). Only
-  // underpaying blocks Confirm. `onKeptChange` stays unwired: change not
+  // supplier hands back is sent as OUT legs (`change.onReturn` below). Only
+  // underpaying blocks Confirm. `change.onKept` stays unwired: change not
   // handed back is the supplier's credit, never shop profit or cost.
   const settleEnteredUsd = useMemo(
     () =>
@@ -3148,22 +3148,28 @@ export default function SuppliersPage() {
                       // LIRA-313 (owner decisions 2026-10-12) — an overpay is
                       // change handed back (default) or left on the supplier's
                       // account; the server books the net.
-                      onReturnChange: setCashflowReturnLegs,
+                      change: {
+                        onReturn: setCashflowReturnLegs,
+                        cashOnly: true,
+                      },
                       unreturnedChangeTo: "ACCOUNT_BALANCE",
-                      accountLabel: t("cashflow.accountLabel"),
-                      cashOnlyReturn: true,
-                      showPmFee: false,
+                      labels: { account: t("cashflow.accountLabel") },
                       // LIRA-372 — the shared Discount line, Pay and Receive;
-                      // the payment follows it (owner option B: `fillKey`
+                      // the payment follows it (owner option B: `fill.key`
                       // re-fills even a typed amount).
                       showDiscount: false,
-                      fillTotals: [
-                        {
-                          amount: Math.max(0, cashflowOwed - cashflowDiscount),
-                          currency: payCurrency,
-                        },
-                      ],
-                      fillKey: `discount:${cashflowDiscount}`,
+                      fill: {
+                        totals: [
+                          {
+                            amount: Math.max(
+                              0,
+                              cashflowOwed - cashflowDiscount,
+                            ),
+                            currency: payCurrency,
+                          },
+                        ],
+                        key: `discount:${cashflowDiscount}`,
+                      },
                       ...(cashflowOwed > 0
                         ? {
                             totalBeforeDiscount: [
@@ -3192,12 +3198,11 @@ export default function SuppliersPage() {
                         { code: "USD", symbol: "$" },
                         { code: "LBP", symbol: "LBP" },
                       ],
-                      exchangeRate: exchangeRate,
-                      onExchangeRateChange: setCashflowRate,
+                      rate: { value: exchangeRate, onChange: setCashflowRate },
                       // LIRA-310 T016 — on PAY the shop is the payer, so the
                       // Remaining row reads "Remaining to pay" (not "Remaining
                       // (Debt)"). Labels only: this sheet wires no kept change
-                      // (`onKeptChange`), so FEATURE_GUIDE §4.1's shop-payer
+                      // (`change.onKept`), so FEATURE_GUIDE §4.1's shop-payer
                       // "kept → cost" rule never applies here — change not
                       // handed back stays on the supplier's account (LIRA-313).
                       payer: cashflowDirection === "PAY" ? "shop" : "customer",
@@ -4258,15 +4263,13 @@ export default function SuppliersPage() {
                     totalAmountCurrency: settleEnteredCommissionCurrency,
                     currency: settleEnteredCommissionCurrency,
                     onChange: setSettlePaymentLines,
-                    showPmFee: false,
                     showDiscount: false,
                     paymentMethods: methods,
                     currencies: [
                       { code: "USD", symbol: "$" },
                       { code: "LBP", symbol: "LBP" },
                     ],
-                    exchangeRate: exchangeRate,
-                    onExchangeRateChange: setSettleRate,
+                    rate: { value: exchangeRate, onChange: setSettleRate },
                     // Owner decision 2026-10-12 — no Waive on this page.
                     waiveDisabled: true,
                   }
@@ -4286,18 +4289,20 @@ export default function SuppliersPage() {
                     },
                   ],
                   // LIRA-372 (owner 2026-11-05, option B) — the Discount
-                  // line; the payment follows it (fillKey re-fills even a
+                  // line; the payment follows it (fill.key re-fills even a
                   // typed amount).
-                  fillTotals: [
-                    {
-                      amount: Math.max(
-                        0,
-                        settleNetPayAmount - settleDiscount.applied,
-                      ),
-                      currency: settleNetPayCurrency,
-                    },
-                  ],
-                  fillKey: `discount:${settleDiscount.applied}`,
+                  fill: {
+                    totals: [
+                      {
+                        amount: Math.max(
+                          0,
+                          settleNetPayAmount - settleDiscount.applied,
+                        ),
+                        currency: settleNetPayCurrency,
+                      },
+                    ],
+                    key: `discount:${settleDiscount.applied}`,
+                  },
                   ...(settleOwesCash
                     ? {
                         totalBeforeDiscount: [
@@ -4330,19 +4335,16 @@ export default function SuppliersPage() {
                   // LIRA-315 (owner decisions 2026-10-12/13) — an overpay is
                   // change the supplier hands back (default) or left on the
                   // supplier's account; the server books the extra.
-                  onReturnChange: setSettleReturnLegs,
+                  change: { onReturn: setSettleReturnLegs, cashOnly: true },
                   unreturnedChangeTo: "ACCOUNT_BALANCE",
-                  accountLabel: t("cashflow.accountLabel"),
-                  cashOnlyReturn: true,
-                  showPmFee: false,
+                  labels: { account: t("cashflow.accountLabel") },
                   showDiscount: false,
                   paymentMethods: methods,
                   currencies: [
                     { code: "USD", symbol: "$" },
                     { code: "LBP", symbol: "LBP" },
                   ],
-                  exchangeRate: exchangeRate,
-                  onExchangeRateChange: setSettleRate,
+                  rate: { value: exchangeRate, onChange: setSettleRate },
                   // The shop pays the supplier: "Remaining to pay".
                   payer: "shop",
                   // Owner decision 2026-10-12 — no Waive anywhere on the
