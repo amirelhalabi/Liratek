@@ -151,6 +151,51 @@ export class SubscriptionRepository {
   }
 
   /**
+   * v240: stamp "this shop's desktop app checked its licence just now"
+   * (server clock, UTC, the same `YYYY-MM-DD HH:MM:SS` text as every other
+   * activity time). A heartbeat, not an edit: `updated_at` is left alone.
+   */
+  markDesktopSeen(tenantId: number): void {
+    runWithoutTenant(() => {
+      try {
+        this.db
+          .prepare(
+            `UPDATE tenant_subscriptions
+                SET desktop_last_seen_at = datetime('now')
+              WHERE tenant_id = ?`,
+          )
+          .run(tenantId);
+      } catch (error) {
+        throw new DatabaseError("Failed to record desktop check-in", {
+          cause: error,
+          entityId: tenantId,
+        });
+      }
+    });
+  }
+
+  /** v240: every shop's last desktop check-in, by tenant id (only those seen). */
+  listDesktopLastSeen(): Map<number, string> {
+    return runWithoutTenant(() => {
+      try {
+        const rows = this.db
+          .prepare(
+            `SELECT tenant_id, desktop_last_seen_at
+               FROM tenant_subscriptions
+               /* tenant-exempt: platform-wide list for the super admin */
+              WHERE desktop_last_seen_at IS NOT NULL`,
+          )
+          .all() as Array<{ tenant_id: number; desktop_last_seen_at: string }>;
+        return new Map(rows.map((r) => [r.tenant_id, r.desktop_last_seen_at]));
+      } catch (error) {
+        throw new DatabaseError("Failed to list desktop check-ins", {
+          cause: error,
+        });
+      }
+    });
+  }
+
+  /**
    * Create the row for a tenant, or do nothing if one already exists.
    *
    * Idempotent on purpose: this is called from inside `provisionTenant()`'s

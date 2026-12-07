@@ -72,7 +72,12 @@ CREATE TABLE IF NOT EXISTS tenant_subscriptions (
     -- entitled_modules: an opt-in feature must never switch itself on.
     -- No commas in this comment: SQLite's DROP COLUMN (the v228 down) finds
     -- the column's start by searching back for a comma and fails on one here.
-    enabled_features TEXT DEFAULT NULL
+    enabled_features TEXT DEFAULT NULL,
+    -- v240: UTC time the desktop app last checked its licence key with the
+    -- server (at start then every 4 hours). The only sign of life a
+    -- standalone desktop gives; counted as shop activity. No commas here
+    -- for the same DROP COLUMN reason as above.
+    desktop_last_seen_at TEXT DEFAULT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tenant_subscriptions_tenant
     ON tenant_subscriptions(tenant_id);

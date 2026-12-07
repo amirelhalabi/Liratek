@@ -15676,6 +15676,37 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       `);
     },
   },
+  {
+    version: 240,
+    name: "desktop_last_seen",
+    description:
+      "Adds tenant_subscriptions.desktop_last_seen_at: the UTC time a " +
+      "desktop app last checked its licence key with the server. A " +
+      "standalone desktop writes nothing else to the server, so this is how " +
+      "the Dashboard and the Shops health check see it is in use. Seeds " +
+      "nothing.",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      if (
+        tableExists(db, "tenant_subscriptions") &&
+        !columnExists(db, "tenant_subscriptions", "desktop_last_seen_at")
+      ) {
+        db.exec(
+          `ALTER TABLE tenant_subscriptions ADD COLUMN desktop_last_seen_at TEXT DEFAULT NULL`,
+        );
+      }
+    },
+    down(db: Database.Database) {
+      if (
+        tableExists(db, "tenant_subscriptions") &&
+        columnExists(db, "tenant_subscriptions", "desktop_last_seen_at")
+      ) {
+        db.exec(
+          `ALTER TABLE tenant_subscriptions DROP COLUMN desktop_last_seen_at`,
+        );
+      }
+    },
+  },
 ];
 
 /** v239 — whether v238's health_check_results table is present. */

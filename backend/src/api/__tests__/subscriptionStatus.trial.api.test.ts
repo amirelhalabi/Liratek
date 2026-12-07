@@ -198,4 +198,36 @@ describe("GET /api/subscription/by-key — desktop channel unchanged (FR-021)", 
       );
     },
   );
+
+  // 2026-12-07 owner: a standalone desktop never writes to the server, so
+  // the Dashboard's "last activity" and the Shops health check saw it as
+  // silent. Its licence check (at start, then every 4 hours) is the one
+  // sign of life the server gets, so a known key records when it checked in.
+  it("records when the desktop last checked in (known key only)", async () => {
+    const seenAt = () =>
+      (
+        db
+          .prepare(
+            "SELECT desktop_last_seen_at AS v FROM tenant_subscriptions WHERE license_key = 'KEY-TRIAL'",
+          )
+          .get() as { v: string | null }
+      ).v;
+    // The cases above already checked in with this key.
+    db.prepare(
+      "UPDATE tenant_subscriptions SET desktop_last_seen_at = NULL WHERE license_key = 'KEY-TRIAL'",
+    ).run();
+    expect(seenAt()).toBeNull();
+
+    const unknown = await request(app)
+      .get("/api/subscription/by-key")
+      .set("x-liratek-license-key", "KEY-NOT-OURS");
+    expect(unknown.status).toBe(404);
+    expect(seenAt()).toBeNull();
+
+    const res = await request(app)
+      .get("/api/subscription/by-key")
+      .set("x-liratek-license-key", "KEY-TRIAL");
+    expect(res.status).toBe(200);
+    expect(seenAt()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
 });

@@ -28,15 +28,50 @@ import {
   type TenantRepository,
   type TenantWithStats,
 } from "../repositories/TenantRepository.js";
+import {
+  getSubscriptionRepository,
+  type SubscriptionRepository,
+} from "../repositories/SubscriptionRepository.js";
 import { listTenantDatabaseIds } from "../db/tenantDatabaseIds.js";
 import { runWithTenant } from "../db/tenantContext.js";
 import { tenantLogger } from "../utils/logger.js";
 
 export class TenantStatsService {
   private tenantRepo: TenantRepository;
+  private subscriptionRepo: SubscriptionRepository;
 
-  constructor(tenantRepo?: TenantRepository) {
+  constructor(
+    tenantRepo?: TenantRepository,
+    subscriptionRepo?: SubscriptionRepository,
+  ) {
     this.tenantRepo = tenantRepo ?? getTenantRepository();
+    this.subscriptionRepo = subscriptionRepo ?? getSubscriptionRepository();
+  }
+
+  /**
+   * v240 (owner 2026-12-07): a standalone desktop writes nothing to the
+   * server, so its licence check-in is its only sign of life. Last activity
+   * is the later of the shop's own rows and that check-in. Both are UTC
+   * `YYYY-MM-DD HH:MM:SS` text, so the later one is the larger string.
+   * If the check-ins cannot be read, the list still shows (shop rows only).
+   */
+  private withDesktopCheckIns(rows: TenantWithStats[]): TenantWithStats[] {
+    let seen: Map<number, string>;
+    try {
+      seen = this.subscriptionRepo.listDesktopLastSeen();
+    } catch (error) {
+      tenantLogger.error(
+        { error },
+        "TenantStatsService: could not read desktop check-ins — showing server activity only",
+      );
+      return rows;
+    }
+    return rows.map((row) => {
+      const desktop = seen.get(row.id);
+      if (!desktop) return row;
+      const own = row.last_activity;
+      return { ...row, last_activity: own && own > desktop ? own : desktop };
+    });
   }
 
   /**
@@ -48,7 +83,7 @@ export class TenantStatsService {
     const tenantIds = listTenantDatabaseIds();
     if (tenantIds === null) {
       // Shared mode / desktop: listAll() is already complete.
-      return this.tenantRepo.listAll();
+      return this.withDesktopCheckIns(this.tenantRepo.listAll());
     }
 
     const rows = this.tenantRepo.listAllRows();
@@ -71,14 +106,16 @@ export class TenantStatsService {
       }
     }
 
-    return rows.map((row) => {
-      const stats = statsById.get(row.id);
-      return {
-        ...row,
-        user_count: stats?.user_count ?? 0,
-        last_activity: stats?.last_activity ?? null,
-      };
-    });
+    return this.withDesktopCheckIns(
+      rows.map((row) => {
+        const stats = statsById.get(row.id);
+        return {
+          ...row,
+          user_count: stats?.user_count ?? 0,
+          last_activity: stats?.last_activity ?? null,
+        };
+      }),
+    );
   }
 }
 

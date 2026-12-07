@@ -69,6 +69,10 @@ router.get("/by-key", (req, res): void => {
       return;
     }
 
+    // A standalone desktop writes nothing else to the server: this check-in
+    // is how the Dashboard and the Shops health check know it is in use.
+    getSubscriptionService().recordDesktopCheckIn(view.tenantId);
+
     // tenantId is echoed so a support conversation can confirm WHICH shop a
     // key belongs to. It is not a secret — the holder of the key already is
     // that tenant.

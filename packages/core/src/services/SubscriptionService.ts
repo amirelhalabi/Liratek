@@ -227,6 +227,18 @@ export class SubscriptionService {
   }
 
   /**
+   * v240: the desktop with this shop's key just checked in. Never throws: a
+   * failed stamp must not cost the desktop its licence answer.
+   */
+  recordDesktopCheckIn(tenantId: number): void {
+    try {
+      this.repo.markDesktopSeen(tenantId);
+    } catch (error) {
+      log.warn({ tenantId, error }, "could not record desktop check-in");
+    }
+  }
+
+  /**
    * LIRA-332: the trial view of a row, or null when it is not on a trial.
    *
    * Invariant (enforced by this service, never by callers): a row with

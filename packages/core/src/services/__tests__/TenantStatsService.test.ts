@@ -29,6 +29,7 @@ import {
 import { TenantDatabasePool } from "../../db/tenantDatabasePool.js";
 import { TenantRepository } from "../../repositories/TenantRepository.js";
 import { TenantStatsService } from "../TenantStatsService.js";
+import { SubscriptionRepository } from "../../repositories/SubscriptionRepository.js";
 
 function makeTmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "liratek-tenant-stats-"));
@@ -178,6 +179,47 @@ describe("TenantStatsService.listAllWithStats — per-tenant mode fan-out", () =
     const rows = runWithoutTenant(() => service.listAllWithStats());
     const byId = new Map(rows.map((r) => [r.id, r]));
     expect(byId.get(2)?.last_activity).toBeNull();
+  });
+
+  describe("a standalone desktop's licence check counts as activity (2026-12-07)", () => {
+    beforeEach(() => {
+      platformDb.exec(`
+        CREATE TABLE tenant_subscriptions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          tenant_id INTEGER NOT NULL,
+          license_key TEXT,
+          desktop_last_seen_at TEXT
+        );
+        INSERT INTO tenant_subscriptions (tenant_id, license_key, desktop_last_seen_at)
+          VALUES (1, 'K1', '2026-12-07 11:00:00'), (2, 'K2', '2026-09-01 08:00:00'), (3, NULL, NULL);
+      `);
+      service = new TenantStatsService(tenantRepo, new SubscriptionRepository());
+    });
+
+    it("the later of the shop's own activity and the desktop check-in wins", () => {
+      pool.get(1).exec(
+        "INSERT INTO transactions (tenant_id, created_at) VALUES (1, '2026-12-04 19:49:43')",
+      );
+      pool.get(2).exec(
+        "INSERT INTO transactions (tenant_id, created_at) VALUES (2, '2026-12-06 10:00:00')",
+      );
+      const rows = runWithoutTenant(() => service.listAllWithStats());
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      expect(byId.get(1)?.last_activity).toBe("2026-12-07 11:00:00");
+      expect(byId.get(2)?.last_activity).toBe("2026-12-06 10:00:00");
+      expect(byId.get(3)?.last_activity).toBeNull();
+    });
+
+    it("a desktop-only shop with no server rows still shows its check-in", () => {
+      const rows = runWithoutTenant(() => service.listAllWithStats());
+      expect(rows.find((r) => r.id === 1)?.last_activity).toBe("2026-12-07 11:00:00");
+    });
+
+    it("shared mode applies it too", () => {
+      setTenantDatabaseIdLister(null);
+      const rows = runWithoutTenant(() => service.listAllWithStats());
+      expect(rows.find((r) => r.id === 1)?.last_activity).toBe("2026-12-07 11:00:00");
+    });
   });
 
   it("shared mode (no lister installed) falls straight through to listAll()", () => {
