@@ -39,6 +39,20 @@ snapshot:
 # Global key; `yarn api:deploy` verifies Litestream is replicating after.
 l0-retention-check-interval: 5m
 
+# Compaction schedule (2026-12-08, owner decision). Defaults are L1 30s,
+# L2 5m, L3 1h. Every level LISTs its source folder on every tick for every
+# database, idle or not (0.5.17 compactor.go:113 + store.go:812), so the 30 s
+# L1 alone was ~2,880 R2 Class A requests a day per database. L1 every 5 min
+# cuts that 10x. Unchanged: sync-interval (1 s) still uploads every change,
+# so worst-case loss is still seconds, and restore keeps per-second points for
+# the last ~10 minutes (L0 files live until compacted + l0-retention 5m).
+# Older restore points are 5 min apart instead of 30 s. L2/L3 move up so each
+# level still covers more than the one below. Global key, entry order = level.
+levels:
+  - interval: 5m
+  - interval: 1h
+  - interval: 6h
+
 dbs:
   - path: ${DATABASE_PATH}
 
