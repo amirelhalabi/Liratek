@@ -23,6 +23,10 @@ import {
 import { paymentSnapshotSchema, type PaymentSnapshot } from "@liratek/core";
 import { BACKEND_URL, loginAsAdmin, test } from "./fixtures";
 import { WHATS_NEW_STORAGE_KEY } from "../../src/features/whatsNew/storageKey";
+import {
+  REVIEW_PROMPT_DONE_VALUE,
+  REVIEW_PROMPT_STORAGE_KEY,
+} from "../../src/features/reviewPrompt/reviewPromptState";
 import type { ReleaseNoteEntry } from "../../src/features/whatsNew/types";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -156,6 +160,18 @@ export async function openShopDay(browser: Browser): Promise<ShopDay> {
       { key: WHATS_NEW_STORAGE_KEY, v: version },
     );
   }
+  // LIRA-414 — the "Enjoying LiraTek?" card sits in the bottom corner after
+  // a sale or Checkpoint; mark it answered so it never covers a test's buttons.
+  await context.addInitScript(
+    ({ key, value }: { key: string; value: string }) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+        // blocked storage — the card may show, as for a real user
+      }
+    },
+    { key: REVIEW_PROMPT_STORAGE_KEY, value: REVIEW_PROMPT_DONE_VALUE },
+  );
   const page = await context.newPage();
   const dialogs: string[] = [];
   page.on("dialog", (d) => {

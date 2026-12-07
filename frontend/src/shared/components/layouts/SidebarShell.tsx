@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { PanelLeft, PanelLeftClose, type LucideIcon } from "lucide-react";
+import { PanelLeft, PanelLeftClose, Star, type LucideIcon } from "lucide-react";
 import { DirIcon } from "@liratek/ui/components/ui/DirIcon";
 
 interface SidebarShellProps {
@@ -22,6 +22,8 @@ interface SidebarShellProps {
   navLabel?: string;
   /** Reopens "What's new"; omitted -> the version is plain text. */
   onOpenWhatsNew?: () => void;
+  /** LIRA-414 — opens the Google review page; omitted -> no "Rate LiraTek" link. */
+  onRate?: () => void;
   children: ReactNode;
 }
 
@@ -31,6 +33,7 @@ export function SidebarShell({
   title,
   navLabel,
   onOpenWhatsNew,
+  onRate,
   children,
 }: SidebarShellProps) {
   const { t } = useTranslation("layout");
@@ -99,7 +102,12 @@ export function SidebarShell({
         {children}
       </nav>
 
-      <div className="p-1 border-t border-slate-700 text-center text-xs text-slate-500 overflow-hidden">
+      <div
+        className={clsx(
+          "p-1 border-t border-slate-700 text-xs text-slate-500 overflow-hidden flex items-center justify-center",
+          isCollapsed ? "flex-col gap-1" : "gap-3",
+        )}
+      >
         {onOpenWhatsNew ? (
           <button
             type="button"
@@ -112,6 +120,25 @@ export function SidebarShell({
           </button>
         ) : (
           <p>v{__APP_VERSION__}</p>
+        )}
+        {onRate && (
+          <>
+            {!isCollapsed && (
+              <span aria-hidden="true" className="text-slate-700">
+                ·
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onRate}
+              aria-label={t("nav.rateLiraTek")}
+              title={t("nav.rateLiraTek")}
+              className="flex items-center gap-1 whitespace-nowrap text-slate-400 hover:text-violet-400 transition-colors"
+            >
+              <Star size={12} fill="currentColor" />
+              {!isCollapsed && t("nav.rateLiraTek")}
+            </button>
+          </>
         )}
       </div>
     </aside>

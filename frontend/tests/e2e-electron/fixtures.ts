@@ -39,6 +39,10 @@ import { installWebApiShim } from "./helpers/webApiShim.js";
 // import, which Node's native loader (this fixture runs under it) rejects —
 // see storageKey.ts's own comment.
 import { WHATS_NEW_STORAGE_KEY } from "../../src/features/whatsNew/storageKey";
+import {
+  REVIEW_PROMPT_DONE_VALUE,
+  REVIEW_PROMPT_STORAGE_KEY,
+} from "../../src/features/reviewPrompt/reviewPromptState";
 import type { ReleaseNoteEntry } from "../../src/features/whatsNew/types";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -89,6 +93,22 @@ async function seedWhatsNewSeen(page: Page): Promise<void> {
         }
       },
       { key: WHATS_NEW_STORAGE_KEY, version: WHATS_NEW_LATEST_VERSION },
+    )
+    .catch(() => {});
+}
+
+/** LIRA-414 — mark the review card answered so it never covers a button. */
+async function seedReviewPromptDone(page: Page): Promise<void> {
+  await page
+    .evaluate(
+      ({ key, value }: { key: string; value: string }) => {
+        try {
+          localStorage.setItem(key, value);
+        } catch {
+          // blocked storage — the card may show, as for a real user
+        }
+      },
+      { key: REVIEW_PROMPT_STORAGE_KEY, value: REVIEW_PROMPT_DONE_VALUE },
     )
     .catch(() => {});
 }
@@ -370,6 +390,18 @@ export const test = base.extend<
             { key: WHATS_NEW_STORAGE_KEY, version: WHATS_NEW_LATEST_VERSION },
           );
         }
+        // LIRA-414 — the "Enjoying LiraTek?" card sits in the bottom corner after
+        // a sale or Checkpoint; mark it answered so it never covers a test's buttons.
+        await context.addInitScript(
+          ({ key, value }: { key: string; value: string }) => {
+            try {
+              localStorage.setItem(key, value);
+            } catch {
+              // blocked storage — the card may show, as for a real user
+            }
+          },
+          { key: REVIEW_PROMPT_STORAGE_KEY, value: REVIEW_PROMPT_DONE_VALUE },
+        );
         // Phase 3: install the browser-side window.api → REST shim so the
         // IPC-driven desktop specs (page.evaluate(window.api.*)) run over HTTP.
         await installWebApiShim(context);
@@ -609,6 +641,7 @@ export const test = base.extend<
       // `appPage.reload()`, same two-layer split as notificationDurationMs).
       if (WHATS_NEW_LATEST_VERSION) {
         await seedWhatsNewSeen(sharedPage);
+        await seedReviewPromptDone(sharedPage);
         await sharedPage.context().addInitScript(
           ({ key, version }: { key: string; version: string }) => {
             try {

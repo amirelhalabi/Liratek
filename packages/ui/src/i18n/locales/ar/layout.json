@@ -17,7 +17,8 @@
     "adminActions": "إجراءات المدير",
     "addFavorite": "إضافة إلى المفضلة",
     "removeFavorite": "إزالة من المفضلة",
-    "monthlyProgress": "التقدّم الشهري"
+    "monthlyProgress": "التقدّم الشهري",
+    "rateLiraTek": "قيّم LiraTek"
   },
   "topBar": {
     "home": "الرئيسية",
@@ -103,5 +104,14 @@
     "loto": "لوتو",
     "suppliers": "الموردون",
     "vouchers": "القسائم"
+  },
+  "reviewPrompt": {
+    "title": "مبسوط من LiraTek؟",
+    "body": "تقييم سريع على Google بيساعد محلات تانية تعرف عنّا. بياخد دقيقة.",
+    "review": "اكتب تقييم",
+    "later": "لاحقاً",
+    "neverAgain": "لا تسألني مجدداً",
+    "close": "إغلاق",
+    "openFailed": "ما قدرنا نفتح صفحة التقييم. اسمح بالنوافذ المنبثقة وجرّب مرة تانية."
   }
 }

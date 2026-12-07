@@ -16,6 +16,9 @@ import { SubscriptionBanner } from "@/shared/components/SubscriptionBanner";
 import { WhatsNewModal } from "@/features/whatsNew/WhatsNewModal";
 import { useWhatsNew } from "@/features/whatsNew/useWhatsNew";
 import { useSidebarCollapsed } from "@/shared/hooks/useSidebarCollapsed";
+import { ReviewPromptCard } from "@/features/reviewPrompt/ReviewPromptCard";
+import { useReviewPrompt } from "@/features/reviewPrompt/useReviewPrompt";
+import { useOpenGoogleReview } from "@/features/reviewPrompt/useOpenGoogleReview";
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -83,6 +86,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const { flags } = useFeatureFlags();
+  // LIRA-414 — "Enjoying LiraTek?" card, admins only, after a good moment.
+  const reviewPrompt = useReviewPrompt(isAdmin);
+  const openGoogleReview = useOpenGoogleReview();
   // Expose user id for downstream calls (Closing)
   if (user?.id != null) {
     window.currentUserId = user.id;
@@ -160,6 +166,15 @@ export default function MainLayout({ children }: MainLayoutProps) {
         isOpen={whatsNew.isOpen}
         onClose={whatsNew.dismiss}
         entries={whatsNew.entries}
+      />
+      <ReviewPromptCard
+        isOpen={reviewPrompt.isOpen}
+        onReview={() => {
+          openGoogleReview();
+          reviewPrompt.reviewed();
+        }}
+        onLater={reviewPrompt.later}
+        onNeverAgain={reviewPrompt.neverAgain}
       />
     </>
   );

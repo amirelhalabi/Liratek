@@ -1654,7 +1654,7 @@ export function openExternalUrl(
       } catch (err) {
         return {
           success: false,
-          error: messageFrom(err, "WhatsApp could not be opened"),
+          error: messageFrom(err, "The link could not be opened"),
         };
       }
     })();

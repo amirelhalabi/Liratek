@@ -66,6 +66,11 @@ When you pay a customer out, on an OMT or Whish receive or an Exchange payout, t
 On the web app, **Settings → Support Access** shows whether LiraTek support can look at your shop's data to help you, and until which date. Support can only look, never change anything. Click **Switch off** to end it at once; LiraTek has to turn it on again before support can look another time.
 ![Settings, Support Access: "Support access on until Jan 5, 2027 · last used just now" with a red Switch off button](whats-new/1.36.0/support-access.png)
 
+### Rate LiraTek
+
+The bottom of the sidebar now has **★ Rate LiraTek** next to the version number: click it to leave LiraTek a Google review. Admins also see a small **Enjoying LiraTek?** card in the bottom corner once, a few seconds after a POS sale or a saved Checkpoint. **Leave a review** opens the review page, **Later** asks again in a week, and **Don't ask again** hides it for good.
+![Point of Sale after a sale: the "Enjoying LiraTek?" card in the bottom corner with Don't ask again, Later and Leave a review, and "Rate LiraTek" next to the version at the bottom of the sidebar](whats-new/1.36.0/review-prompt.png)
+
 ## ⚙️ Settings
 
 - Shop Config has two new switches, "Allow discount" and "Allow extra", both on by default. Turning one off removes that side (and the Waive button, for discounts) from every payment form, and the shop refuses a payment that still carries it.
@@ -109,3 +114,7 @@ On the web app, **Settings → Support Access** shows whether LiraTek support ca
 ## 🧮 Checkpoint
 
 - The Checkpoint window no longer crashes for shops with a Loto drawer.
+
+## 🧩 General
+
+- The sidebar's bottom row has a new "Rate LiraTek" link that opens LiraTek's Google review page. Admins see an "Enjoying LiraTek?" card once, after a POS sale or a saved Checkpoint, with Leave a review, Later (asks again in a week) and Don't ask again.

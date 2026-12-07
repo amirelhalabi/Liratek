@@ -44,6 +44,12 @@ jest.mock("@/features/kpi/components/MonthlyProgressNavLink", () => ({
   MonthlyProgressNavLink: () => null,
 }));
 
+// LIRA-414: the footer's "Rate LiraTek" link opens the review page.
+const mockOpenGoogleReview = jest.fn();
+jest.mock("@/features/reviewPrompt/useOpenGoogleReview", () => ({
+  useOpenGoogleReview: () => mockOpenGoogleReview,
+}));
+
 jest.mock("@/hooks/useShopName", () => ({
   useShopName: () => "Corner Tech",
 }));
@@ -86,5 +92,24 @@ describe("Sidebar — What's new reopen", () => {
     expect(
       screen.queryByRole("button", { name: /what's new/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("Sidebar — Rate LiraTek (LIRA-414)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockOpenGoogleReview.mockReset();
+  });
+
+  it("the footer link opens the Google review page", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: /rate liratek/i }));
+    expect(mockOpenGoogleReview).toHaveBeenCalledTimes(1);
+  });
+
+  it("collapsed, the link keeps its name but shows only the star", () => {
+    renderSidebar({ isCollapsed: true });
+    const link = screen.getByRole("button", { name: /rate liratek/i });
+    expect(link.textContent).toBe("");
   });
 });

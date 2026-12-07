@@ -44,6 +44,7 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useSidebarFavorites } from "@/shared/hooks/useSidebarFavorites";
 import { isRechargeModuleKey } from "@liratek/core";
 import { isElectron } from "@/api/backendApi";
+import { useOpenGoogleReview } from "@/features/reviewPrompt/useOpenGoogleReview";
 
 // Map Lucide icon names (stored in DB) to actual icon components
 const iconMap: Record<string, LucideIcon> = {
@@ -101,6 +102,8 @@ export default function Sidebar({
   const shopName = useShopName();
   const { flags } = useFeatureFlags();
   const { favorites, toggleFavorite, isFavorite } = useSidebarFavorites();
+  // LIRA-414 — "Rate LiraTek" in the footer (shop sidebar only).
+  const openGoogleReview = useOpenGoogleReview();
 
   const [holdingRoute, setHoldingRoute] = useState<string | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -244,6 +247,7 @@ export default function Sidebar({
       toggleSidebar={toggleSidebar}
       title={shopName}
       {...(onOpenWhatsNew ? { onOpenWhatsNew } : {})}
+      onRate={openGoogleReview}
     >
       {/* Pinned items */}
       {favoriteItems.map(renderNavItem)}

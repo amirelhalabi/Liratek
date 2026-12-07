@@ -17,7 +17,8 @@
     "adminActions": "Admin Actions",
     "addFavorite": "Add to favorites",
     "removeFavorite": "Remove from favorites",
-    "monthlyProgress": "Monthly progress"
+    "monthlyProgress": "Monthly progress",
+    "rateLiraTek": "Rate LiraTek"
   },
   "topBar": {
     "home": "Home",
@@ -91,5 +92,14 @@
     "loto": "Loto",
     "suppliers": "Suppliers",
     "vouchers": "Vouchers"
+  },
+  "reviewPrompt": {
+    "title": "Enjoying LiraTek?",
+    "body": "A quick Google review helps other shops find us. It takes a minute.",
+    "review": "Leave a review",
+    "later": "Later",
+    "neverAgain": "Don't ask again",
+    "close": "Close",
+    "openFailed": "The review page could not be opened. Allow pop-ups and try again."
   }
 }
