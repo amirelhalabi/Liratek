@@ -1,0 +1,83 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-test-tenant",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": [
+        "workspace",
+        "@liratek/frontend",
+        "dev:tenant"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "web-cornertech",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "TENANT_URL=https://cornertech.liratek.shop",
+        "yarn",
+        "workspace",
+        "@liratek/frontend",
+        "dev:tenant"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "cedar-backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && DATABASE_PATH=/private/tmp/claude-501/s/168368799531/scratchpad/cedar/cedar.db PORT=3201 HOST=127.0.0.1 CORS_ORIGIN=http://localhost:5175 APP_BASE_DOMAIN= JWT_SECRET=local-screenshot-secret-0123456789abcdef API_RATE_LIMIT_MAX=100000 API_USER_RATE_LIMIT_MAX=100000 API_IP_FLOOD_RATE_LIMIT_MAX=100000 AUTH_RATE_LIMIT_MAX=1000 npx tsx src/server.ts"
+      ],
+      "port": 3201
+    },
+    {
+      "name": "cedar-frontend",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_BACKEND_URL=http://127.0.0.1:3201",
+        "yarn",
+        "workspace",
+        "@liratek/frontend",
+        "dev",
+        "--port",
+        "5175",
+        "--strictPort"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/private/tmp/claude-501/s/168368799531/scratchpad/serve-landing.cjs"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "analytics-backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && DATABASE_PATH=/private/tmp/claude-501/s/774669536872/scratchpad/analytics-local/dev.db PORT=3202 HOST=127.0.0.1 CORS_ORIGIN=http://localhost:5177 APP_BASE_DOMAIN= PLATFORM_HEALTH_CHECKS=off npx tsx src/server.ts"
+      ],
+      "port": 3202
+    },
+    {
+      "name": "analytics-frontend",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_BACKEND_URL=http://127.0.0.1:3202",
+        "yarn",
+        "workspace",
+        "@liratek/frontend",
+        "dev",
+        "--port",
+        "5177",
+        "--strictPort"
+      ],
+      "port": 5177
+    }
+  ]
+}

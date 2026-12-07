@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/debug/omt-credit-21nov.html"
+        ],
+        "createdAt": "2026-11-29T17:13:30.257Z",
+        "reason": "Claude: scanner pairs dark-theme tokens with light-theme surfaces; same false positive as the earlier debug pages, each theme's own pairs pass"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/debug/omt-credit-21nov.html"
+        ],
+        "createdAt": "2026-11-29T17:13:45.407Z",
+        "reason": "Claude: the small ↺ badge and day circles copy the real calendar's sizes on purpose; padding there is intentional"
+      }
+    ]
+  }
+}
