@@ -3476,4 +3476,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v238 (LIRA-412) adds health_check_results, declared above.
     (238, 'health_check_results'),
     -- v239 (LIRA-412) adds health_check_results.sample_count / first_checked_at / value_min, declared above.
-    (239, 'health_check_results_rollups');
+    (239, 'health_check_results_rollups'),
+    -- v240 adds tenant_subscriptions.desktop_last_seen_at, declared above.
+    (240, 'desktop_last_seen');
