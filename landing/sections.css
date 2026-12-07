@@ -145,3 +145,66 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- FAQ: questions shop owners ask (also read by search engines and AI
+   assistants through the FAQPage data beside it) ---- */
+.faq {
+  padding: 64px 0;
+}
+
+.faq-wrap {
+  max-width: 820px;
+}
+
+.faq h2 {
+  margin-bottom: 20px;
+}
+
+.faq-list {
+  border-top: 1px solid var(--line);
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.faq-item[open] summary::after {
+  content: "\2212";
+}
+
+.faq-item summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.faq-item p {
+  margin: 0 0 18px;
+  max-width: 64ch;
+  color: var(--muted);
+  line-height: 1.6;
+}

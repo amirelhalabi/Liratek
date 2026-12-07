@@ -1,0 +1,23 @@
+# LiraTek
+
+> LiraTek is point of sale (POS) software built for phone shops in Lebanon. It keeps sales and stock, OMT and Whish money transfers, MTC and Alfa recharges, customer debts, repairs, warranties and the daily closing in one place, with prices, payments, change and drawers in US dollars (USD) and Lebanese lira (LBP) side by side.
+
+LiraTek runs as a desktop app on the shop's computer (Windows or Mac), which keeps working when the internet is down, and as a web app that opens in any browser at the shop's own address. Shop owners on the web app also get a phone app (iPhone and Android) to record Whish App and OMT App transfers and follow debts after closing.
+
+## Features
+
+- Dollars and lira together: prices, payments, change and drawers in USD and LBP; split a payment across both; currency exchange.
+- OMT and Whish: send and receive transfers with fees worked out; check the balance against OMT's statement.
+- MTC and Alfa: credit and days recharges, with what the shop owes each supplier kept up to date.
+- Customer debts: sell on credit, take repayments in either currency, see who owes what.
+- Sales and stock: fast checkout, barcodes, stock levels, phones tracked by IMEI.
+- Repairs: jobs from intake to pickup, with parts used and what the customer paid.
+- Warranty on any item: per category or at the till, printed on the receipt, searchable by customer, phone, receipt number or serial.
+- Drawer counts and daily closing, with profit from every part of the shop.
+
+## Links
+
+- [Website (English)](https://liratek.shop/)
+- [Website (Arabic)](https://liratek.shop/ar)
+- [Instagram](https://www.instagram.com/liratek/)
+- Contact: WhatsApp +961 81 077 357 for a demo and pricing.
