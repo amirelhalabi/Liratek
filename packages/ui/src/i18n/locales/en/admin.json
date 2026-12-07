@@ -8,8 +8,12 @@
       "openMenu": "Open menu",
       "closeMenu": "Close menu",
       "dashboard": "Dashboard",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "account": "My account"
     }
+  },
+  "account": {
+    "title": "My account"
   },
   "tenants": {
     "title": "Tenants",

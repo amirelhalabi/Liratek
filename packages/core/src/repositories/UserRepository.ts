@@ -554,6 +554,23 @@ export class UserRepository extends BaseRepository<UserEntity> {
   }
 
   /**
+   * Update the super admin's OWN password hash (platform realm only:
+   * `tenant_id IS NULL AND role = 'super_admin'`), so a platform user id can
+   * never write a shop user's row.
+   */
+  updatePlatformPassword(id: number, passwordHash: string): boolean {
+    try {
+      const query = `UPDATE ${this.tableName} SET password_hash = ?, has_password = 1 /* tenant-exempt: platform realm (super_admin, tenant_id NULL) changes its own password */ WHERE id = ? AND tenant_id IS NULL AND role = 'super_admin'`;
+      return this.execute(query, passwordHash, id).changes > 0;
+    } catch (error) {
+      throw new DatabaseError("Failed to update platform password", {
+        cause: error,
+        entityId: id,
+      });
+    }
+  }
+
+  /**
    * Update user's password hash. The ONE shared password writer (reset link,
    * admin Set Password, change password, set-initial), so it also marks the
    * user as having a password (v202, LIRA-291) in the same statement.

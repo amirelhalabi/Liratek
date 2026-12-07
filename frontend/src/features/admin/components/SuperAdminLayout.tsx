@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, LayoutDashboard, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  KeyRound,
+  LayoutDashboard,
+  type LucideIcon,
+} from "lucide-react";
 import {
   SidebarLink,
   SidebarShell,
@@ -17,11 +22,12 @@ interface SuperAdminLayoutProps {
  *  highlighted tab survives a reload or a bookmark (the URL drives it). */
 const ADMIN_TABS: readonly {
   to: string;
-  labelKey: "dashboard" | "analytics";
+  labelKey: "dashboard" | "analytics" | "account";
   icon: LucideIcon;
 }[] = [
   { to: "/admin/tenants", labelKey: "dashboard", icon: LayoutDashboard },
   { to: "/admin/analytics", labelKey: "analytics", icon: Activity },
+  { to: "/admin/account", labelKey: "account", icon: KeyRound },
 ];
 
 /**

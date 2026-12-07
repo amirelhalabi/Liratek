@@ -413,6 +413,23 @@ export class SessionRepository extends BaseRepository<SessionEntity> {
   }
 
   /**
+   * Sign out every OTHER session of a super admin (platform realm, sessions
+   * with `tenant_id IS NULL`), keeping the one making the call. Returns how
+   * many were signed out.
+   */
+  revokeOtherPlatformSessions(userId: number, keepToken: string): number {
+    try {
+      const query = `DELETE FROM ${this.tableName} /* tenant-exempt: platform realm (super_admin, tenant_id NULL) signs out its own other sessions */ WHERE user_id = ? AND tenant_id IS NULL AND token != ?`;
+      return this.execute(query, userId, keepToken).changes;
+    } catch (error) {
+      throw new DatabaseError("Failed to revoke platform sessions", {
+        cause: error,
+        entityId: userId,
+      });
+    }
+  }
+
+  /**
    * Delete ONE session by id, on behalf of a specific user.
    *
    * Scoped by id AND user_id AND tenant_id (all three, in one WHERE) — this

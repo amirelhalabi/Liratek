@@ -485,10 +485,14 @@ const changePasswordLimiter = rateLimit({
   },
 });
 
+// The super admin changes their own password here too (2026-12-07): same
+// rules, but on the platform row, with no shop and no notice email.
+const CHANGE_OWN_ROLES = [...SET_INITIAL_ROLES, "super_admin"];
+
 router.post(
   "/change",
   authenticateJWT,
-  requireRole(SET_INITIAL_ROLES),
+  requireRole(CHANGE_OWN_ROLES),
   (req: AuthRequest, res, next): void => {
     // Self-service only: a super admin acting as this user must never
     // change their password. Checked before the limiter and the body.
@@ -504,6 +508,39 @@ router.post(
     const tenantId = req.user?.tenantId;
     const userId = req.user?.userId;
     try {
+      if (req.user?.role === "super_admin" && tenantId === null && userId) {
+        const { currentPassword, newPassword } = req.body as {
+          currentPassword: string;
+          newPassword: string;
+        };
+        const changed = await runWithoutTenant(() =>
+          getAuthService().changePlatformPassword(
+            userId,
+            currentPassword,
+            newPassword,
+            { keepSessionToken: req.user?.sessionToken ?? null },
+          ),
+        );
+        const sessionsRevoked = changed.sessionsRevoked ?? 0;
+        getAuditService().logAdminAction({
+          actorUserId: userId,
+          actorUsername: req.user.username,
+          actorRole: req.user.role,
+          targetTenantId: null,
+          action: "update",
+          entityType: "user",
+          entityId: String(userId),
+          summary: "Changed own password",
+          metadata: { via: "change_own", sessions_revoked: sessionsRevoked },
+        });
+        res.locals[CHANGE_PASSWORD_OK] = true;
+        const result: ChangeOwnPasswordResult = {
+          sessionsRevoked,
+          noticeSent: false,
+        };
+        res.json(createSuccessResponse(result));
+        return;
+      }
       if (tenantId === null || tenantId === undefined || !userId) {
         res.json(refusal(PASSWORD_RESET_CODES.NOT_FOUND, "User not found"));
         return;

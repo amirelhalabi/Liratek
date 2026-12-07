@@ -548,24 +548,12 @@ export class AuthService {
     if (!user) {
       throw new AuthenticationError("User not found");
     }
-    if (!this.userRepo.hasPassword(userId)) {
-      throw new PasswordNotSetError();
-    }
-
-    // Verify current password
-    const isValid = verifyPassword(currentPassword, user.password_hash);
-    if (!isValid) {
-      throw new WrongPasswordError();
-    }
-
-    // Validate new password
-    const passwordValidation = validatePasswordComplexity(newPassword);
-    if (!passwordValidation.valid) {
-      throw new ValidationError(passwordValidation.errors.join(", "));
-    }
-
-    // Hash and update password
-    const newHash = await hashPassword(newPassword);
+    const newHash = await this.checkPasswordChange(
+      this.userRepo.hasPassword(userId),
+      user.password_hash,
+      currentPassword,
+      newPassword,
+    );
     const updated = this.userRepo.updatePassword(userId, newHash);
 
     if (!updated) {
@@ -577,6 +565,67 @@ export class AuthService {
       : 0;
 
     return { success: true, sessionsRevoked };
+  }
+
+  /**
+   * The super admin (platform realm, `tenant_id` NULL) changes their OWN
+   * password. Same rules and order as `changePassword`, but every read and
+   * write targets the platform row only, so a platform user id can never
+   * reach a shop user. Call inside `runWithoutTenant()`. No notice email:
+   * the platform account has no confirmed email of its own.
+   */
+  async changePlatformPassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+    options: ChangePasswordOptions = {},
+  ): Promise<ChangePasswordResult> {
+    const user = this.userRepo.findByIdGlobal(userId);
+    if (!user || user.tenant_id !== null || user.role !== "super_admin") {
+      throw new AuthenticationError("User not found");
+    }
+    // A platform account is always created with a password (it has no
+    // Google sign-in), so a stored hash is the "has a password" fact here.
+    const newHash = await this.checkPasswordChange(
+      Boolean(user.password_hash),
+      user.password_hash,
+      currentPassword,
+      newPassword,
+    );
+    if (!this.userRepo.updatePlatformPassword(userId, newHash)) {
+      throw new BusinessRuleError("Failed to update password");
+    }
+    const sessionsRevoked = options.keepSessionToken
+      ? this.sessionRepo.revokeOtherPlatformSessions(
+          userId,
+          options.keepSessionToken,
+        )
+      : 0;
+    return { success: true, sessionsRevoked };
+  }
+
+  /**
+   * The checks every own-password change makes, in order: the user HAS a
+   * password, the current one matches, the new one meets the ONE password
+   * rule. Returns the new hash.
+   */
+  private async checkPasswordChange(
+    hasPassword: boolean,
+    passwordHash: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<string> {
+    if (!hasPassword) {
+      throw new PasswordNotSetError();
+    }
+    if (!verifyPassword(currentPassword, passwordHash)) {
+      throw new WrongPasswordError();
+    }
+    const passwordValidation = validatePasswordComplexity(newPassword);
+    if (!passwordValidation.valid) {
+      throw new ValidationError(passwordValidation.errors.join(", "));
+    }
+    return hashPassword(newPassword);
   }
 
   /**

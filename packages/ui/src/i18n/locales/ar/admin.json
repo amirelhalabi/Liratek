@@ -8,8 +8,12 @@
       "openMenu": "فتح القائمة",
       "closeMenu": "إغلاق القائمة",
       "dashboard": "لوحة التحكم",
-      "analytics": "التحليلات"
+      "analytics": "التحليلات",
+      "account": "حسابي"
     }
+  },
+  "account": {
+    "title": "حسابي"
   },
   "tenants": {
     "title": "المحلات",

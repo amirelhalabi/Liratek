@@ -116,6 +116,9 @@ const Tenants = lazyWithReload(() => import("@/features/admin/pages/Tenants"));
 const AdminAnalytics = lazyWithReload(
   () => import("@/features/admin/pages/Analytics"),
 );
+const AdminAccount = lazyWithReload(
+  () => import("@/features/admin/pages/Account"),
+);
 import { ProfitsPasswordGate } from "@/features/profits/components/ProfitsPasswordGate";
 import MainLayout from "@/shared/components/layouts/MainLayout";
 import { SuperAdminLayout } from "@/features/admin/components/SuperAdminLayout";
@@ -520,6 +523,15 @@ function AppRoutes() {
           element={
             <SuperAdminRoute>
               <AdminAnalytics />
+            </SuperAdminRoute>
+          }
+        />
+        {/* The super admin's own password (2026-12-07). */}
+        <Route
+          path="/admin/account"
+          element={
+            <SuperAdminRoute>
+              <AdminAccount />
             </SuperAdminRoute>
           }
         />

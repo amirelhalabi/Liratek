@@ -43,7 +43,10 @@ jest.mock("../../middleware/auth.js", () => {
       res.status(401).json({ success: false, error: "No token provided" });
       return;
     }
-    const tenantId = Number(req.headers["x-test-tenant"] ?? 2);
+    // "null" = the platform realm (super_admin): like the real middleware,
+    // no tenant scope is entered at all.
+    const tenantHeader = req.headers["x-test-tenant"];
+    const tenantId = tenantHeader === "null" ? null : Number(tenantHeader ?? 2);
     (req as Request & { user?: unknown }).user = {
       userId: Number(req.headers["x-test-user"]),
       username: String(req.headers["x-test-username"] ?? "someone"),
@@ -56,6 +59,10 @@ jest.mock("../../middleware/auth.js", () => {
     };
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { runWithTenant } = require("@liratek/core");
+    if (tenantId === null) {
+      next();
+      return;
+    }
     runWithTenant(tenantId, () => next());
   };
   const requireRole =
@@ -346,6 +353,98 @@ describe("LIRA-293 POST /api/password-reset/change", () => {
       .get(String(user.id)) as
       | { summary: string; metadata: string }
       | undefined;
+    expect(row?.summary).toBe("Changed own password");
+    expect(row?.metadata ?? "").not.toContain(NEW);
+  });
+});
+
+// 2026-12-07 owner: the super admin (platform realm, no shop) had no way to
+// change its own password: the route allowed only shop roles and refused a
+// caller with no shop. Failing-first: run before the route changed (403).
+describe("POST /api/password-reset/change — super admin (no shop)", () => {
+  function freshSuperAdmin() {
+    nextUser += 1;
+    const username = `root_${nextUser}`;
+    const id = Number(
+      db
+        .prepare(
+          `INSERT INTO users (tenant_id, username, password_hash, role, is_active, has_password)
+           VALUES (NULL, ?, ?, 'super_admin', 1, 1)`,
+        )
+        .run(username, core.hashPassword(OLD)).lastInsertRowid,
+    );
+    const addSession = db.prepare(
+      `INSERT INTO sessions (tenant_id, user_id, token, device_type, expires_at) VALUES (NULL, ?, ?, 'web', '2099-01-01T00:00:00.000Z')`,
+    );
+    for (const t of ["current", "other1", "other2"])
+      addSession.run(id, `tok-${t}-${id}`);
+    return { id, username, current: `tok-current-${id}` };
+  }
+
+  function changeAsRoot(
+    user: { id: number; username: string; current: string },
+    input: { currentPassword: string; newPassword: string },
+  ) {
+    return request(app)
+      .post("/api/password-reset/change")
+      .set("x-test-role", "super_admin")
+      .set("x-test-tenant", "null")
+      .set("x-test-user", String(user.id))
+      .set("x-test-username", user.username)
+      .set("x-test-session", user.current)
+      .send(body(input));
+  }
+
+  it("changes the password, keeps THIS session and signs out the other ones", async () => {
+    const root = freshSuperAdmin();
+    const res = await changeAsRoot(root, {
+      currentPassword: OLD,
+      newPassword: NEW,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      success: true,
+      data: { sessionsRevoked: 2, noticeSent: false },
+    });
+    expect(core.verifyPassword(NEW, hashOf(root.id))).toBe(true);
+    expect(tokensOf(root.id)).toEqual([root.current]);
+  });
+
+  it("a wrong current password is refused: nothing changes", async () => {
+    const root = freshSuperAdmin();
+    const res = await changeAsRoot(root, {
+      currentPassword: "Not!theP4ss",
+      newPassword: NEW,
+    });
+    expect(res.body).toMatchObject({ success: false, code: "WRONG_PASSWORD" });
+    expect(core.verifyPassword(OLD, hashOf(root.id))).toBe(true);
+    expect(tokensOf(root.id)).toHaveLength(3);
+  });
+
+  it("never reaches a shop user with the same id space: only the platform row changes", async () => {
+    const shopUser = freshUser();
+    const before = hashOf(shopUser.id);
+    const res = await request(app)
+      .post("/api/password-reset/change")
+      .set("x-test-role", "super_admin")
+      .set("x-test-tenant", "null")
+      .set("x-test-user", String(shopUser.id))
+      .set("x-test-username", "root")
+      .set("x-test-session", shopUser.current)
+      .send(body({ currentPassword: OLD, newPassword: NEW }));
+    expect(res.body.success).toBe(false);
+    expect(hashOf(shopUser.id)).toBe(before);
+    expect(tokensOf(shopUser.id)).toHaveLength(3);
+  });
+
+  it("writes a platform audit entry, without the password", async () => {
+    const root = freshSuperAdmin();
+    await changeAsRoot(root, { currentPassword: OLD, newPassword: NEW });
+    const row = db
+      .prepare(
+        `SELECT summary, metadata FROM audit_log WHERE tenant_id IS NULL AND entity_type = 'user' AND entity_id = ? ORDER BY id DESC LIMIT 1`,
+      )
+      .get(String(root.id)) as { summary: string; metadata: string } | undefined;
     expect(row?.summary).toBe("Changed own password");
     expect(row?.metadata ?? "").not.toContain(NEW);
   });
