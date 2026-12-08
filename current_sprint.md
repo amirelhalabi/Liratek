@@ -9106,3 +9106,41 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 **Built:** `frontend/src/features/reviewPrompt/` (state, `useReviewPrompt`, `useOpenGoogleReview`, `ReviewPromptCard`), mounted in `MainLayout.tsx`; footer link in `SidebarShell.tsx` (shop sidebar only, not the superadmin panel; star only when collapsed). Layout mode "page view" has no sidebar, so there the card is the only way in. E2E fixtures mark the card answered so it never covers a test's buttons.
 
 **What users will notice:** The sidebar's bottom row now has "★ Rate LiraTek" next to the version, which opens LiraTek's Google review page. Admins also see an "Enjoying LiraTek?" card in the bottom corner once, after saving a Checkpoint or finishing a POS sale, with Leave a review, Later and Don't ask again.
+
+## LIRA-415: LiraTek app in ChatGPT (read-only) — MEDIUM — BUILT 2026-12-08 (on main, 74c44da1)
+
+**Why (owner 2026-12-07):** The owner wants LiraTek listed in ChatGPT's Plugins directory, next to Gmail, GitHub and Stripe. Shops could ask "how much did I sell today?" or "who owes me money?" from ChatGPT, and the directory is a new place where shops find LiraTek. OpenAI lists only apps built to its standard (an MCP server with OAuth sign-in) that pass its review. The owner explainer is the "LiraTek in ChatGPT" artifact.
+
+**Spec:** `specs/415-chatgpt-app/spec.md`. Version 1 is read-only:
+- Questions: sales for a day, client debts, what the shop owes OMT, Whish and suppliers, and low stock.
+- Sign-in: each shop admin connects once with their own LiraTek sign-in.
+- Control: Settings shows the connection, a Disconnect button and recent calls.
+- Web shops only.
+- Built on the LIRA-411 read-only guard and deny list.
+
+**Decisions (owner 2026-12-07):** shop admins only; all four questions in version 1; free for every web shop.
+
+**Plan (2026-12-08):** `specs/415-chatgpt-app/plan.md` plus research, data model, contracts and quickstart.
+- `api.liratek.shop` gets `/mcp` with 5 read-only tools and a small OAuth 2.1 server. The sign-in asks for shop address, username and password, admins only, then a consent screen.
+- Tokens are opaque `ltc_`/`ltr_` strings, hashed in 5 new platform.db tables (migration v241). A test proves they never work on `/api/*`.
+- "Today" is the Beirut day unless a `day` is given (rule 27).
+- OpenAI's guidelines are now read. They forced spec changes: a password-only reviewer account, 5+3 test cases, a demo video, terms and support links, no profit or upgrade wording, and client names disclosed in the privacy policy.
+- They also ban money transfers through ChatGPT, so a later write version can never send OMT or Whish.
+- First task: check that the MCP library installs cleanly in the backend (it wants Express 5). If not, a small hand-written handler replaces it.
+
+**Tasks (2026-12-08):** `specs/415-chatgpt-app/tasks.md`, 64 tasks.
+- MVP = Setup + Foundational + US1 connect + US2 sales + US3 debts + US6 Settings/Disconnect, behind `CHATGPT_APP_ENABLED`.
+- Guard tests come first: token separation, read-only snapshots, the Beirut day, and refresh-token reuse.
+- Not built.
+
+**Build (2026-12-08):** all user stories built in the worktree; tasks.md ticks and `specs/415-chatgpt-app/PROGRESS.md` hold the detail.
+- Tools: `get_shop_profile`, `get_sales_summary`, `list_debtors`, `get_amounts_owed`, `list_low_stock`, all read-only with explicit hints. Figures matched the web pages on real local runs (Transactions Summary, Debts, Suppliers balances, inventory low stock), including the Beirut day boundary.
+- Settings › People › ChatGPT (web only, hidden while the switch is off): connections, Disconnect, "Ended in the last 30 days", Recent questions.
+- Disconnect, admin demotion/deactivation and shop suspension end connections; the next ChatGPT call gets 401.
+- Guard tests were seen failing first and recorded in PROGRESS.md, except where it says "not proven failing-first".
+- Privacy page section (en + ar), reviewer-account steps in OPERATIONS.md, listing text, logos.
+- Live screenshots: `specs/415-chatgpt-app/screens/live/`.
+- Deviations: listed in PROGRESS.md (connection_id on auth codes, invalid_target, token limiter 120/min, raw tool name translated on screen, and others).
+- Open: deleting a shop leaves connections marked active (access still refused); a refused call after Disconnect is not listed (keys already deleted); dashboard low-stock count includes deleted/virtual products (pre-existing).
+
+**What users will notice (once built):** Shop admins can add LiraTek in ChatGPT, sign in once, and ask about their sales, debts, balances and low stock. Settings shows that ChatGPT is connected, with a Disconnect button and a list of what it asked.
