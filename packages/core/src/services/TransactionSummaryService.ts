@@ -151,17 +151,39 @@ export class TransactionSummaryService {
       );
     }
 
-    const counted = raw.filter(
-      (r) =>
-        isTransactionListRowVisible(r, options) &&
-        !isSummaryReversalRow(r) &&
-        (input.include_refunded || !isSummaryRefundedOriginal(r)),
+    const originals = raw.filter(
+      (r) => isTransactionListRowVisible(r, options) && !isSummaryReversalRow(r),
     );
+    const counted = input.include_refunded
+      ? originals
+      : originals.filter((r) => !isSummaryRefundedOriginal(r));
 
-    if (input.group_by === "product" || input.group_by === "category") {
-      return this._byProduct(input, counted, truncated);
+    const result =
+      input.group_by === "product" || input.group_by === "category"
+        ? this._byProduct(input, counted, truncated)
+        : this._byRow(input, counted, truncated);
+    if (!input.include_refunded) {
+      result.refunded = this._refundedLeftOut(originals);
     }
-    return this._byRow(input, counted, truncated);
+    return result;
+  }
+
+  /** LIRA-415 — the refunded originals left out, at their stored amounts
+   *  (what the ChatGPT sales answer reports as refunds; never in a total). */
+  private _refundedLeftOut(
+    originals: Row[],
+  ): NonNullable<TransactionSummaryResult["refunded"]> {
+    let count = 0;
+    let usd = 0;
+    let lbp = 0;
+    for (const r of originals) {
+      if (!isSummaryRefundedOriginal(r)) continue;
+      count += 1;
+      if (SUMMARY_COUNT_ONLY_TYPES.has(r.type)) continue;
+      usd += r.amount_usd ?? 0;
+      lbp += r.amount_lbp ?? 0;
+    }
+    return { count, volume_usd: round2(usd), volume_lbp: round2(lbp) };
   }
 
   /**

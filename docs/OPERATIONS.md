@@ -199,7 +199,8 @@ literal `--` to flyctl and fails.
 Groups: `JWT_SECRET`/`DATABASE_KEY` · `APP_BASE_DOMAIN`/`SUPER_ADMIN_*` ·
 `EMAIL_*`/`SMTP_*`/`SIGNUP_INVITE_BASE_URL` (invite emails) · `TURNSTILE_*`
 (self-serve sign-up) · `CLOUDFLARE_*`/`VERCEL_*` (tenant subdomains) ·
-`LITESTREAM_*` (backups).
+`LITESTREAM_*` (backups) · `CHATGPT_APP_ENABLED`/`MCP_PUBLIC_URL`/`OAUTH_ISSUER`/
+`OPENAI_APPS_CHALLENGE` (LiraTek in ChatGPT, below).
 
 `DATABASE_KEY` **encrypts nothing** — stock `better-sqlite3` ignores
 `PRAGMA key`. It exists to satisfy `validateProductionEnv()`. At-rest cover is
@@ -414,6 +415,46 @@ var without having run the split doesn't take every shop down silently:
   shape predates this check and can't be trusted). Tenants mid-provision
   (`provisioning`) and stray files with no matching tenant row (orphans) are
   logged as warnings only, never a failure.
+
+## LiraTek in ChatGPT (LIRA-415)
+
+`https://api.liratek.shop` serves a read-only MCP endpoint (`/mcp`) and a small OAuth server (`/oauth/*`,
+`/.well-known/oauth-*`) for ChatGPT. It is **off by default**: while `CHATGPT_APP_ENABLED` is unset (or anything
+but `true`/`1`), those routes answer 404. Nothing is added to the desktop build.
+
+| Secret | Default | What it is |
+|---|---|---|
+| `CHATGPT_APP_ENABLED` | off | The switch. |
+| `MCP_PUBLIC_URL` | `https://api.liratek.shop/mcp` | The URL ChatGPT connects to; every grant must name it. |
+| `OAUTH_ISSUER` | `https://api.liratek.shop` | The issuer added to every authorization response. |
+| `OPENAI_APPS_CHALLENGE` | unset | OpenAI's domain token, served at `/.well-known/openai-apps-challenge`; 404 while unset. |
+
+**Owner steps (Claude cannot do these):**
+
+1. Set the challenge token OpenAI shows at submission: `yarn api secrets set OPENAI_APPS_CHALLENGE=<token>`.
+   Check it with `curl https://api.liratek.shop/.well-known/openai-apps-challenge`.
+2. Turn the feature on: `yarn api secrets set CHATGPT_APP_ENABLED=true` (restarts the API). Turn it off the same
+   way with `false`; every ChatGPT route then 404s on the next request.
+3. Developer Mode test: in ChatGPT open Plugins → + → "Add custom MCP server", enter
+   `https://api.liratek.shop/mcp`, choose OAuth, accept the warning, "Create as a plugin", then sign in to a
+   **test** shop as its admin and press Allow. Start a new chat and pick the plugin with @. After any change to the
+   tools or sign-in, press "Refresh" and start a new chat.
+
+**Reviewer account (for OpenAI's review).** OpenAI's reviewers need a sign-in that works with a password alone
+(no codes, no Google, no extra step).
+
+1. On the **Test shop**, open Settings › Users and add one admin user only for the review, e.g. `chatgpt-review`.
+   It must be an admin: only admins can connect ChatGPT.
+2. The owner chooses the password and types it straight into the OpenAI submission form. It is never written in
+   the repo, in a spec, or in a chat with Claude.
+3. Keep the Test shop's sample data as it is while the review runs: the expected answers in
+   `specs/415-chatgpt-app/contracts/review-cases.md` are read from it.
+4. **Switching it off:** in Settings › Users, deactivate the user, or change its role to staff. Either one ends its
+   ChatGPT connections at once (its tokens are deleted and the next ChatGPT call is refused). Do this once the app is
+   approved, and turn the user back on only for a later review.
+
+Tokens are stored only as sha256 in platform.db. Expired access tokens, call records older than 90 days and
+connections idle for 90 days are cleared by the hourly auth-cleanup sweep.
 
 ## Phone app (LIRA-289)
 

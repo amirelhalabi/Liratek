@@ -349,6 +349,15 @@ export default defineConfig({
         // pause) and let a shop copy go stale after 1 s.
         OFFLINE_MERGE_GATHER_MS: "0",
         OFFLINE_SNAPSHOT_TTL_MS: "1000",
+        // LIRA-415 (lira-web-114): the ChatGPT app — /mcp, /oauth/* and the
+        // Settings › People › ChatGPT tab. Additive: off, those paths 404 and
+        // the tab is hidden; on, nothing else changes. Issuer and resource
+        // pinned to THIS backend (dotenv-leak reason as above), so the 302's
+        // `iss` and the 401's `resource_metadata` point at the test server
+        // instead of production.
+        CHATGPT_APP_ENABLED: "true",
+        MCP_PUBLIC_URL: `http://127.0.0.1:${BACKEND_PORT}/mcp`,
+        OAUTH_ISSUER: `http://127.0.0.1:${BACKEND_PORT}`,
         LOG_LEVEL: "warn",
       },
     },

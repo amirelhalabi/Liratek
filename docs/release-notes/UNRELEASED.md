@@ -71,10 +71,16 @@ On the web app, **Settings → Support Access** shows whether LiraTek support ca
 The bottom of the sidebar now has **★ Rate LiraTek** next to the version number: click it to leave LiraTek a Google review. Admins also see a small **Enjoying LiraTek?** card in the bottom corner once, a few seconds after a POS sale or a saved Checkpoint. **Leave a review** opens the review page, **Later** asks again in a week, and **Don't ask again** hides it for good.
 ![Point of Sale after a sale: the "Enjoying LiraTek?" card in the bottom corner with Don't ask again, Later and Leave a review, and "Rate LiraTek" next to the version at the bottom of the sidebar](whats-new/1.36.0/review-prompt.png)
 
+### LiraTek in ChatGPT
+
+On the web app, a shop admin can now connect the shop to ChatGPT and ask about it in a chat: a day's sales, who owes the shop money, what the shop owes OMT, Whish and suppliers, and which products are running low. ChatGPT can only read, never sell, pay or change anything. **Settings → ChatGPT** shows who connected and when it was last used, lists the recent questions ChatGPT asked, and has a **Disconnect** button that ends it at once (once LiraTek is listed in ChatGPT).
+![Settings, ChatGPT: one connection "Connected by admin · Last used just now" with a red Disconnect button, and Recent questions listing Debts and Sales, both Answered](whats-new/1.36.0/chatgpt-connection.png)
+
 ## ⚙️ Settings
 
 - Shop Config has two new switches, "Allow discount" and "Allow extra", both on by default. Turning one off removes that side (and the Waive button, for discounts) from every payment form, and the shop refuses a payment that still carries it.
 - Web app: Settings → Support Access shows whether LiraTek support can read your shop's data and until when, and admins can switch it off at any time.
+- Web app: new Settings → ChatGPT tab for admins. Connect LiraTek to ChatGPT to ask about sales, debts, amounts owed and low stock (read only), see the recent questions, and disconnect at any time (once LiraTek is listed in ChatGPT).
 
 ## 💳 Debts
 

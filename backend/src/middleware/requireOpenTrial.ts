@@ -108,6 +108,11 @@ export const TRIAL_ENDED_ALLOWED_WRITES: readonly AllowedWrite[] = [
     reason: "switches LiraTek support access off (removes access, LIRA-411)",
   },
   {
+    method: "POST",
+    path: /^\/api\/chatgpt-connections\/\d+\/disconnect\/?$/,
+    reason: "disconnects ChatGPT from the shop (removes access, LIRA-415)",
+  },
+  {
     method: "PUT",
     path: /^\/api\/users\/\d+\/active\/?$/,
     reason:

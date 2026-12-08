@@ -15707,6 +15707,106 @@ DROP TABLE IF EXISTS omt_owed_shares;`);
       }
     },
   },
+  {
+    version: 241,
+    name: "chatgpt_app",
+    description:
+      "LIRA-415: LiraTek in ChatGPT. Adds the OAuth/MCP tables: " +
+      "oauth_clients (dynamic client registration, chatgpt.com redirects " +
+      "only), oauth_auth_codes (single-use, 60 s, sha256 only), " +
+      "chatgpt_connections (one approved connection per row; status and " +
+      "ended_reason CHECKed; current and previous refresh-token hashes), " +
+      "chatgpt_access_tokens (sha256 of ltc_ tokens, 1 hour) and " +
+      "chatgpt_calls (one row per tool call, never names or prompt text, " +
+      "kept 90 days). PLATFORM-level like support_keys: shops are named by " +
+      "target_tenant_id and the split keeps the rows only in platform.db " +
+      "(PLATFORM_ONLY_TABLES). Seeds nothing.",
+    type: "typescript" as const,
+    up(db: Database.Database) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS oauth_clients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_id TEXT NOT NULL UNIQUE,
+            client_name TEXT NOT NULL DEFAULT '' CHECK (length(client_name) <= 100),
+            redirect_uris_json TEXT NOT NULL,
+            last_used_at TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS oauth_auth_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code_hash TEXT NOT NULL UNIQUE,
+            client_id TEXT NOT NULL,
+            target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL,
+            redirect_uri TEXT NOT NULL,
+            code_challenge TEXT NOT NULL,
+            resource TEXT NOT NULL,
+            consent_locale TEXT NOT NULL CHECK (consent_locale IN ('en', 'ar')),
+            expires_at TEXT NOT NULL,
+            used_at TEXT,
+            connection_id INTEGER,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS chatgpt_connections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL,
+            user_display_name TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('active', 'disconnected', 'ended', 'expired')),
+            ended_reason TEXT CHECK (ended_reason IS NULL OR ended_reason IN ('shop_disconnected', 'chatgpt_revoked', 'admin_removed', 'shop_inactive', 'idle_90_days', 'code_reused')),
+            ended_at TEXT,
+            ended_by_user_id INTEGER,
+            consent_locale TEXT NOT NULL CHECK (consent_locale IN ('en', 'ar')),
+            consented_at TEXT NOT NULL,
+            last_used_at TEXT,
+            refresh_token_hash TEXT UNIQUE,
+            refresh_previous_hash TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_chatgpt_connections_tenant_status
+            ON chatgpt_connections(target_tenant_id, status);
+        CREATE INDEX IF NOT EXISTS idx_chatgpt_connections_refresh_previous
+            ON chatgpt_connections(refresh_previous_hash);
+        CREATE TABLE IF NOT EXISTS chatgpt_access_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            connection_id INTEGER NOT NULL REFERENCES chatgpt_connections(id) ON DELETE CASCADE,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_chatgpt_access_tokens_connection
+            ON chatgpt_access_tokens(connection_id);
+        CREATE TABLE IF NOT EXISTS chatgpt_calls (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            connection_id INTEGER,
+            target_tenant_id INTEGER,
+            tool TEXT NOT NULL,
+            subject TEXT,
+            outcome TEXT NOT NULL CHECK (outcome IN ('answered', 'refused', 'failed')),
+            reason TEXT,
+            duration_ms INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_chatgpt_calls_tenant
+            ON chatgpt_calls(target_tenant_id, created_at DESC);
+      `);
+    },
+    down(db: Database.Database) {
+      db.exec(`
+        DROP TABLE IF EXISTS chatgpt_calls;
+        DROP TABLE IF EXISTS chatgpt_access_tokens;
+        DROP TABLE IF EXISTS chatgpt_connections;
+        DROP TABLE IF EXISTS oauth_auth_codes;
+        DROP TABLE IF EXISTS oauth_clients;
+      `);
+    },
+  },
 ];
 
 /** v239 — whether v238's health_check_results table is present. */

@@ -20,3 +20,4 @@ export * from "./tenderRateBand.js";
 export * from "./paidViaDrawer.js";
 export * from "./paidViaAccount.js";
 export * from "./paidViaVoucher.js";
+export * from "./supplierBalanceDirection.js";

@@ -1115,3 +1115,7 @@ export type {
   SummarySaleLine,
   SummaryReversalRow,
 } from "./TransactionSummaryRepository.js";
+
+// LIRA-415 LiraTek in ChatGPT — platform-only OAuth/MCP tables (server-only;
+// this barrel is exported from index.ts only, never browser.ts).
+export * from "./ChatGptConnectionRepository.js";

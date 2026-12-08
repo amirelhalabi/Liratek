@@ -64,6 +64,8 @@ import {
 import { validateQuery, validateRequest } from "../middleware/validation.js";
 import { clientIp } from "../middleware/clientIp.js";
 import { logger } from "../server.js";
+// LIRA-415 T045: suspending / archiving a shop ends its ChatGPT connections.
+import { chatgptConnectionService } from "../mcp/auth.js";
 import {
   provisionTenantDomain,
   deprovisionTenantDomain,
@@ -421,6 +423,18 @@ router.patch(
             ),
           );
         return;
+      }
+
+      // LIRA-415 T045: a shop that is no longer active ends its ChatGPT
+      // connections now, not on ChatGPT's next call (the per-call re-check
+      // stays the backstop). Owner decision 2026-12-08: reactivation revives
+      // nothing; the admin connects again. Never fails the status change.
+      if (tenant.status === "suspended" || tenant.status === "archived") {
+        try {
+          chatgptConnectionService().endForTenant(id, "shop_inactive");
+        } catch (error) {
+          logger.error({ error, tenantId: id }, "ending ChatGPT connections failed");
+        }
       }
 
       // No IPC precedent — new vocabulary per the ticket: action=update,

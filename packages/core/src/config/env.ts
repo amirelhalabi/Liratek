@@ -165,6 +165,21 @@ const envSchema = z
     // Technical retries of one event before it is refused to review.
     OFFLINE_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
 
+    // ── LiraTek in ChatGPT (LIRA-415) ─────────────────────────────────
+    // All optional. The feature is OFF unless CHATGPT_APP_ENABLED is
+    // "true"/"1": then /mcp, /oauth/* and the ChatGPT /.well-known routes
+    // answer; otherwise they 404. Parsed like SIGNUP_SELF_SERVE_ENABLED
+    // (a typo can never switch it on).
+    // Plain strings, not .url(): a typo here must never stop the API from
+    // booting. getChatGptAppConfig() checks each and falls back to the
+    // default when it is not an http(s) URL.
+    MCP_PUBLIC_URL: z.string().default("https://api.liratek.shop/mcp"),
+    OAUTH_ISSUER: z.string().default("https://api.liratek.shop"),
+    // The domain-verification token OpenAI gives at submission; served at
+    // /.well-known/openai-apps-challenge. Unset = that route 404s.
+    OPENAI_APPS_CHALLENGE: z.string().optional(),
+    CHATGPT_APP_ENABLED: z.boolean().default(false),
+
     // Electron-specific (only needed when running electron app)
     ELECTRON_RENDERER_URL: z.string().url().optional(),
 
@@ -290,6 +305,10 @@ function parseEnv(): EnvConfig {
       process.env.OFFLINE_SKEW_CORRECT_MS,
     ),
     OFFLINE_MAX_ATTEMPTS: emptyToUndefined(process.env.OFFLINE_MAX_ATTEMPTS),
+    MCP_PUBLIC_URL: emptyToUndefined(process.env.MCP_PUBLIC_URL),
+    OAUTH_ISSUER: emptyToUndefined(process.env.OAUTH_ISSUER),
+    OPENAI_APPS_CHALLENGE: emptyToUndefined(process.env.OPENAI_APPS_CHALLENGE),
+    CHATGPT_APP_ENABLED: parseBooleanFlag(process.env.CHATGPT_APP_ENABLED),
     ELECTRON_RENDERER_URL: process.env.ELECTRON_RENDERER_URL,
     DASHSCOPE_API_KEY: process.env.DASHSCOPE_API_KEY,
     QWEN_ASR_MODEL: process.env.QWEN_ASR_MODEL,
@@ -415,6 +434,69 @@ export function getOfflineSkewCorrectMs(): number {
 /** Technical attempts before an event is refused to review. Default 5. */
 export function getOfflineMaxAttempts(): number {
   return offlineKnob("OFFLINE_MAX_ATTEMPTS", 1);
+}
+
+// =============================================================================
+// LiraTek in ChatGPT (LIRA-415) — read at request time
+// =============================================================================
+
+export interface ChatGptAppConfig {
+  /** CHATGPT_APP_ENABLED — false means /mcp, /oauth/* and the ChatGPT
+   *  /.well-known routes answer 404. */
+  enabled: boolean;
+  /** The MCP resource URL (the `resource` every grant must name). */
+  mcpPublicUrl: string;
+  /** The authorization server's issuer (no trailing slash). */
+  oauthIssuer: string;
+  /** OpenAI's domain challenge token, or null when unset. */
+  appsChallenge: string | null;
+}
+
+const DEFAULT_MCP_PUBLIC_URL = "https://api.liratek.shop/mcp";
+const DEFAULT_OAUTH_ISSUER = "https://api.liratek.shop";
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The ChatGPT app settings. Like the offline knobs, a value set in
+ * `process.env` after module load (tests, the e2e backend) still wins, so
+ * the on/off switch can be flipped without a restart; a malformed URL falls
+ * back to the parsed one instead of throwing.
+ */
+export function getChatGptAppConfig(): ChatGptAppConfig {
+  const live =
+    typeof process !== "undefined" && process.env ? process.env : undefined;
+  const raw = (name: string): string | undefined =>
+    live ? emptyToUndefined(live[name]) : undefined;
+  const enabledRaw = live ? live.CHATGPT_APP_ENABLED : undefined;
+  const mcp = raw("MCP_PUBLIC_URL");
+  const issuer = raw("OAUTH_ISSUER");
+  return {
+    enabled:
+      enabledRaw !== undefined
+        ? parseBooleanFlag(enabledRaw)
+        : env.CHATGPT_APP_ENABLED,
+    mcpPublicUrl:
+      mcp && isHttpUrl(mcp)
+        ? mcp
+        : isHttpUrl(env.MCP_PUBLIC_URL)
+          ? env.MCP_PUBLIC_URL
+          : DEFAULT_MCP_PUBLIC_URL,
+    oauthIssuer: (issuer && isHttpUrl(issuer)
+      ? issuer
+      : isHttpUrl(env.OAUTH_ISSUER)
+        ? env.OAUTH_ISSUER
+        : DEFAULT_OAUTH_ISSUER
+    ).replace(/\/+$/, ""),
+    appsChallenge: raw("OPENAI_APPS_CHALLENGE") ?? env.OPENAI_APPS_CHALLENGE ?? null,
+  };
 }
 
 /**

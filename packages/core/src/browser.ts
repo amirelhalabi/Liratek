@@ -614,3 +614,19 @@ export type {
 export * from "./constants/platformHealth.js";
 export * from "./constants/healthAlerts.js";
 export * from "./constants/platformCosts.js";
+// LIRA-415 — LiraTek in ChatGPT: the connection/call shapes for the shop's
+// Settings tab. Type-only (erased): the repository and service use Node
+// `crypto` and the database and are never bundled (rule 29). The tool
+// schemas arrive through the validators barrel above.
+export type {
+  ChatGptCallOutcome,
+  ChatGptCallRow,
+  ChatGptConnectionRow,
+  ChatGptConnectionStatus,
+  ChatGptEndedReason,
+  ChatGptLocale,
+} from "./repositories/ChatGptConnectionRepository.js";
+export type {
+  ChatGptCallReason,
+  ChatGptVerifyRefusal,
+} from "./services/ChatGptConnectionService.js";

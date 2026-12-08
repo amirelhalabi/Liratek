@@ -277,7 +277,8 @@
     "license": "Licence",
     "backup": "Backup",
     "reset": "Reset Data",
-    "supportAccess": "Support Access"
+    "supportAccess": "Support Access",
+    "chatgpt": "ChatGPT"
   },
   "groups": {
     "shop": "Shop",
@@ -297,7 +298,8 @@
     "mobileServices": "The recharge cards, bundles and services you sell, with their cost and selling price.",
     "backup": "Download a copy of your shop's data, or put the shop back as it was at an earlier time.",
     "reset": "Clear all sales and records to start again with an empty shop. Your setup is kept.",
-    "supportAccess": "Whether LiraTek support can read your shop's data to help you. Support can only look, never change anything."
+    "supportAccess": "Whether LiraTek support can read your shop's data to help you. Support can only look, never change anything.",
+    "chatgpt": "Shop admins can ask ChatGPT about sales, debts and stock. ChatGPT can only read your shop, never change anything."
   },
   "google": {
     "result": {
@@ -882,6 +884,68 @@
       "minutes": "{{n}} min ago",
       "hours": "{{n}} h ago",
       "days": "{{n}} days ago"
+    }
+  },
+  "chatgpt": {
+    "connectedBy": "Connected by {{name}}",
+    "connectedByHint": "The admin who connected it, as named at that time",
+    "connectedOn": "Connected on {{date}}",
+    "lastUsed": "Last used {{when}}",
+    "notUsed": "Not used yet",
+    "status": {
+      "active": "Connected",
+      "disconnected": "Disconnected",
+      "ended": "Ended",
+      "expired": "Expired (not used for 90 days)"
+    },
+    "endedOn": "{{status}} on {{date}}",
+    "recentlyEnded": "Ended in the last 30 days",
+    "notConnected": "ChatGPT is not connected",
+    "howToConnect": "To connect, open ChatGPT, search for LiraTek in Plugins, press +, and sign in as a shop admin.",
+    "disconnect": "Disconnect",
+    "disconnecting": "Disconnecting…",
+    "confirmTitle": "Disconnect ChatGPT?",
+    "confirmBody": "ChatGPT stops reading your shop right away. To use it again, an admin connects it again from ChatGPT.",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "loadFailed": "Could not load ChatGPT connections",
+    "disconnectFailed": "Could not disconnect ChatGPT",
+    "age": {
+      "now": "just now",
+      "minutes": "{{n}} min ago",
+      "hours": "{{n}} h ago",
+      "days": "{{n}} days ago"
+    },
+    "calls": {
+      "title": "Recent questions",
+      "intro": "The last 100 questions ChatGPT asked about your shop, newest first.",
+      "loading": "Loading recent questions…",
+      "loadFailed": "Could not load recent questions",
+      "empty": "No questions yet",
+      "noTool": "—",
+      "client": "client #{{id}}",
+      "tool": {
+        "get_sales_summary": "Sales",
+        "list_debtors": "Debts",
+        "get_amounts_owed": "Amounts owed",
+        "list_low_stock": "Low stock",
+        "get_shop_profile": "Shop profile"
+      },
+      "outcome": {
+        "answered": "Answered",
+        "refused": "Refused",
+        "failed": "Failed"
+      },
+      "reason": {
+        "invalid_token": "The connection was no longer valid",
+        "shop_inactive": "The shop is not active",
+        "not_admin": "The person who connected is no longer an admin",
+        "idle_expired": "The connection was not used for 90 days",
+        "rate_limited": "Too many questions in one minute",
+        "bad_input": "ChatGPT asked in a way LiraTek does not understand",
+        "failed_internal": "LiraTek was not available",
+        "other": "Not answered"
+      }
     }
   }
 }

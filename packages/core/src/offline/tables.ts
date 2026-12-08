@@ -36,6 +36,12 @@ export const MAP_EXCLUDED_TABLES: readonly string[] = [
   "support_key_calls",
   // LIRA-412: platform-only superadmin health results (no tenant_id).
   "health_check_results",
+  // LIRA-415: platform-only ChatGPT OAuth/connection tables (no tenant_id).
+  "oauth_clients",
+  "oauth_auth_codes",
+  "chatgpt_connections",
+  "chatgpt_access_tokens",
+  "chatgpt_calls",
 ];
 
 /** Every id-range table whose rows the manifest cross-checks (N5). */

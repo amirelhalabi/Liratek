@@ -281,7 +281,8 @@
     "license": "الترخيص",
     "backup": "النسخ الاحتياطي",
     "reset": "مسح البيانات",
-    "supportAccess": "وصول الدعم"
+    "supportAccess": "وصول الدعم",
+    "chatgpt": "ChatGPT"
   },
   "groups": {
     "shop": "المتجر",
@@ -301,7 +302,8 @@
     "mobileServices": "بطاقات التعبئة والباقات والخدمات التي تبيعها، مع سعر الكلفة وسعر البيع.",
     "backup": "نزّل نسخة من بيانات محلك، أو أعد المحل كما كان في وقت سابق.",
     "reset": "امسح كل المبيعات والسجلات لتبدأ من جديد بمحل فارغ. تبقى إعداداتك كما هي.",
-    "supportAccess": "هل يمكن لدعم LiraTek قراءة بيانات محلك لمساعدتك. الدعم يطّلع فقط، ولا يغيّر شيئاً."
+    "supportAccess": "هل يمكن لدعم LiraTek قراءة بيانات محلك لمساعدتك. الدعم يطّلع فقط، ولا يغيّر شيئاً.",
+    "chatgpt": "يمكن لمسؤولي المحل سؤال ChatGPT عن المبيعات والديون والمخزون. ChatGPT يقرأ فقط، ولا يغيّر شيئاً في محلك."
   },
   "google": {
     "result": {
@@ -894,6 +896,68 @@
       "minutes": "قبل {{n}} دقيقة",
       "hours": "قبل {{n}} ساعة",
       "days": "قبل {{n}} يوم"
+    }
+  },
+  "chatgpt": {
+    "connectedBy": "ربطه {{name}}",
+    "connectedByHint": "المسؤول الذي ربطه، بالاسم الذي كان له وقتها",
+    "connectedOn": "رُبط في {{date}}",
+    "lastUsed": "آخر استخدام {{when}}",
+    "notUsed": "لم يُستخدم بعد",
+    "status": {
+      "active": "مربوط",
+      "disconnected": "مفصول",
+      "ended": "منتهٍ",
+      "expired": "منتهي الصلاحية (لم يُستخدم منذ 90 يوماً)"
+    },
+    "endedOn": "{{status}} في {{date}}",
+    "recentlyEnded": "انتهى خلال آخر 30 يوماً",
+    "notConnected": "ChatGPT غير مربوط",
+    "howToConnect": "للربط، افتح ChatGPT، وابحث عن LiraTek في الإضافات (Plugins)، واضغط +، وسجّل الدخول كمسؤول المحل.",
+    "disconnect": "فصل",
+    "disconnecting": "جارٍ الفصل…",
+    "confirmTitle": "فصل ChatGPT؟",
+    "confirmBody": "يتوقف ChatGPT عن قراءة محلك فوراً. لاستخدامه مجدداً، يربطه أحد المسؤولين من ChatGPT من جديد.",
+    "cancel": "إلغاء",
+    "loading": "جارٍ التحميل…",
+    "loadFailed": "تعذّر تحميل ارتباطات ChatGPT",
+    "disconnectFailed": "تعذّر فصل ChatGPT",
+    "age": {
+      "now": "الآن",
+      "minutes": "قبل {{n}} دقيقة",
+      "hours": "قبل {{n}} ساعة",
+      "days": "قبل {{n}} يوم"
+    },
+    "calls": {
+      "title": "الأسئلة الأخيرة",
+      "intro": "آخر 100 سؤال طرحه ChatGPT عن محلك، الأحدث أولاً.",
+      "loading": "جارٍ تحميل الأسئلة الأخيرة…",
+      "loadFailed": "تعذّر تحميل الأسئلة الأخيرة",
+      "empty": "لا أسئلة بعد",
+      "noTool": "—",
+      "client": "زبون رقم {{id}}",
+      "tool": {
+        "get_sales_summary": "المبيعات",
+        "list_debtors": "الديون",
+        "get_amounts_owed": "المبالغ المستحقة",
+        "list_low_stock": "مخزون منخفض",
+        "get_shop_profile": "بيانات المحل"
+      },
+      "outcome": {
+        "answered": "تمت الإجابة",
+        "refused": "مرفوض",
+        "failed": "فشل"
+      },
+      "reason": {
+        "invalid_token": "الارتباط لم يعد صالحاً",
+        "shop_inactive": "المحل غير مفعّل",
+        "not_admin": "الشخص الذي ربطه لم يعد مسؤولاً",
+        "idle_expired": "لم يُستخدم الارتباط منذ 90 يوماً",
+        "rate_limited": "أسئلة كثيرة خلال دقيقة واحدة",
+        "bad_input": "سأل ChatGPT بطريقة لا يفهمها LiraTek",
+        "failed_internal": "LiraTek لم يكن متاحاً",
+        "other": "لم تتم الإجابة"
+      }
     }
   }
 }

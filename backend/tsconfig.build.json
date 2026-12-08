@@ -11,6 +11,7 @@
     "node_modules",
     "dist",
     "src/**/__tests__",
+    "src/**/__testkit__",
     "src/**/*.test.ts",
     "src/__mocks__",
     "src/jest.setup.ts"

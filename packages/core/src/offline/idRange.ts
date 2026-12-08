@@ -141,6 +141,14 @@ export const OFFLINE_ID_TABLES: readonly string[] = [
   // LIRA-412 v238 — appended. PLATFORM table (superadmin health results);
   // no offline action writes it. In MAP_EXCLUDED_TABLES too.
   "health_check_results",
+  // LIRA-415 v241 — appended. PLATFORM tables (ChatGPT OAuth clients, codes,
+  // connections, tokens, call records); no offline action writes them. In
+  // MAP_EXCLUDED_TABLES too.
+  "oauth_clients",
+  "oauth_auth_codes",
+  "chatgpt_connections",
+  "chatgpt_access_tokens",
+  "chatgpt_calls",
 ];
 
 /** The offline feature's own bookkeeping tables — never written by a

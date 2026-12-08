@@ -77,6 +77,12 @@ jest.mock("@/features/offline/components/PairThisPcCard", () => ({
   default: () => <div data-testid="panel-this-pc" />,
 }));
 
+// LIRA-415: the ChatGPT tab asks the server whether the app is on; this
+// suite is not about it, so pin it on without an ApiProvider.
+jest.mock("../useChatGptAppAvailable", () => ({
+  useChatGptAppAvailable: () => true,
+}));
+
 import Settings from "../index";
 
 describe("Settings — offline tabs", () => {

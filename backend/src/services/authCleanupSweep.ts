@@ -15,6 +15,7 @@
  */
 import {
   getAuthTokenCleanupService,
+  getChatGptConnectionService,
   getIdempotencyService,
   getSupportKeyService,
 } from "@liratek/core";
@@ -74,6 +75,18 @@ export function runAuthCleanupOnce(): void {
     }
   } catch (error) {
     logger.error({ error }, "support key call cleanup failed");
+  }
+
+  // LIRA-415: ChatGPT — expired access tokens, spent codes, call records
+  // older than 90 days, and connections idle for 90 days (policy in core's
+  // ChatGptConnectionService.prune). Its own pass, like the ones above.
+  try {
+    const r = getChatGptConnectionService().prune();
+    if (r.expiredTokens + r.oldCalls + r.oldCodes + r.idleConnections > 0) {
+      logger.info(r, "chatgpt connection cleanup completed");
+    }
+  } catch (error) {
+    logger.error({ error }, "chatgpt connection cleanup failed");
   }
 }
 

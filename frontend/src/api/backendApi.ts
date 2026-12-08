@@ -96,6 +96,15 @@ import type {
   SupportKeyRenewed,
   SwitchOffSupportAccessPayload,
 } from "@liratek/core";
+// LIRA-415 US6 — Settings › ChatGPT (contracts/shop-settings-api.md).
+import { CHATGPT_CALLS_MAX } from "@liratek/core";
+import type {
+  ChatGptCallsList,
+  ChatGptCallsQueryPayload,
+  ChatGptConnectionIdParams,
+  ChatGptConnectionsView,
+  DisconnectChatGptConnectionPayload,
+} from "@liratek/core";
 // LIRA-412 — superadmin platform health (contracts/admin-health.md).
 import type {
   HealthCheckId,
@@ -4019,6 +4028,88 @@ export async function switchOffSupportAccess(): Promise<{
           error: messageFrom(
             details?.error ?? err,
             "Failed to switch off support access",
+          ),
+          ...(typeof details?.code === "string" ? { code: details.code } : {}),
+        };
+      }
+    },
+  );
+}
+
+// ── LIRA-415 US6 — Settings › ChatGPT (contracts/shop-settings-api.md)
+// Web-only: a desktop shop has no ChatGPT connection, and Settings hides the
+// tab there. The desktop branch still answers through ipcOrHttp: an empty
+// list for the read, a clear refusal for the write (rule 19/22). Types come
+// from the core schemas (rule 21).
+
+/** Read: the RAW `{ connections, available }`; throws on failure. Desktop
+ *  shops have no ChatGPT connection, so desktop answers "not available". */
+export async function getChatGptConnections(): Promise<ChatGptConnectionsView> {
+  return ipcOrHttp<ChatGptConnectionsView>(
+    async () => ({ connections: [], available: false }),
+    async () => {
+      const res = await requestJson<{
+        success: boolean;
+        data?: ChatGptConnectionsView;
+        error?: string;
+      }>("/api/chatgpt-connections");
+      if (!res.success || !res.data) {
+        throw new Error(res.error ?? "Failed to load ChatGPT connections");
+      }
+      return res.data;
+    },
+  );
+}
+
+/** Read (US7): the RAW `{ calls }` — newest first, this shop only, at most
+ *  100; throws on failure. Desktop shops have no ChatGPT connection, so the
+ *  desktop answers an empty list. */
+export async function getChatGptCalls(
+  limit: ChatGptCallsQueryPayload["limit"] = CHATGPT_CALLS_MAX,
+): Promise<ChatGptCallsList> {
+  return ipcOrHttp<ChatGptCallsList>(
+    async () => ({ calls: [] }),
+    async () => {
+      const qs = new URLSearchParams();
+      if (limit !== undefined) qs.set("limit", String(limit));
+      const res = await requestJson<{
+        success: boolean;
+        data?: ChatGptCallsList;
+        error?: string;
+      }>(`/api/chatgpt-connections/calls?${qs.toString()}`);
+      if (!res.success || !res.data) {
+        throw new Error(res.error ?? "Failed to load recent questions");
+      }
+      return res.data;
+    },
+  );
+}
+
+/** Write: the `{ success, error?, code? }` envelope. Disconnecting an
+ *  already-ended connection answers `success: true`. A thrown 4xx is turned
+ *  back into the envelope. */
+export async function disconnectChatGptConnection(
+  id: ChatGptConnectionIdParams["id"],
+  opts?: WriteOptions,
+): Promise<{ success: boolean; error?: string; code?: string }> {
+  type Envelope = { success: boolean; error?: string; code?: string };
+  return ipcOrHttp<Envelope>(
+    async () => ({ success: false, error: WEB_ONLY }),
+    async () => {
+      try {
+        // `.strict()` empty-body schema: send `{}`, never no body.
+        const body: DisconnectChatGptConnectionPayload = {};
+        return await requestJson<Envelope>(
+          `/api/chatgpt-connections/${id}/disconnect`,
+          { method: "POST", idempotencyKey: opts?.idempotencyKey, body },
+        );
+      } catch (err) {
+        const details = (err as { details?: Envelope } | null)?.details;
+        return {
+          success: false,
+          error: messageFrom(
+            details?.error ?? err,
+            "Failed to disconnect ChatGPT",
           ),
           ...(typeof details?.code === "string" ? { code: details.code } : {}),
         };

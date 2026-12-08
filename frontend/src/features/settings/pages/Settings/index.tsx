@@ -29,6 +29,9 @@ import { PairThisPcCard } from "@/features/offline/components/PairThisPcCard";
 import GoogleAccountPanel from "./GoogleAccountPanel";
 // LIRA-411: whether LiraTek support can read the shop, and Switch off (web app).
 import SupportAccessRow from "./SupportAccessRow";
+// LIRA-415: the shop's ChatGPT connections, and Disconnect (web app).
+import ChatGptConnectionsTab from "./ChatGptConnectionsTab";
+import { useChatGptAppAvailable } from "./useChatGptAppAvailable";
 
 type TabKey =
   | "shop"
@@ -39,6 +42,7 @@ type TabKey =
   | "users"
   | "devices"
   | "support-access"
+  | "chatgpt"
   | "paired-pcs"
   | "this-pc"
   | "diagnostics"
@@ -62,6 +66,7 @@ const TAB_KEYS: readonly TabKey[] = [
   "users",
   "devices",
   "support-access",
+  "chatgpt",
   "paired-pcs",
   "this-pc",
   "diagnostics",
@@ -84,6 +89,7 @@ const TAB_LABEL_KEYS = {
   users: "users",
   devices: "devices",
   "support-access": "supportAccess",
+  chatgpt: "chatgpt",
   "paired-pcs": "pairedPcs",
   "this-pc": "thisPc",
   diagnostics: "diagnostics",
@@ -109,6 +115,7 @@ const SECTION_INTRO_KEYS = {
   users: "sectionIntro.users",
   devices: "devices.intro",
   "support-access": "sectionIntro.supportAccess",
+  chatgpt: "sectionIntro.chatgpt",
   "paired-pcs": "pairedPcs.intro",
   "this-pc": "sectionIntro.thisPc",
   diagnostics: "sectionIntro.diagnostics",
@@ -136,7 +143,10 @@ const MENU_GROUPS: readonly {
     key: "catalogue",
     tabs: ["categories", "mobile-services", "carrier-lines"],
   },
-  { key: "people", tabs: ["users", "profits", "devices", "support-access"] },
+  {
+    key: "people",
+    tabs: ["users", "profits", "devices", "support-access", "chatgpt"],
+  },
   { key: "devices", tabs: ["paired-pcs", "this-pc"] },
   { key: "data", tabs: ["backup", "diagnostics", "license", "reset"] },
 ];
@@ -179,9 +189,17 @@ const WEB_ONLY_TABS: readonly TabKey[] = [
   "backup",
   // LIRA-411 — a desktop shop has no web support key.
   "support-access",
+  // LIRA-415 — a desktop shop has no ChatGPT connection.
+  "chatgpt",
 ];
 
-function isTabAvailable(key: TabKey): boolean {
+/** Tabs the server can switch off (LIRA-415: ChatGPT while
+ *  `CHATGPT_APP_ENABLED` is off), passed in from the page's own state. */
+function isTabAvailable(
+  key: TabKey,
+  switchedOff: readonly TabKey[] = [],
+): boolean {
+  if (switchedOff.includes(key)) return false;
   if (WEB_ONLY_TABS.includes(key)) return !isElectron();
   return isElectron() || !DESKTOP_ONLY_TABS.includes(key);
 }
@@ -205,6 +223,8 @@ function isTabAvailable(key: TabKey): boolean {
 export default function Settings() {
   const [searchParams] = useSearchParams();
   const { t } = useTranslation("settings");
+  const chatgptOn = useChatGptAppAvailable(!isElectron());
+  const switchedOff: readonly TabKey[] = chatgptOn ? [] : ["chatgpt"];
   const [active, setActive] = useState<TabKey>(() => {
     const tab = searchParams.get("tab");
     return isTabKey(tab) && isTabAvailable(tab) ? tab : "shop";
@@ -217,7 +237,7 @@ export default function Settings() {
     key: group.key,
     label: t(`groups.${group.key}`),
     tabs: group.tabs
-      .filter((key) => isTabAvailable(key))
+      .filter((key) => isTabAvailable(key, switchedOff))
       .map((key) => ({ key, label: t(`tabs.${TAB_LABEL_KEYS[key]}`) })),
   })).filter((group) => group.tabs.length > 0);
 
@@ -293,6 +313,9 @@ export default function Settings() {
           )}
           {active === "support-access" && isTabAvailable("support-access") && (
             <SupportAccessRow />
+          )}
+          {active === "chatgpt" && isTabAvailable("chatgpt", switchedOff) && (
+            <ChatGptConnectionsTab />
           )}
           {active === "paired-pcs" && isTabAvailable("paired-pcs") && (
             <PairedPcsPanel />

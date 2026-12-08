@@ -460,6 +460,81 @@ CREATE TABLE IF NOT EXISTS health_check_results (
 CREATE INDEX IF NOT EXISTS idx_health_check_results_check
     ON health_check_results(check_id, checked_at DESC);
 
+-- v241 (LIRA-415): LiraTek in ChatGPT — OAuth clients, single-use codes,
+-- approved connections, access tokens (sha256 only) and the tool-call record.
+-- PLATFORM-level like support_keys (target_tenant_id, not tenant_id).
+CREATE TABLE IF NOT EXISTS oauth_clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT NOT NULL UNIQUE,
+    client_name TEXT NOT NULL DEFAULT '' CHECK (length(client_name) <= 100),
+    redirect_uris_json TEXT NOT NULL,
+    last_used_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS oauth_auth_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code_hash TEXT NOT NULL UNIQUE,
+    client_id TEXT NOT NULL,
+    target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    code_challenge TEXT NOT NULL,
+    resource TEXT NOT NULL,
+    consent_locale TEXT NOT NULL CHECK (consent_locale IN ('en', 'ar')),
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    connection_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS chatgpt_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    user_display_name TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'disconnected', 'ended', 'expired')),
+    ended_reason TEXT CHECK (ended_reason IS NULL OR ended_reason IN ('shop_disconnected', 'chatgpt_revoked', 'admin_removed', 'shop_inactive', 'idle_90_days', 'code_reused')),
+    ended_at TEXT,
+    ended_by_user_id INTEGER,
+    consent_locale TEXT NOT NULL CHECK (consent_locale IN ('en', 'ar')),
+    consented_at TEXT NOT NULL,
+    last_used_at TEXT,
+    refresh_token_hash TEXT UNIQUE,
+    refresh_previous_hash TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_chatgpt_connections_tenant_status
+    ON chatgpt_connections(target_tenant_id, status);
+CREATE INDEX IF NOT EXISTS idx_chatgpt_connections_refresh_previous
+    ON chatgpt_connections(refresh_previous_hash);
+CREATE TABLE IF NOT EXISTS chatgpt_access_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    connection_id INTEGER NOT NULL REFERENCES chatgpt_connections(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_chatgpt_access_tokens_connection
+    ON chatgpt_access_tokens(connection_id);
+CREATE TABLE IF NOT EXISTS chatgpt_calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    connection_id INTEGER,
+    target_tenant_id INTEGER,
+    tool TEXT NOT NULL,
+    subject TEXT,
+    outcome TEXT NOT NULL CHECK (outcome IN ('answered', 'refused', 'failed')),
+    reason TEXT,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_chatgpt_calls_tenant
+    ON chatgpt_calls(target_tenant_id, created_at DESC);
+
 -- Sessions (for unified session management across Electron and Web)
 -- NOTE: token is random-unique already; tenant_id is just added (denormalized
 -- from user) — not part of any constraint.
@@ -3478,4 +3553,6 @@ INSERT OR IGNORE INTO schema_migrations (version, name) VALUES
     -- v239 (LIRA-412) adds health_check_results.sample_count / first_checked_at / value_min, declared above.
     (239, 'health_check_results_rollups'),
     -- v240 adds tenant_subscriptions.desktop_last_seen_at, declared above.
-    (240, 'desktop_last_seen');
+    (240, 'desktop_last_seen'),
+    -- v241 (LIRA-415) adds oauth_clients, oauth_auth_codes, chatgpt_connections, chatgpt_access_tokens, chatgpt_calls, declared above.
+    (241, 'chatgpt_app');

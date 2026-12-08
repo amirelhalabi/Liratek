@@ -95,6 +95,17 @@ export interface TransactionSummaryResult {
   };
   /** The range held more transactions than one summary reads. */
   truncated: boolean;
+  /**
+   * LIRA-415 — the refunded originals this summary LEFT OUT of `rows` and
+   * `total` (voided, refunded, or every line refunded item by item), at
+   * their own stored amounts. Present only when "include refunded" is off;
+   * a partly refunded original is not here (it counts, its refund netted).
+   */
+  refunded?: {
+    count: number;
+    volume_usd: number;
+    volume_lbp: number;
+  };
 }
 
 /**

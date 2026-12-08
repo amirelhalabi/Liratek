@@ -193,6 +193,8 @@ describe("deny list", () => {
       "/api/offline",
       "/api/support-access",
       "/api/loto/checkpoints/scheduled",
+      // LIRA-415 T031: who connected ChatGPT, and the shop's call record.
+      "/api/chatgpt-connections",
     ]) {
       expect(paths).toContain(p);
     }
@@ -209,6 +211,14 @@ describe("deny list", () => {
       }
     }
     expect(failures).toEqual([]);
+    expect(reached).toEqual([]);
+  });
+
+  it("a support key cannot read the ChatGPT connections list or its calls (LIRA-415 T031)", async () => {
+    for (const url of ["/api/chatgpt-connections", "/api/chatgpt-connections/calls", "/API/ChatGPT-Connections"]) {
+      const res = await request(app).get(url).set("X-LiraTek-Support-Key", KEY);
+      expect(res.body).toMatchObject({ success: false, code: "SUPPORT_DENIED_PATH" });
+    }
     expect(reached).toEqual([]);
   });
 

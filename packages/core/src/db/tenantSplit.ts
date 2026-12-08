@@ -149,6 +149,14 @@ export const PLATFORM_ONLY_TABLES: readonly string[] = [
   // v238 (LIRA-412): superadmin platform health results — about the
   // platform itself, never about one shop.
   "health_check_results",
+  // v241 (LIRA-415): LiraTek in ChatGPT — OAuth clients, codes, connections,
+  // access tokens and call records. They name their shop (target_tenant_id)
+  // but must outlive a shop restore and are read before any shop scope.
+  "oauth_clients",
+  "oauth_auth_codes",
+  "chatgpt_connections",
+  "chatgpt_access_tokens",
+  "chatgpt_calls",
 ];
 
 const KNOWN_TABLES_WITHOUT_TENANT_ID = new Set([

@@ -14,6 +14,7 @@ export type {
   ChangePasswordResult,
   ChangePasswordOptions,
   ChangeOwnPasswordResult,
+  VerifyCredentialsResult,
 } from "./AuthService.js";
 
 // Mobile Auth Service (LIRA-289: phone app sign-in by shop address)
@@ -854,3 +855,9 @@ export {
 export * from "./OfflineEventService.js";
 export * from "./OfflineMergeProcessor.js";
 export * from "./OfflineDeviceService.js";
+
+// LIRA-415 LiraTek in ChatGPT — connection lifecycle and the token format
+// (Node `crypto`). Server-only: this barrel is exported from index.ts only.
+export * from "./chatgptTokenFormat.js";
+export * from "./ChatGptConnectionService.js";
+export * from "./ChatGptToolService.js";

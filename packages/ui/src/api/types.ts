@@ -11,6 +11,13 @@ import type { AuditPageFiltersInput } from "@liratek/core";
 import type { SaveMaintenanceJobPayload } from "@liratek/core";
 // LIRA-411 — Settings › Support access read shape, from the core schema.
 import type { ShopSupportAccess } from "@liratek/core";
+// LIRA-415 US6 Settings › ChatGPT (rule 21).
+import type {
+  ChatGptCallsList,
+  ChatGptCallsQueryPayload,
+  ChatGptConnectionIdParams,
+  ChatGptConnectionsView,
+} from "@liratek/core";
 // LIRA-335 — checkpoint differences: timeline filters/rows and the
 // close/reopen/open-after payloads from core (rule 21).
 import type {
@@ -2273,6 +2280,21 @@ export type ApiAdapter = {
     error?: string;
     code?: string;
   }>;
+
+  // ---------------------------------------------------------------------------
+  // LIRA-415 Settings › ChatGPT — web-only (the desktop hides the tab; its
+  // branch answers an empty list / a refusal). Read returns the RAW shape
+  // and throws; the write returns the envelope (already ended → success).
+  // ---------------------------------------------------------------------------
+  getChatGptConnections: () => Promise<ChatGptConnectionsView>;
+  disconnectChatGptConnection: (
+    id: ChatGptConnectionIdParams["id"],
+    opts?: WriteOptions,
+  ) => Promise<{ success: boolean; error?: string; code?: string }>;
+  /** US7 Recent questions: RAW `{ calls }`, newest first, ≤ 100; desktop `{ calls: [] }`. */
+  getChatGptCalls: (
+    limit?: ChatGptCallsQueryPayload["limit"],
+  ) => Promise<ChatGptCallsList>;
 
   // ---------------------------------------------------------------------------
   // Web "Download backup" (Settings › Backup) — web-only; the desktop branch

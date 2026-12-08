@@ -1,0 +1,7 @@
+{
+  "get_sales_summary {}": "2026-12-08: 3 transactions, $120.00 and 900,000 LBP. Refunded and left out: $40.00.",
+  "list_debtors {}": "3 client(s), owing $60.00 and 8,900,000 LBP in total.",
+  "get_amounts_owed {}": "4 open balance(s). Katsh: you owe $30.00; OMT: you owe $150.00, owes you 445,000 LBP; Acme Parts: owes you $20.00; Beta Trading: you owe 1,500,000 LBP.",
+  "list_low_stock {}": "3 product(s) at or below their low-stock level, lowest first.",
+  "get_sales_summary {\"day\":\"yesterday\"}": "LiraTek could not read that question. Please ask again."
+}

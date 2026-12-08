@@ -61,6 +61,7 @@ export const SUPPORT_DENIED_PATHS: readonly SupportDeniedPath[] = [
   { kind: "prefix", path: "/api/reports/backup", reason: "backup tooling" },
   { kind: "prefix", path: "/api/reports/restore", reason: "restore tooling" },
   { kind: "prefix", path: "/api/support-access", reason: "the shop's own support-access switch" },
+  { kind: "prefix", path: "/api/chatgpt-connections", reason: "LIRA-415: who connected ChatGPT, and the shop's ChatGPT call record" },
   { kind: "exact", path: "/api/loto/checkpoints/scheduled", reason: "GET that books a real loto checkpoint (createScheduledCheckpoint)" },
 ];
 

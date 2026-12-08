@@ -605,6 +605,12 @@ describe("DatabaseResetRepository", () => {
         "support_keys",
         // LIRA-412: superadmin platform health results.
         "health_check_results",
+        // LIRA-415: ChatGPT OAuth clients, codes, connections, tokens, calls.
+        "oauth_clients",
+        "oauth_auth_codes",
+        "chatgpt_connections",
+        "chatgpt_access_tokens",
+        "chatgpt_calls",
         "sync_errors",
         "sync_queue",
       ]).toContain(table);

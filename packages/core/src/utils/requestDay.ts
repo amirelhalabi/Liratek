@@ -77,3 +77,85 @@ export function clientDayOfUtcTimestamp(ts: string): string {
     ? localDayOfUtcTimestamp(ts)
     : dayOfUtcTimestampAtOffset(ts, minutes);
 }
+
+// =============================================================================
+// LIRA-415 — "today" in an explicit shop zone (no client clock)
+// =============================================================================
+
+/**
+ * The zone a ChatGPT call's "today" is resolved in when neither the tool's
+ * `day` input nor a valid `openai/userLocation` zone is supplied. Every shop
+ * is in Lebanon today; this constant is the single place to change once a
+ * shop elsewhere signs up (research R5). Never the host zone: on Fly the
+ * host is UTC, which puts 00:00–02:00/03:00 Beirut on the wrong day.
+ */
+export const DEFAULT_SHOP_TIME_ZONE = "Asia/Beirut";
+
+const zoneValidity = new Map<string, boolean>();
+
+/** True for a time-zone name `Intl` accepts (an IANA name such as `Asia/Beirut`). */
+export function isValidTimeZone(zone: unknown): zone is string {
+  if (typeof zone !== "string" || zone.length === 0 || zone.length > 64) {
+    return false;
+  }
+  const cached = zoneValidity.get(zone);
+  if (cached !== undefined) return cached;
+  let ok: boolean;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    ok = true;
+  } catch {
+    ok = false;
+  }
+  if (zoneValidity.size < 500) zoneValidity.set(zone, ok);
+  return ok;
+}
+
+export interface ZonedDay {
+  /** The calendar day in that zone, `YYYY-MM-DD`. */
+  day: string;
+  /** The zone's UTC offset at `now`, in minutes, positive east of UTC
+   *  (Beirut winter = 120) — the `clientTzOffsetMinutes` convention. */
+  tzOffsetMinutes: number;
+}
+
+/**
+ * The calendar day and UTC offset at `now` in an explicit IANA zone, via
+ * `Intl.DateTimeFormat` with that `timeZone` — never the host's zone. An
+ * invalid zone falls back to `DEFAULT_SHOP_TIME_ZONE`.
+ */
+export function dayInZone(zone: string, now: Date = new Date()): ZonedDay {
+  const tz = isValidTimeZone(zone) ? zone : DEFAULT_SHOP_TIME_ZONE;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((p) => p.type === type)?.value ?? "0");
+  const year = get("year");
+  const month = get("month");
+  const dayOfMonth = get("day");
+  // Wall-clock fields read as if they were UTC, minus the real instant,
+  // is the zone's offset (whole seconds; sub-second part dropped).
+  const wallAsUtc = Date.UTC(
+    year,
+    month - 1,
+    dayOfMonth,
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+  const instant = Math.floor(now.getTime() / 1000) * 1000;
+  const tzOffsetMinutes = Math.round((wallAsUtc - instant) / 60000);
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return {
+    day: `${String(year).padStart(4, "0")}-${pad(month)}-${pad(dayOfMonth)}`,
+    tzOffsetMinutes,
+  };
+}

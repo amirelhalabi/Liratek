@@ -4,6 +4,7 @@
  */
 const mockSweepAll = jest.fn();
 const mockPruneCalls = jest.fn();
+const mockChatGptPrune = jest.fn();
 
 jest.mock("../../server.js", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -13,6 +14,8 @@ jest.mock("@liratek/core", () => ({
   getAuthTokenCleanupService: () => ({ sweepAll: mockSweepAll }),
   // LIRA-411: support-key call records older than 90 days.
   getSupportKeyService: () => ({ pruneCalls: mockPruneCalls }),
+  // LIRA-415: ChatGPT tokens, codes, call records and idle connections.
+  getChatGptConnectionService: () => ({ prune: mockChatGptPrune }),
 }));
 
 import { logger } from "../../server.js";
@@ -38,6 +41,30 @@ describe("authCleanupSweep", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSweepAll.mockReturnValue(EMPTY);
+    mockChatGptPrune.mockReturnValue({ expiredTokens: 0, oldCalls: 0, oldCodes: 0, idleConnections: 0 });
+  });
+
+  it("LIRA-415: runs the ChatGPT prune each tick and logs only when it removed something", () => {
+    runAuthCleanupOnce();
+    expect(mockChatGptPrune).toHaveBeenCalledTimes(1);
+    expect(logger.info).not.toHaveBeenCalledWith(expect.anything(), "chatgpt connection cleanup completed");
+    mockChatGptPrune.mockReturnValue({ expiredTokens: 2, oldCalls: 0, oldCodes: 0, idleConnections: 1 });
+    runAuthCleanupOnce();
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ expiredTokens: 2, idleConnections: 1 }),
+      "chatgpt connection cleanup completed",
+    );
+  });
+
+  it("LIRA-415: a failing ChatGPT prune is logged, never thrown", () => {
+    mockChatGptPrune.mockImplementation(() => {
+      throw new Error("locked");
+    });
+    expect(() => runAuthCleanupOnce()).not.toThrow();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.any(Error) }),
+      "chatgpt connection cleanup failed",
+    );
   });
 
   afterEach(() => {

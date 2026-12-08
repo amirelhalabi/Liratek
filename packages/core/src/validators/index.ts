@@ -100,3 +100,7 @@ export * from "./legFee.js";
 export * from "./supportKeys.js";
 // LIRA-412 superadmin platform health route contracts.
 export * from "./platformHealth.js";
+// LIRA-415 LiraTek in ChatGPT: MCP tool input/output schemas (zod leaf).
+export * from "./chatgptTools.js";
+// LIRA-415 US6: the shop's Settings › ChatGPT routes (zod leaf).
+export * from "./chatgptConnections.js";

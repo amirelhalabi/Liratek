@@ -99,6 +99,15 @@ app.use(express.urlencoded({ extended: true, limit: BODY_SIZE_LIMIT }));
 import { requestLogger } from "./middleware/requestLogger.js";
 app.use(requestLogger);
 
+// LIRA-415: LiraTek in ChatGPT — /mcp, /oauth/* and the ChatGPT
+// /.well-known documents. Mounted BEFORE apiLimiter, supportReadOnly,
+// invalidateOnMutation and the trial/subscription gates: the shop comes from
+// the verified `ltc_` token's own connection row (never the request host),
+// and no /api gate may run on a ChatGPT call. 404 unless
+// CHATGPT_APP_ENABLED is on. The router has its own limiters.
+import { chatgptRouter } from "./mcp/router.js";
+app.use(chatgptRouter);
+
 // Rate limiting
 import { apiLimiter } from "./middleware/rateLimit.js";
 app.use("/api/", apiLimiter); // General API rate limiting
@@ -208,6 +217,8 @@ import backupRoutes from "./api/backup.js";
 import restoreRoutes from "./api/restore.js";
 // LIRA-411: the shop admin's support-access switch (admins; web only).
 import supportAccessRoutes from "./api/supportAccess.js";
+// LIRA-415 US6: the shop admin's ChatGPT connections list + Disconnect (web only).
+import chatgptConnectionsRoutes from "./api/chatgptConnections.js";
 import { startOfflineProcessorTimer } from "./offline/processorTimer.js";
 import passwordResetRoutes from "./api/passwordReset.js";
 import googleAuthRoutes from "./api/googleAuth.js";
@@ -309,6 +320,7 @@ app.use("/api/offline", offlineRoutes);
 app.use("/api/backup", backupRoutes);
 app.use("/api/restore", restoreRoutes);
 app.use("/api/support-access", supportAccessRoutes);
+app.use("/api/chatgpt-connections", chatgptConnectionsRoutes);
 
 app.get("/api", (_req, res) => {
   res.json({ message: "LiraTek API Server", version: "1.0.0" });

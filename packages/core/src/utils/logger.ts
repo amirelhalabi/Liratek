@@ -178,6 +178,8 @@ export const voucherLogger = logger.child({ module: "voucher" });
 export const tenantLogger = logger.child({ module: "tenant" });
 // Transactional email outbox + sign-up invitations (LIRA-267).
 export const emailLogger = logger.child({ module: "email" });
+// LIRA-415 LiraTek in ChatGPT (OAuth connections + MCP tool calls).
+export const chatgptLogger = logger.child({ module: "chatgpt" });
 
 // =============================================================================
 // Performance Timing Utility

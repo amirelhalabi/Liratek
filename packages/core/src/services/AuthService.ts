@@ -32,6 +32,10 @@ import {
   getSigninDirectoryService,
   type SigninDirectorySync,
 } from "./SigninDirectoryService.js";
+// LIRA-415 T045. A cycle (ChatGptConnectionService imports getAuthService),
+// safe because both sides only call each other inside methods, never at load.
+import { getChatGptConnectionService } from "./ChatGptConnectionService.js";
+import { authLogger } from "../utils/logger.js";
 import {
   validatePasswordComplexity,
   hashPassword,
@@ -75,6 +79,11 @@ export interface LoginOptions {
   ipAddress?: string;
 }
 
+/** LIRA-415: `verifyCredentials` — who the user is, with no session. */
+export type VerifyCredentialsResult =
+  | { ok: true; user: SafeUser }
+  | { ok: false; error: string };
+
 export interface CreateUserResult {
   success: boolean;
   user?: SafeUser;
@@ -107,6 +116,11 @@ export interface ChangePasswordOptions {
   keepSessionToken?: string | null;
 }
 
+/** LIRA-415 T045: ends a user's ChatGPT connections when they lose admin rights. */
+export interface ChatGptConnectionEnder {
+  endForUser(tenantId: number, userId: number, reason: "admin_removed"): number;
+}
+
 // =============================================================================
 // Auth Service Class
 // =============================================================================
@@ -115,17 +129,36 @@ export class AuthService {
   private userRepo: UserRepository;
   private sessionRepo: SessionRepository;
   private directory: SigninDirectorySync;
+  private chatgpt: () => ChatGptConnectionEnder;
 
   /** `directory` (LIRA-288): re-synced after deactivate / reactivate /
-   * role change, so www stops (or starts again) listing the shop. */
+   * role change, so www stops (or starts again) listing the shop.
+   * `chatgpt` (LIRA-415 T045): resolved lazily, only when an admin loses
+   * admin rights. */
   constructor(
     userRepo?: UserRepository,
     sessionRepo?: SessionRepository,
     directory?: SigninDirectorySync,
+    chatgpt?: ChatGptConnectionEnder,
   ) {
     this.userRepo = userRepo ?? getUserRepository();
     this.sessionRepo = sessionRepo ?? getSessionRepository();
     this.directory = directory ?? getSigninDirectoryService();
+    this.chatgpt = chatgpt ? () => chatgpt : () => getChatGptConnectionService();
+  }
+
+  /**
+   * LIRA-415 T045: after a committed change that took admin rights away,
+   * end that user's ChatGPT connections in the CURRENT shop (tokens deleted
+   * at once). Never throws: the per-call re-check in `verifyAccessToken` is
+   * the backstop, and a role change must not fail because of this.
+   */
+  private endChatGptForUser(userId: number): void {
+    try {
+      this.chatgpt().endForUser(getCurrentTenantId(), userId, "admin_removed");
+    } catch (error) {
+      authLogger.error({ error, userId }, "ending ChatGPT connections failed");
+    }
   }
 
   /** After a user-state commit: re-sync that user's directory rows in the
@@ -160,32 +193,11 @@ export class AuthService {
       // options.realm is supplied by the caller when the request host resolves
       // to a tenant (or to the platform realm). When it is undefined,
       // host-based tenancy is off and the realm has to be inferred.
-      const user =
-        options.realm !== undefined
-          ? this.userRepo.findByUsernameInRealm(username, options.realm)
-          : this.resolveWithoutRealm(username);
-      if (!user) {
-        return { success: false, error: "Invalid username or password" };
+      const checked = this.checkCredentials(username, password, options.realm);
+      if (!checked.ok) {
+        return { success: false, error: checked.error };
       }
-
-      const isValid = verifyPassword(password, user.password_hash);
-      if (!isValid) {
-        return { success: false, error: "Invalid username or password" };
-      }
-
-      // Tenant realm gate: users of a suspended/archived tenant cannot log
-      // in. Platform users (super_admin, tenant_id NULL) skip the check.
-      // Desktop is unaffected: its users all belong to tenant 1 ('Default'),
-      // seeded 'active' by migration v123 / create_db.sql.
-      if (user.tenant_id != null) {
-        const tenantStatus = this.userRepo.getTenantStatus(user.tenant_id);
-        if (tenantStatus !== "active") {
-          return {
-            success: false,
-            error: "Account suspended — contact support",
-          };
-        }
-      }
+      const user = checked.entity;
 
       // Create session in database (tenant_id denormalized from the user —
       // login runs before any tenant context exists)
@@ -211,6 +223,70 @@ export class AuthService {
     } catch (error) {
       return { success: false, error: "Authentication failed" };
     }
+  }
+
+  /**
+   * LIRA-415 T026 — check a username and password in an explicit realm
+   * WITHOUT signing in: the ChatGPT sign-in page (backend
+   * `/oauth/authorize/sign-in`) needs to know who the user is, but must not
+   * leave a `sessions` row behind. The SAME path as `login`
+   * (`checkCredentials`: realm-scoped lookup, `verifyPassword`, the platform
+   * tenant-status gate), so both answer identically for the same
+   * credentials and the backend's `authLimiter` counts the same failures.
+   * Inactive users are refused like unknown ones (the realm lookup only
+   * sees active users). The caller decides on the role.
+   *
+   * Per-tenant mode: call it inside `runWithTenant(realm, …)`, like login.
+   */
+  verifyCredentials(
+    realm: number | null,
+    username: string,
+    password: string,
+  ): VerifyCredentialsResult {
+    try {
+      const checked = this.checkCredentials(username, password, realm);
+      if (!checked.ok) return { ok: false, error: checked.error };
+      const { password_hash: _hash, ...safeUser } = checked.entity;
+      return { ok: true, user: safeUser as SafeUser };
+    } catch {
+      return { ok: false, error: "Authentication failed" };
+    }
+  }
+
+  /**
+   * The credential check shared by `login` and `verifyCredentials` (rule
+   * 14): realm-scoped lookup (or the realmless inference), password, and the
+   * tenant realm gate — users of a suspended/archived tenant cannot sign in.
+   * Platform users (super_admin, tenant_id NULL) skip the status check.
+   * Desktop is unaffected: its users all belong to tenant 1 ('Default'),
+   * seeded 'active' by migration v123 / create_db.sql.
+   */
+  private checkCredentials(
+    username: string,
+    password: string,
+    realm: number | null | undefined,
+  ): { ok: true; entity: UserEntity } | { ok: false; error: string } {
+    // Realm-scoped lookup. Since v172 usernames are unique per TENANT, so
+    // a bare by-username lookup can match more than one row. `realm` is
+    // supplied by the caller when the request host resolves to a tenant (or
+    // to the platform realm); undefined means it has to be inferred.
+    const user =
+      realm !== undefined
+        ? this.userRepo.findByUsernameInRealm(username, realm)
+        : this.resolveWithoutRealm(username);
+    if (!user) {
+      return { ok: false, error: "Invalid username or password" };
+    }
+    if (!verifyPassword(password, user.password_hash)) {
+      return { ok: false, error: "Invalid username or password" };
+    }
+    if (user.tenant_id != null) {
+      const tenantStatus = this.userRepo.getTenantStatus(user.tenant_id);
+      if (tenantStatus !== "active") {
+        return { ok: false, error: "Account suspended — contact support" };
+      }
+    }
+    return { ok: true, entity: user };
   }
 
   /**
@@ -689,7 +765,10 @@ export class AuthService {
     }
 
     const changed = this.userRepo.softDeleteById(userId);
-    if (changed) this.syncDirectory(userId);
+    if (changed) {
+      this.syncDirectory(userId);
+      if (user?.role === "admin") this.endChatGptForUser(userId);
+    }
     return changed;
   }
 
@@ -759,6 +838,9 @@ export class AuthService {
       // admin rights until they stop using the app. They sign in again and
       // get the new role.
       if (user?.role !== role) this.sessionRepo.deleteByUserId(userId);
+      if (user?.role === "admin" && role !== "admin") {
+        this.endChatGptForUser(userId);
+      }
     }
     return updated !== null;
   }

@@ -80,35 +80,46 @@ export const TICKET_TTL_SECONDS = {
 
 export type TicketPurpose = keyof typeof TICKET_TTL_SECONDS;
 
-function ticketKey(): Buffer {
-  if (!JWT_SECRET) throw new Error("JWT_SECRET is required");
-  return crypto
-    .createHmac("sha256", JWT_SECRET)
-    .update("liratek:google-auth-tickets:v1")
-    .digest();
+/**
+ * A signed short-lived ticket family: its own derived key, audience and
+ * issuer, so a ticket of one family never verifies as another. Google's
+ * tickets below are one family per purpose; LIRA-415's ChatGPT authorize
+ * cookie (`backend/src/api/oauth.ts`) is another, through the same code.
+ */
+export interface TicketScope {
+  /** Mixed into JWT_SECRET to derive this family's HMAC key. */
+  keyLabel: string;
+  audience: string;
+  issuer: string;
+  ttlSeconds: number;
 }
 
-/** Signs `payload` for exactly one purpose. */
-export function signTicket(purpose: TicketPurpose, payload: object): string {
-  return jwt.sign({ ...payload }, ticketKey(), {
+function derivedKey(label: string): Buffer {
+  if (!JWT_SECRET) throw new Error("JWT_SECRET is required");
+  return crypto.createHmac("sha256", JWT_SECRET).update(label).digest();
+}
+
+/** Signs `payload` for exactly one ticket family. */
+export function signScopedTicket(scope: TicketScope, payload: object): string {
+  return jwt.sign({ ...payload }, derivedKey(scope.keyLabel), {
     algorithm: "HS256",
-    audience: `google-${purpose}`,
-    issuer: TICKET_ISSUER,
-    expiresIn: TICKET_TTL_SECONDS[purpose],
+    audience: scope.audience,
+    issuer: scope.issuer,
+    expiresIn: scope.ttlSeconds,
   });
 }
 
-/** The ticket's claims, or null when forged, expired or of another purpose. */
-export function verifyTicket(
-  purpose: TicketPurpose,
+/** The claims, or null when forged, expired or of another family. */
+export function verifyScopedTicket(
+  scope: TicketScope,
   token: string | undefined,
 ): Record<string, unknown> | null {
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, ticketKey(), {
+    const decoded = jwt.verify(token, derivedKey(scope.keyLabel), {
       algorithms: ["HS256"],
-      audience: `google-${purpose}`,
-      issuer: TICKET_ISSUER,
+      audience: scope.audience,
+      issuer: scope.issuer,
     });
     return typeof decoded === "object" && decoded !== null
       ? (decoded as Record<string, unknown>)
@@ -116,6 +127,28 @@ export function verifyTicket(
   } catch {
     return null;
   }
+}
+
+function googleScope(purpose: TicketPurpose): TicketScope {
+  return {
+    keyLabel: "liratek:google-auth-tickets:v1",
+    audience: `google-${purpose}`,
+    issuer: TICKET_ISSUER,
+    ttlSeconds: TICKET_TTL_SECONDS[purpose],
+  };
+}
+
+/** Signs `payload` for exactly one purpose. */
+export function signTicket(purpose: TicketPurpose, payload: object): string {
+  return signScopedTicket(googleScope(purpose), payload);
+}
+
+/** The ticket's claims, or null when forged, expired or of another purpose. */
+export function verifyTicket(
+  purpose: TicketPurpose,
+  token: string | undefined,
+): Record<string, unknown> | null {
+  return verifyScopedTicket(googleScope(purpose), token);
 }
 
 // ── Ticket shapes (parsed defensively; a valid signature is necessary, the
@@ -265,12 +298,17 @@ export function clearStateCookie(req: Request, res: Response): void {
 
 /** No cookie-parser in this app: read the one cookie by hand. */
 export function readStateCookie(req: Request): string | undefined {
+  return readNamedCookie(req, STATE_COOKIE);
+}
+
+/** One cookie's value from the Cookie header, or undefined. */
+export function readNamedCookie(req: Request, name: string): string | undefined {
   const header = req.headers.cookie;
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const index = part.indexOf("=");
     if (index < 0) continue;
-    if (part.slice(0, index).trim() === STATE_COOKIE) {
+    if (part.slice(0, index).trim() === name) {
       try {
         return decodeURIComponent(part.slice(index + 1).trim());
       } catch {

@@ -12,6 +12,11 @@ import type { ApiAdapter, WriteOptions } from "@liratek/ui";
 import type { OpenExternalUrlInput } from "@liratek/core";
 import type { TransactionSummaryInput } from "@liratek/core";
 import type { RefundAdjustInput } from "@liratek/core";
+// LIRA-415 US6 Settings › ChatGPT (rule 21).
+import type {
+  ChatGptCallsQueryPayload,
+  ChatGptConnectionIdParams,
+} from "@liratek/core";
 // LIRA-335 — checkpoint differences (rule 21).
 import type {
   CheckpointFilters,
@@ -682,6 +687,15 @@ export class ElectronApiAdapter implements ApiAdapter {
   // LIRA-411 Settings › Support access — web-only.
   getSupportAccess = () => api.getSupportAccess();
   switchOffSupportAccess = () => api.switchOffSupportAccess();
+  // LIRA-415 US6 Settings › ChatGPT — web-only (the desktop branch lives in
+  // backendApi's ipcOrHttp: empty list / refusal).
+  getChatGptConnections = () => api.getChatGptConnections();
+  disconnectChatGptConnection = (
+    id: ChatGptConnectionIdParams["id"],
+    opts?: WriteOptions,
+  ) => api.disconnectChatGptConnection(id, opts);
+  getChatGptCalls = (limit?: ChatGptCallsQueryPayload["limit"]) =>
+    api.getChatGptCalls(limit);
   // Web "Download backup" (Settings › Backup) — web-only.
   downloadShopBackup = (query: ShopBackupPayload) =>
     api.downloadShopBackup(query);

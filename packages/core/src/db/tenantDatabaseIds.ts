@@ -28,6 +28,9 @@
 
 let lister: (() => number[]) | null = null;
 
+/** LIRA-415: the last listing and when it was read (dropped on install). */
+let cached: { ids: number[]; at: number } | null = null;
+
 /**
  * Install (or, with `null`, clear) the function that lists tenant database
  * ids. Exactly one installer exists in the process at a time — the last call
@@ -38,6 +41,7 @@ let lister: (() => number[]) | null = null;
  */
 export function setTenantDatabaseIdLister(fn: (() => number[]) | null): void {
   lister = fn;
+  cached = null;
 }
 
 /**
@@ -49,4 +53,35 @@ export function setTenantDatabaseIdLister(fn: (() => number[]) | null): void {
 export function listTenantDatabaseIds(): number[] | null {
   if (!lister) return null;
   return lister();
+}
+
+/** LIRA-415: how long `tenantHasOwnDatabase` trusts one listing. */
+export const TENANT_DB_LIST_CACHE_MS = 60_000;
+
+/**
+ * LIRA-415 research R8 — "does this shop have its own database file?",
+ * asked on every ChatGPT /mcp request, token refresh and sign-in. Without a
+ * cache each one listed the tenants directory.
+ *
+ * - No lister installed (shared mode, desktop, tests): `true` — every shop
+ *   lives in the one database, nothing to refuse on.
+ * - A listing younger than {@link TENANT_DB_LIST_CACHE_MS} answers a HIT.
+ * - A MISS re-reads once before refusing, so a shop created a moment ago is
+ *   never refused for a minute; only a refusal costs a fresh listing.
+ * - Known limit: a shop whose file is REMOVED keeps passing this one check
+ *   for up to 60 s (its platform status is still checked on every call).
+ *
+ * `now` is a TTL clock only (no calendar day, rule 27 does not apply).
+ */
+export function tenantHasOwnDatabase(
+  tenantId: number,
+  now: () => number = Date.now,
+): boolean {
+  if (!lister) return true;
+  const t = now();
+  if (cached && t - cached.at < TENANT_DB_LIST_CACHE_MS && cached.ids.includes(tenantId)) {
+    return true;
+  }
+  cached = { ids: lister(), at: t };
+  return cached.ids.includes(tenantId);
 }

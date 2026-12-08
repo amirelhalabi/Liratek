@@ -64,6 +64,10 @@
  *   Reset Data must neither revoke support access nor erase that record.
  *   `health_check_results` (v238, LIRA-412): superadmin platform health
  *   results — about the platform, never one shop.
+ *   `oauth_clients` / `oauth_auth_codes` / `chatgpt_connections` /
+ *   `chatgpt_access_tokens` / `chatgpt_calls` (v241, LIRA-415): platform
+ *   ChatGPT sign-in records, keyed by target_tenant_id. A Reset Data must
+ *   neither disconnect ChatGPT nor erase the call record (Disconnect does).
  * - RESET_ZERO_TABLES: rows are KEPT and specific "balance-like" columns
  *   are set to 0, never deleted. `drawer_balances.balance` is the original
  *   member — zeroing (not deleting) is load-bearing:
@@ -163,7 +167,7 @@ export const RESET_KEEP_TABLES: readonly string[] = [
 ];
 
 /**
- * EXCLUDED — global, not tenant-scopable (11). No `tenant_id` column exists
+ * EXCLUDED — global, not tenant-scopable (16). No `tenant_id` column exists
  * on any of these tables (see `BaseRepository`'s "control-plane/global tables"
  * doc comment), so they are left alone entirely rather than risk an
  * unscoped cross-tenant DELETE.
@@ -171,6 +175,11 @@ export const RESET_KEEP_TABLES: readonly string[] = [
 export const RESET_EXCLUDED_TABLES: readonly string[] = [
   "email_outbox",
   "health_check_results",
+  "oauth_auth_codes",
+  "oauth_clients",
+  "chatgpt_access_tokens",
+  "chatgpt_calls",
+  "chatgpt_connections",
   "signup_invitations",
   "signin_codes",
   "signin_directory",

@@ -9,6 +9,7 @@ import { logger } from "../server.js";
 import { clientIp, clientIpRateLimitKey } from "./clientIp.js";
 import { verifyJwt } from "./auth.js";
 import { supportRateLimitIdentity } from "./supportKey.js";
+import { chatgptConnectionService } from "../mcp/auth.js";
 
 /**
  * The key of EVERY per-IP limiter in this file (LIRA-278, LIRA-283): the real
@@ -385,6 +386,31 @@ function countEnvelopeFailures(limiter: RequestHandler): RequestHandler {
   };
 }
 
+/**
+ * LIRA-415 — a route that answers people in a BROWSER page (the ChatGPT
+ * sign-in page) mounts `rateLimitPage(send)` before a shared limiter, so the
+ * limiter's 429 is that route's own styled page instead of raw JSON. The
+ * limiter instance (and so the per-IP budget it shares with
+ * `/api/auth/login`) is unchanged; every other route still gets JSON.
+ */
+const RATE_LIMIT_PAGE = "rateLimitPage";
+
+type RateLimitPageSender = (req: Request, res: Response) => void;
+
+export function rateLimitPage(send: RateLimitPageSender): RequestHandler {
+  return (_req, res, next) => {
+    res.locals[RATE_LIMIT_PAGE] = send;
+    next();
+  };
+}
+
+function sendRateLimitPage(req: Request, res: Response): boolean {
+  const send: unknown = res.locals[RATE_LIMIT_PAGE];
+  if (typeof send !== "function") return false;
+  (send as RateLimitPageSender)(req, res);
+  return true;
+}
+
 export const authLimiter = countEnvelopeFailures(rateLimit({
   keyGenerator: clientKey,
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -408,6 +434,7 @@ export const authLimiter = countEnvelopeFailures(rateLimit({
       },
       "Rate limit exceeded - authentication",
     );
+    if (sendRateLimitPage(req, res)) return;
     res.status(429).json({
       success: false,
       error:
@@ -519,6 +546,84 @@ export const readLimiter = rateLimit({
       success: false,
       error: "Too many requests, please slow down.",
       retryAfter: "15 minutes",
+    });
+  },
+});
+
+/**
+ * LIRA-415 — `/mcp`: 60 tool requests per minute per SHOP, keyed
+ * `chatgpt:<tenantId>` from the verified connection (mounted AFTER
+ * `mcpAuth`, so `req.chatgpt` is always set; an unset one falls back to
+ * the IP and never shares a shop's bucket). Above that: HTTP 429 and one
+ * `refused/rate_limited` call row. `CHATGPT_RATE_LIMIT_MAX` tunes it.
+ */
+export const chatgptLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: envLimit("CHATGPT_RATE_LIMIT_MAX", 60),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    req.chatgpt ? `chatgpt:${req.chatgpt.tenantId}` : `chatgpt-ip:${clientKey(req)}`,
+  handler: (req, res) => {
+    logger.warn(
+      { tenantId: req.chatgpt?.tenantId ?? null, path: req.path },
+      "Rate limit exceeded - chatgpt",
+    );
+    chatgptConnectionService().recordCall({
+      connectionId: req.chatgpt?.connectionId ?? null,
+      tenantId: req.chatgpt?.tenantId ?? null,
+      tool: "-",
+      subject: null,
+      outcome: "refused",
+      reason: "rate_limited",
+      durationMs: 0,
+    });
+    res.status(429).json({});
+  },
+});
+
+/**
+ * LIRA-415 — `POST /oauth/register` (open dynamic client registration):
+ * 10 per hour per IP, counting every request.
+ * `OAUTH_REGISTER_RATE_LIMIT_MAX` tunes it.
+ */
+export const oauthRegisterLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: envLimit("OAUTH_REGISTER_RATE_LIMIT_MAX", 10),
+  keyGenerator: clientKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    logger.warn({ ip: clientIp(req) }, "Rate limit exceeded - oauth register");
+    res.status(429).json({
+      error: "too_many_requests",
+      error_description: "Too many registrations from this address, try again later.",
+    });
+  },
+});
+
+/**
+ * LIRA-415 — `POST /oauth/token` and `POST /oauth/revoke`: 120 per minute
+ * per IP, counting every request (codes and tokens are 256-bit random, so
+ * this caps load and log noise, not guessing). These are called by OpenAI's
+ * servers straight at api.liratek.shop (vercel.json rewrites only /api,
+ * /health and /socket.io), and OpenAI's egress addresses are shared by EVERY
+ * shop's connection — so one bucket here is effectively all shops' token
+ * refreshes (each access token lives an hour). Keep it roomy.
+ * `OAUTH_TOKEN_RATE_LIMIT_MAX` tunes it.
+ */
+export const oauthTokenLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: envLimit("OAUTH_TOKEN_RATE_LIMIT_MAX", 120),
+  keyGenerator: clientKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    logger.warn({ ip: clientIp(req), path: req.path }, "Rate limit exceeded - oauth token");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(429).json({
+      error: "too_many_requests",
+      error_description: "Too many requests from this address, try again in a minute.",
     });
   },
 });

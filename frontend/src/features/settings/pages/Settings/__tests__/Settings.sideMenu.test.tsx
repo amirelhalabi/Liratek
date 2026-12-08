@@ -35,6 +35,11 @@ jest.mock("@/features/offline/components/PairThisPcCard", () => ({
   PairThisPcCard: () => <div data-testid="panel-this-pc" />,
 }));
 
+let mockChatGptAvailable = true;
+jest.mock("../useChatGptAppAvailable", () => ({
+  useChatGptAppAvailable: () => mockChatGptAvailable,
+}));
+
 let mockSearchParams = new URLSearchParams();
 jest.mock("react-router-dom", () => ({
   useSearchParams: () => [mockSearchParams],
@@ -52,6 +57,7 @@ function groupTabs(name: string): string[] {
 describe("Settings — grouped side menu", () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
+    mockChatGptAvailable = true;
     delete (window as unknown as { api?: unknown }).api;
   });
   afterEach(() => {
@@ -75,14 +81,26 @@ describe("Settings — grouped side menu", () => {
       "Mobile Services",
       "Carrier Lines",
     ]);
-    // LIRA-411: Support Access is a web-only People tab.
+    // LIRA-411: Support Access is a web-only People tab; LIRA-415: so is
+    // ChatGPT, right after it.
+    expect(groupTabs("People")).toEqual([
+      "Users",
+      "Profits Password",
+      "Support Access",
+      "ChatGPT",
+    ]);
+    expect(groupTabs("Devices")).toEqual(["Paired PCs"]);
+    expect(groupTabs("Data & system")).toEqual(["Backup", "Reset Data"]);
+  });
+
+  it("web: the ChatGPT tab is hidden while the server has the app switched off", () => {
+    mockChatGptAvailable = false;
+    render(<Settings />);
     expect(groupTabs("People")).toEqual([
       "Users",
       "Profits Password",
       "Support Access",
     ]);
-    expect(groupTabs("Devices")).toEqual(["Paired PCs"]);
-    expect(groupTabs("Data & system")).toEqual(["Backup", "Reset Data"]);
   });
 
   it("desktop: desktop-only tabs sit in their groups; web-only tabs are gone", () => {
