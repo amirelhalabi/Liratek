@@ -49,13 +49,24 @@ was added.
    re-upload.
 7. Re-read the test-case figures from the Test shop on submission day. "Today" changes, and the low-stock list is 4
    products, not 2. Then submit.
-8. After approval, remove "(once LiraTek is listed in ChatGPT)" from the release note, and deactivate the reviewer.
+8. After approval, put the release-note card and bullet back (text below), without "(once LiraTek is listed in ChatGPT)", and deactivate the reviewer.
 
-**Open issue, separate from the pause:**
-- `mail@liratek.shop` (on `landing/privacy.html` and `landing/terms.html`) receives nothing. Cloudflare Email Routing
-  forwards only `social@liratek.shop`; the catch-all drops mail.
-- `privacy.html` still says emails go through Spacemail.
-- Fix: either add a Cloudflare rule mail@ → Gmail, or switch the pages to `social@`.
+**Support email fixed (2026-12-08):** Cloudflare Email Routing now also forwards `mail@liratek.shop` to the owner's Gmail (the address on the privacy and terms pages), next to `social@`. The privacy page no longer mentions Spacemail.
+
+**Release notes taken out (2026-12-08):** the owner removed the ChatGPT card and bullet from `docs/release-notes/UNRELEASED.md`, because shops cannot use it until it is listed. Put them back when the listing is approved (the screenshot stays at `frontend/public/whats-new/1.36.0/chatgpt-connection.png`). Under `## ✨ Highlights`:
+
+```markdown
+### LiraTek in ChatGPT
+
+On the web app, a shop admin can now connect the shop to ChatGPT and ask about it in a chat: a day's sales, who owes the shop money, what the shop owes OMT, Whish and suppliers, and which products are running low. ChatGPT can only read, never sell, pay or change anything. **Settings → ChatGPT** shows who connected and when it was last used, lists the recent questions ChatGPT asked in a table you can filter by result and kind of question, with repeated questions folded into one row you can open and 20 rows a page, and has a **Disconnect** button that ends it at once (once LiraTek is listed in ChatGPT).
+![Settings, ChatGPT: one connection "Connected by admin · Last used just now" with a red Disconnect button, and a Recent questions table with a "Sales ×5" row and a Debts row, both Answered](whats-new/1.36.0/chatgpt-connection.png)
+```
+
+Under `## ⚙️ Settings`:
+
+```markdown
+- Web app: new Settings → ChatGPT tab for admins. Connect LiraTek to ChatGPT to ask about sales, debts, amounts owed and low stock (read only), see the recent questions, and disconnect at any time (once LiraTek is listed in ChatGPT).
+```
 
 **Meanwhile:** the custom plugin keeps working for the owner's own ChatGPT account. Shops cannot find LiraTek in the
 directory until it is published there. If ChatGPT is not to be used at all,
