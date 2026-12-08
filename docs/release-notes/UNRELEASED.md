@@ -73,8 +73,8 @@ The bottom of the sidebar now has **★ Rate LiraTek** next to the version numbe
 
 ### LiraTek in ChatGPT
 
-On the web app, a shop admin can now connect the shop to ChatGPT and ask about it in a chat: a day's sales, who owes the shop money, what the shop owes OMT, Whish and suppliers, and which products are running low. ChatGPT can only read, never sell, pay or change anything. **Settings → ChatGPT** shows who connected and when it was last used, lists the recent questions ChatGPT asked, and has a **Disconnect** button that ends it at once (once LiraTek is listed in ChatGPT).
-![Settings, ChatGPT: one connection "Connected by admin · Last used just now" with a red Disconnect button, and Recent questions listing Debts and Sales, both Answered](whats-new/1.36.0/chatgpt-connection.png)
+On the web app, a shop admin can now connect the shop to ChatGPT and ask about it in a chat: a day's sales, who owes the shop money, what the shop owes OMT, Whish and suppliers, and which products are running low. ChatGPT can only read, never sell, pay or change anything. **Settings → ChatGPT** shows who connected and when it was last used, lists the recent questions ChatGPT asked in a table you can filter by result and kind of question, with repeated questions folded into one row you can open and 20 rows a page, and has a **Disconnect** button that ends it at once (once LiraTek is listed in ChatGPT).
+![Settings, ChatGPT: one connection "Connected by admin · Last used just now" with a red Disconnect button, and a Recent questions table with a "Sales ×5" row and a Debts row, both Answered](whats-new/1.36.0/chatgpt-connection.png)
 
 ## ⚙️ Settings
 

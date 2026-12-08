@@ -9,11 +9,14 @@
  *      followed — the consent POST is answered by `route.fetch` with no
  *      redirects, and chatgpt.com itself is stubbed as a second fence.
  *   3. Exchange the code (PKCE S256) for a token, call `get_sales_summary`
- *      and `list_debtors` over `/mcp`; match the answer by identity (the
- *      day is today's Beirut day, no error), never by position (rule 15).
+ *      for today and the 4 days before it, then `list_debtors`, over `/mcp`;
+ *      match the answer by identity (the day asked, no error), never by
+ *      position (rule 15).
  *   4. Settings › People › ChatGPT as the admin: the new connection's row
- *      (by its id, then "Connected by admin" + "Last used") and its two
- *      calls in Recent questions. Saves the What's new screenshot.
+ *      (by its id, then "Connected by admin" + "Last used"); in Recent
+ *      questions the five sales questions fold into ONE row ("Sales ×5",
+ *      found by its newest call's id) that expands to the five calls, and
+ *      the debts call is its own row. Saves the What's new screenshot.
  *   5. Disconnect through the in-page confirm; the next `/mcp` call is 401
  *      with `WWW-Authenticate … error="invalid_token"`.
  *
@@ -53,7 +56,14 @@ interface ConnectionsEnvelope {
 }
 interface CallsEnvelope {
   success: boolean;
-  data?: { calls: { id: number; tool: string; outcome: string }[] };
+  data?: {
+    calls: {
+      id: number;
+      tool: string;
+      outcome: string;
+      connection_id: number | null;
+    }[];
+  };
 }
 interface McpToolResult {
   isError?: boolean;
@@ -86,10 +96,22 @@ async function listConnections(day: ShopDay): Promise<ConnectionRow[]> {
   return r.data?.connections ?? [];
 }
 
-async function listCallIds(day: ShopDay): Promise<Set<number>> {
+async function listCalls(
+  day: ShopDay,
+): Promise<NonNullable<CallsEnvelope["data"]>["calls"]> {
   const r = await getJson<CallsEnvelope>(day, "/api/chatgpt-connections/calls");
   expect(r.success, JSON.stringify(r)).toBe(true);
-  return new Set((r.data?.calls ?? []).map((c) => c.id));
+  return r.data?.calls ?? [];
+}
+
+async function listCallIds(day: ShopDay): Promise<Set<number>> {
+  return new Set((await listCalls(day)).map((c) => c.id));
+}
+
+/** `day` minus `n` calendar days, as YYYY-MM-DD (pure date math, no zone). */
+function daysBefore(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10);
 }
 
 function mcpCall(
@@ -223,23 +245,29 @@ test("ChatGPT connects through the sign-in pages, answers, and Disconnect cuts i
     const tok = (await tokRes.json()) as { access_token: string };
     expect(tok.access_token.startsWith("ltc_")).toBe(true);
 
-    const salesRes = await mcpCall(
-      page,
-      tok.access_token,
-      1,
-      "get_sales_summary",
-      {},
-    );
-    expect(salesRes.status()).toBe(200);
-    const sales = (await salesRes.json()) as McpResponse;
-    expect(sales.error, JSON.stringify(sales)).toBeUndefined();
-    expect(sales.result?.isError ?? false, JSON.stringify(sales)).toBe(false);
-    expect(sales.result?.structuredContent?.day).toBe(beirutToday());
+    // Today first (no day = today), then the 4 days before it, back to back:
+    // a burst the Recent questions table folds into one row.
+    const today = beirutToday();
+    for (let n = 0; n < 5; n += 1) {
+      const asked = daysBefore(today, n);
+      const salesRes = await mcpCall(
+        page,
+        tok.access_token,
+        1 + n,
+        "get_sales_summary",
+        n === 0 ? {} : { day: asked },
+      );
+      expect(salesRes.status()).toBe(200);
+      const sales = (await salesRes.json()) as McpResponse;
+      expect(sales.error, JSON.stringify(sales)).toBeUndefined();
+      expect(sales.result?.isError ?? false, JSON.stringify(sales)).toBe(false);
+      expect(sales.result?.structuredContent?.day).toBe(asked);
+    }
 
     const debtorsRes = await mcpCall(
       page,
       tok.access_token,
-      2,
+      6,
       "list_debtors",
       {},
     );
@@ -259,10 +287,19 @@ test("ChatGPT connects through the sign-in pages, answers, and Disconnect cuts i
     expect(conn.connected_by).toBe("admin");
     expect(conn.last_used_at, "the questions touched last used").toBeTruthy();
 
-    const newCallIds = [...(await listCallIds(day))].filter(
-      (id) => !callIdsBefore.has(id),
+    const newCalls = (await listCalls(day)).filter(
+      (c) => !callIdsBefore.has(c.id),
     );
-    expect(newCallIds, "one call row per question").toHaveLength(2);
+    expect(newCalls, "one call row per question").toHaveLength(6);
+    for (const c of newCalls) {
+      expect(c.connection_id, "each call names its connection").toBe(conn.id);
+    }
+    const salesIds = newCalls
+      .filter((c) => c.tool === "get_sales_summary")
+      .map((c) => c.id);
+    expect(salesIds).toHaveLength(5);
+    const debtsCall = newCalls.find((c) => c.tool === "list_debtors");
+    expect(debtsCall, "the debts call").toBeTruthy();
 
     // ── 4. Settings › People › ChatGPT ───────────────────────────────────
     await page.unroute(`${BACKEND_URL}/oauth/authorize/consent`);
@@ -282,13 +319,36 @@ test("ChatGPT connects through the sign-in pages, answers, and Disconnect cuts i
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row).toContainText("Connected by admin");
     await expect(row).toContainText("Last used");
-    for (const id of newCallIds) {
+    // The five sales questions: ONE folded row, by its newest call's id.
+    const group = page.getByTestId(
+      `chatgpt-call-group-${Math.max(...salesIds)}`,
+    );
+    await expect(group).toBeVisible();
+    await expect(group).toContainText("Sales ×5");
+    await expect(group).toContainText("Answered");
+    const debtsRow = page.getByTestId(`chatgpt-call-${debtsCall!.id}`);
+    await expect(debtsRow).toBeVisible();
+    await expect(debtsRow).toContainText("Debts");
+    await expect(debtsRow).toContainText("Answered");
+    for (const id of salesIds) {
+      await expect(page.getByTestId(`chatgpt-call-${id}`)).toHaveCount(0);
+    }
+
+    await group.scrollIntoViewIfNeeded();
+    await page.mouse.move(5, 5); // no hover highlight in the picture
+    await page.screenshot({ path: SCREENSHOT, animations: "disabled" });
+
+    // Expand: the five calls show underneath, each answered.
+    const toggle = group.getByRole("button", { name: /Show these 5 questions/ });
+    await toggle.click();
+    await expect(
+      group.getByRole("button", { name: "Hide these questions" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    for (const id of salesIds) {
       const callRow = page.getByTestId(`chatgpt-call-${id}`);
       await expect(callRow).toBeVisible();
       await expect(callRow).toContainText("Answered");
     }
-    await page.mouse.move(5, 5); // no hover highlight in the picture
-    await page.screenshot({ path: SCREENSHOT, animations: "disabled" });
 
     // ── 5. Disconnect through the in-page confirm ────────────────────────
     await row.getByRole("button", { name: "Disconnect" }).click();

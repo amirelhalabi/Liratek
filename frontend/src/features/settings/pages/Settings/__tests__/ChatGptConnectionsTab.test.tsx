@@ -13,7 +13,12 @@
  */
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ChatGptCallsList, ChatGptConnectionsList } from "@liratek/core";
+import {
+  chatgptCallsListSchema,
+  type ChatGptCallSummary,
+  type ChatGptCallsList,
+  type ChatGptConnectionsList,
+} from "@liratek/core";
 import ChatGptConnectionsTab from "../ChatGptConnectionsTab";
 
 const mockGetConnections = jest.fn<Promise<ChatGptConnectionsList>, []>();
@@ -27,7 +32,11 @@ const mockApi = {
   getChatGptCalls: mockGetCalls,
   getClients: mockGetClients,
 };
-jest.mock("@liratek/ui", () => ({ useApi: () => mockApi }));
+// The real DataTable renders the questions table; only useApi is replaced.
+jest.mock("@liratek/ui", () => ({
+  ...jest.requireActual("@liratek/ui"),
+  useApi: () => mockApi,
+}));
 
 let mockIsElectron = false;
 jest.mock("@/api/backendApi", () => ({
@@ -178,10 +187,11 @@ describe("ChatGptConnectionsTab", () => {
  * display), and the outcome as text plus an icon. Written before the
  * section existed and seen failing (PROGRESS.md).
  */
-const CALLS: ChatGptCallsList = {
+const CALLS: ChatGptCallsList = chatgptCallsListSchema.parse({
   calls: [
     {
       id: 5,
+      connection_id: 7,
       at: "2026-12-08T09:15:00.000Z",
       tool: "-",
       subject_day: null,
@@ -191,6 +201,7 @@ const CALLS: ChatGptCallsList = {
     },
     {
       id: 4,
+      connection_id: 7,
       at: "2026-12-08T09:10:00.000Z",
       tool: "list_low_stock",
       subject_day: null,
@@ -200,6 +211,7 @@ const CALLS: ChatGptCallsList = {
     },
     {
       id: 3,
+      connection_id: 7,
       at: "2026-12-08T09:05:00.000Z",
       tool: "list_debtors",
       subject_day: null,
@@ -209,6 +221,7 @@ const CALLS: ChatGptCallsList = {
     },
     {
       id: 2,
+      connection_id: 7,
       at: "2026-12-08T09:00:00.000Z",
       tool: "get_sales_summary",
       subject_day: "2026-12-08",
@@ -217,7 +230,7 @@ const CALLS: ChatGptCallsList = {
       reason: null,
     },
   ],
-};
+});
 
 describe("ChatGptConnectionsTab — Recent questions", () => {
   it("lists each call with the kind, the subject and the outcome, newest first", async () => {
@@ -285,5 +298,158 @@ describe("ChatGptConnectionsTab — Recent questions", () => {
     renderTab();
     expect(await screen.findByText("Could not load recent questions")).toBeTruthy();
     expect(screen.getByTestId("chatgpt-connection-7")).toBeTruthy();
+  });
+});
+
+/**
+ * LIRA-415 follow-up (owner design 2026-12-08) — Recent questions as a
+ * table: column headers, a compact "When", repeats folded into one row that
+ * expands, Result / Question filters applied before grouping, 20 rows a
+ * page. Written before the table existed and seen failing (PROGRESS.md).
+ */
+const MINUTE = 60 * 1000;
+let seq = 5000;
+function mkCall(msAgo: number, over: Partial<ChatGptCallSummary> = {}): ChatGptCallSummary {
+  seq += 1;
+  return {
+    id: seq,
+    at: new Date(Date.now() - msAgo).toISOString(),
+    connection_id: 7,
+    tool: "get_sales_summary",
+    subject_day: "2026-12-08",
+    subject_client_id: null,
+    outcome: "answered",
+    reason: null,
+    ...over,
+  };
+}
+/** Newest first, through the schema (rule 24). */
+function list(calls: ChatGptCallSummary[]): ChatGptCallsList {
+  return chatgptCallsListSchema.parse({ calls });
+}
+
+describe("ChatGptConnectionsTab — Recent questions table", () => {
+  it("has the When · Question · About · Result headers", async () => {
+    mockGetCalls.mockResolvedValue(list([mkCall(MINUTE)]));
+    renderTab();
+    const table = await screen.findByTestId("data-table");
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent?.trim());
+    expect(headers).toEqual(["When", "Question", "About", "Result"]);
+  });
+
+  it("shows a compact When with the full date and time in a tooltip", async () => {
+    const today = new Date();
+    today.setHours(0, 30, 0, 0); // early today, never "yesterday"
+    const c = mkCall(Date.now() - today.getTime());
+    const old = mkCall(0, { at: "2025-03-04T10:00:00.000Z" });
+    mockGetCalls.mockResolvedValue(list([c, old]));
+    renderTab();
+    const when = within(await screen.findByTestId(`chatgpt-call-${c.id}`)).getByTestId(
+      "chatgpt-when",
+    );
+    expect(when.textContent).toMatch(/^Today \d{1,2}:30\s?(AM|PM)$/);
+    expect(when.getAttribute("title")).toMatch(/\d{4}/);
+    const oldWhen = within(screen.getByTestId(`chatgpt-call-${old.id}`)).getByTestId(
+      "chatgpt-when",
+    );
+    expect(oldWhen.textContent).toMatch(/Mar 4, 2025/);
+  });
+
+  it("folds a burst of repeats into one row that expands and collapses", async () => {
+    const days = ["2026-12-08", "2026-12-07", "2026-11-19", "2026-12-01", "2026-12-05"];
+    const burst = days.map((d, i) => mkCall(MINUTE + i * 20_000, { subject_day: d }));
+    const debts = mkCall(20 * MINUTE, { tool: "list_debtors", subject_day: null });
+    mockGetCalls.mockResolvedValue(list([...burst, debts]));
+    renderTab();
+    const newest = burst[0]!;
+    const group = await screen.findByTestId(`chatgpt-call-group-${newest.id}`);
+    expect(group.textContent).toMatch(/Sales ×5/);
+    expect(group.textContent).toMatch(/Nov 19 – Dec 8/);
+    expect(group.textContent).toMatch(/Answered/);
+    // the single debts call is a normal row
+    expect(screen.getByTestId(`chatgpt-call-${debts.id}`)).toBeTruthy();
+    for (const c of burst) expect(screen.queryByTestId(`chatgpt-call-${c.id}`)).toBeNull();
+
+    const toggle = within(group).getByRole("button");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    for (const c of burst) expect(screen.getByTestId(`chatgpt-call-${c.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`chatgpt-call-${burst[2]!.id}`).textContent).toMatch(/Nov.*19/);
+
+    fireEvent.click(group); // clicking the row toggles too
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    for (const c of burst) expect(screen.queryByTestId(`chatgpt-call-${c.id}`)).toBeNull();
+
+    fireEvent.keyDown(group, { key: "Enter" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("filters by result and question kind, with the count, before grouping", async () => {
+    const calls = [
+      mkCall(MINUTE),
+      mkCall(MINUTE + 10_000, { tool: "list_debtors", subject_day: null }),
+      mkCall(MINUTE + 20_000),
+      mkCall(MINUTE + 30_000, { outcome: "failed", reason: "failed_internal" }),
+    ];
+    mockGetCalls.mockResolvedValue(list(calls));
+    renderTab();
+    await screen.findByTestId(`chatgpt-call-${calls[0]!.id}`);
+    expect(screen.getByTestId("chatgpt-calls-count").textContent).toBe("4 questions");
+
+    fireEvent.change(screen.getByLabelText("Result"), { target: { value: "failed" } });
+    expect(screen.getByTestId("chatgpt-calls-count").textContent).toBe("1 question");
+    expect(screen.getByTestId(`chatgpt-call-${calls[3]!.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`chatgpt-call-${calls[0]!.id}`)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Result"), { target: { value: "answered" } });
+    fireEvent.change(screen.getByLabelText("Question"), {
+      target: { value: "get_sales_summary" },
+    });
+    // the debts call between them is filtered out → the two sales calls fold
+    expect(screen.getByTestId("chatgpt-calls-count").textContent).toBe("2 questions");
+    expect(screen.getByTestId(`chatgpt-call-group-${calls[0]!.id}`).textContent).toMatch(
+      /Sales ×2/,
+    );
+
+    fireEvent.change(screen.getByLabelText("Question"), {
+      target: { value: "list_low_stock" },
+    });
+    expect(screen.getByText("No questions match these filters")).toBeTruthy();
+    expect(screen.queryByText("No questions yet")).toBeNull();
+  });
+
+  it("shows 20 rows a page (a group is one row) with previous / next", async () => {
+    // 24 singles 5 minutes apart, then a burst of 3 → 25 rows
+    const singles = Array.from({ length: 24 }, (_, i) =>
+      mkCall((i + 1) * 5 * MINUTE, {
+        tool: i % 2 === 0 ? "get_sales_summary" : "list_low_stock",
+        subject_day: i % 2 === 0 ? "2026-12-08" : null,
+      }),
+    );
+    const burst = [0, 1, 2].map((i) =>
+      mkCall(200 * MINUTE + i * 10_000, { tool: "get_amounts_owed", subject_day: null }),
+    );
+    mockGetCalls.mockResolvedValue(list([...singles, ...burst]));
+    renderTab();
+    await screen.findByTestId(`chatgpt-call-${singles[0]!.id}`);
+    const rowsOnPage = () =>
+      screen.getAllByTestId(/^chatgpt-call-(group-)?\d+$/).length;
+    expect(rowsOnPage()).toBe(20);
+    expect(screen.getByText(/1–20 of 25/)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("pagination-next"));
+    expect(rowsOnPage()).toBe(5);
+    const group = screen.getByTestId(`chatgpt-call-group-${burst[0]!.id}`);
+
+    // expanding a group on page 2 stays on page 2
+    fireEvent.click(within(group).getByRole("button"));
+    expect(screen.getByText(/21–25 of 25/)).toBeTruthy();
+    for (const c of burst) expect(screen.getByTestId(`chatgpt-call-${c.id}`)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("pagination-prev"));
+    expect(screen.getByText(/1–20 of 25/)).toBeTruthy();
   });
 });

@@ -880,7 +880,9 @@ export class ChatGptConnectionService {
    * LIRA-415 US7 — the shop's "Recent questions": its newest calls, newest
    * first, refused ones included, at most 100. The stored subject is split
    * once here into a day or a client id (it never holds a name). Only the
-   * fields the screen shows: no connection id, shop id or timing.
+   * fields the screen uses: no shop id or timing. The connection id is kept
+   * so the screen can fold repeats from one connection (owner design
+   * 2026-12-08) — admin-only, the shop's own ids, already on the same tab.
    */
   listCalls(tenantId: number, limit: number = CHATGPT_CALLS_MAX): ChatGptCallsList {
     const capped = Math.min(
@@ -894,6 +896,7 @@ export class ChatGptConnectionService {
       return {
         id: r.id,
         at: r.created_at,
+        connection_id: r.connection_id,
         tool: r.tool,
         subject_day: /^\d{4}-\d{2}-\d{2}$/.test(subject) ? subject : null,
         subject_client_id: clientId !== null && clientId > 0 ? clientId : null,

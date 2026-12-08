@@ -703,3 +703,32 @@ The guards then passed: 42 suites / 392 tests. These guards existed before the c
 - Local hazard: running lira-web-108 rewrites `whats-new/1.35.0/settings-side-menu.png`. With the flag on, it now shows the ChatGPT tab. Do not commit that file if it changes.
 
 Only T057's figures are left; they come from the live Test shop on submission day.
+
+## Follow-up 2026-12-08 — Recent questions as a table (owner design)
+
+- **Built:** When · Question · About · Result table on the shared `DataTable` (its header, rows and
+  prev/next pagination, 20 rows a page; a folded row counts as one). Compact When ("Today 3:01 AM",
+  "Yesterday …", "Dec 8, …", year only when not this year) with the full date and time in the tooltip.
+  Repeats fold into one row ("Sales ×5", About = day span "Dec 4 – Dec 8" / "3 clients" / blank)
+  that expands with a chevron (`aria-expanded`), a row click or Enter. Result and Question filters
+  run before grouping; "N questions" count; "No questions match these filters". Grouping lives only
+  in `frontend/src/features/settings/pages/Settings/groupChatGptCalls.ts` (rule 14).
+- **Deviation — `connection_id` added to the calls summary.** The brief assumed it was on the row;
+  it was deliberately left out ("only the fields the screen shows"). Grouping by connection needs
+  it, so `chatgptCallSummarySchema` + `ChatGptConnectionService.listCalls` now return it
+  (admin-only, the shop's own ids, already on the same tab as `chatgpt-connection-<id>`). The
+  backend guard that asserted `connection_id` is absent was changed to expect it.
+- **Failing first (rule 17):** the backend api test (`toEqual` with `connection_id: 1`) failed with
+  the field missing from the received object; `groupChatGptCalls.test.ts` failed with "Cannot find
+  module '../groupChatGptCalls'"; the 5 new table tests in `ChatGptConnectionsTab.test.tsx` failed
+  with "Unable to find … data-table / chatgpt-when / chatgpt-call-group-… / chatgpt-calls-count" and
+  the page-size count. Then implemented: all green. Not proven failing-first: the "expanding a
+  group on page 2 stays on page 2" step (its test first failed earlier, at the 20-rows count) and
+  the new lira-web-114 assertions (first run after the implementation existed).
+- **Counts:** Settings `__tests__/` 49 suites / 268 tests; backend chatgpt api + oauth suites 5 / 78;
+  core ChatGpt repo/service 3 / 24. `yarn typecheck` 59 s exit 0; `yarn lint` 0 errors;
+  `check:i18n` 0 findings; `check:transport-parity` 0 violations; release notes `--check` ok.
+- **e2e lira-web-114:** now asks Sales for today and the 4 days before, then Debts (6 calls, each
+  with `connection_id` = the new connection), finds the folded row by its newest call id, screenshots
+  it collapsed, expands it and checks the 5 calls by id. 1 passed (3.0 s test, 7.2 s run).
+  Screenshot `frontend/public/whats-new/1.36.0/chatgpt-connection.png` shows "Sales ×5" + Debts.

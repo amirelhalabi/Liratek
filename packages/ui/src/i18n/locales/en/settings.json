@@ -945,7 +945,28 @@
         "bad_input": "ChatGPT asked in a way LiraTek does not understand",
         "failed_internal": "LiraTek was not available",
         "other": "Not answered"
-      }
+      },
+      "col": {
+        "when": "When",
+        "question": "Question",
+        "about": "About",
+        "result": "Result"
+      },
+      "today": "Today {{time}}",
+      "yesterday": "Yesterday {{time}}",
+      "groupQuestion": "{{tool}} ×{{count}}",
+      "daySpan": "{{from}} – {{to}}",
+      "clients_one": "{{count}} client",
+      "clients_other": "{{count}} clients",
+      "count_one": "{{count}} question",
+      "count_other": "{{count}} questions",
+      "filterResult": "Result",
+      "filterQuestion": "Question",
+      "filterAll": "All",
+      "noMatch": "No questions match these filters",
+      "expand": "Show these {{count}} questions",
+      "collapse": "Hide these questions",
+      "pageLabel": "rows"
     }
   }
 }

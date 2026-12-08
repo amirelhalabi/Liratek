@@ -9120,6 +9120,8 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 
 **Decisions (owner 2026-12-07):** shop admins only; all four questions in version 1; free for every web shop.
 
+**What users will notice:** on the web app, a shop admin can connect LiraTek in ChatGPT and ask about today's sales, who owes money, what the shop owes and low stock. ChatGPT can only read, never sell or pay. Settings → ChatGPT shows who connected, a Disconnect button and the recent questions as a table with filters, where repeated questions fold into one row.
+
 **Plan (2026-12-08):** `specs/415-chatgpt-app/plan.md` plus research, data model, contracts and quickstart.
 - `api.liratek.shop` gets `/mcp` with 5 read-only tools and a small OAuth 2.1 server. The sign-in asks for shop address, username and password, admins only, then a consent screen.
 - Tokens are opaque `ltc_`/`ltr_` strings, hashed in 5 new platform.db tables (migration v241). A test proves they never work on `/api/*`.

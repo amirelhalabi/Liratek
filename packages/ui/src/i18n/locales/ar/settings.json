@@ -957,7 +957,36 @@
         "bad_input": "سأل ChatGPT بطريقة لا يفهمها LiraTek",
         "failed_internal": "LiraTek لم يكن متاحاً",
         "other": "لم تتم الإجابة"
-      }
+      },
+      "col": {
+        "when": "الوقت",
+        "question": "السؤال",
+        "about": "عن",
+        "result": "النتيجة"
+      },
+      "today": "اليوم {{time}}",
+      "yesterday": "أمس {{time}}",
+      "groupQuestion": "{{tool}} ×{{count}}",
+      "daySpan": "{{from}} – {{to}}",
+      "clients_zero": "{{count}} زبون",
+      "clients_one": "زبون واحد",
+      "clients_two": "زبونان",
+      "clients_few": "{{count}} زبائن",
+      "clients_many": "{{count}} زبونًا",
+      "clients_other": "{{count}} زبون",
+      "count_zero": "{{count}} سؤال",
+      "count_one": "سؤال واحد",
+      "count_two": "سؤالان",
+      "count_few": "{{count}} أسئلة",
+      "count_many": "{{count}} سؤالًا",
+      "count_other": "{{count}} سؤال",
+      "filterResult": "النتيجة",
+      "filterQuestion": "السؤال",
+      "filterAll": "الكل",
+      "noMatch": "لا أسئلة تطابق هذه الفلاتر",
+      "expand": "عرض هذه الأسئلة ({{count}})",
+      "collapse": "إخفاء هذه الأسئلة",
+      "pageLabel": "صفوف"
     }
   }
 }

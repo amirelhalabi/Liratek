@@ -103,6 +103,12 @@ export const chatgptCallOutcomeSchema = z.enum(["answered", "refused", "failed"]
 export const chatgptCallSummarySchema = z.object({
   id: z.number().int().positive(),
   at: z.string(),
+  /**
+   * The connection that asked; null when the token was unknown. Recent
+   * questions folds a burst of repeats from ONE connection into one row
+   * (owner design 2026-12-08).
+   */
+  connection_id: z.number().int().positive().nullable(),
   tool: z.string(),
   subject_day: z.string().nullable(),
   subject_client_id: z.number().int().positive().nullable(),

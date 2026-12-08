@@ -292,6 +292,8 @@ describe("GET /api/chatgpt-connections/calls", () => {
     expect(calls[0]).toEqual({
       id: expect.any(Number),
       at: expect.any(String),
+      // Recent questions groups repeats by connection (owner design 2026-12-08)
+      connection_id: 1,
       tool: "-",
       subject_day: null,
       subject_client_id: null,
@@ -310,7 +312,7 @@ describe("GET /api/chatgpt-connections/calls", () => {
     expect([...times].sort((a, b) => b - a)).toEqual(times);
     // shop 6's call is newer than 98 of shop 5's, and never appears
     expect(calls.some((c) => c.tool === "list_debtors" && c.subject_client_id === null)).toBe(false);
-    expect(JSON.stringify(res.body)).not.toMatch(/target_tenant_id|connection_id|duration_ms/);
+    expect(JSON.stringify(res.body)).not.toMatch(/target_tenant_id|duration_ms/);
   });
 
   it("defaults to 100 and never returns more, whatever limit is asked", async () => {
