@@ -9107,7 +9107,9 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 
 **What users will notice:** The sidebar's bottom row now has "★ Rate LiraTek" next to the version, which opens LiraTek's Google review page. Admins also see an "Enjoying LiraTek?" card in the bottom corner once, after saving a Checkpoint or finishing a POS sale, with Leave a review, Later and Don't ask again.
 
-## LIRA-415: LiraTek app in ChatGPT (read-only) — MEDIUM — BUILT 2026-12-08 (on main, 74c44da1)
+## LIRA-415: LiraTek app in ChatGPT (read-only) — MEDIUM — BUILT + LIVE 2026-12-08 (74c44da1, 7cd4e018); OpenAI submission PAUSED
+
+**Paused (owner 2026-12-08):** OpenAI's identity check needs a payment method, and the owner will not pay extra for the listing. The plugin ZIP is ready and all 8 review cases passed in ChatGPT. Nothing was uploaded. Where it stopped and how to resume: `specs/415-chatgpt-app/PROGRESS.md` › "PAUSED 2026-12-08".
 
 **Why (owner 2026-12-07):** The owner wants LiraTek listed in ChatGPT's Plugins directory, next to Gmail, GitHub and Stripe. Shops could ask "how much did I sell today?" or "who owes me money?" from ChatGPT, and the directory is a new place where shops find LiraTek. OpenAI lists only apps built to its standard (an MCP server with OAuth sign-in) that pass its review. The owner explainer is the "LiraTek in ChatGPT" artifact.
 

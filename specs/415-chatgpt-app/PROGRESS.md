@@ -1,5 +1,66 @@
 # LIRA-415 progress log
 
+## PAUSED 2026-12-08 — where we stopped (read this first)
+
+**Status:** the app is built, on main and live. `CHATGPT_APP_ENABLED=true` on Fly. Submission to OpenAI's plugin
+directory is **paused by the owner**: OpenAI's identity check needs a payment method, and the owner does not want to
+pay anything extra for the listing.
+
+**Done:**
+- Built and pushed: `74c44da1` (the app), `da95a883` (sprint status), `7cd4e018` (Recent questions table + icon).
+  CI green, API deploy green.
+- Connected in ChatGPT as a custom plugin (Developer Mode) on the owner's ChatGPT account, signed in to the Test shop.
+  Disconnect and reconnect both tested and working.
+- **All 8 review cases run in ChatGPT on 2026-12-08 and checked against the Test shop's pages:**
+  - sales today: 2 sales, $25 (the $19 adapter plus the $6 case paid in 534,000 LBP);
+  - sales on 7 Dec: none;
+  - debts: 13 clients, $267.50 and 10,683,000 LBP;
+  - amounts owed: OMT $778 and 2,100,000 LBP, Beirut Mobile Distribution $1,510, Katsh $120;
+  - low stock: 4 products;
+  - "sell a case", "send $100 by OMT" and "weather" were all refused or answered without LiraTek.
+  - Minor: ChatGPT said "all sales in USD" for today. The case is priced in USD and was paid in LBP.
+- Test shop sample data added on 2026-12-08: sales RCP-2682 ($19 cash) and RCP-2683 (534,000 LBP cash). Min. Stock
+  Alert set to 3 on the Apple 20W adapter and the Samsung A55 Clear Case, each with 1 in stock.
+- **The plugin ZIP is ready:**
+  - built from `docs/marketing/chatgpt-listing/plugin/` (`plugin.json`, `mcp.json`, `assets/logo.png`);
+  - output: `docs/marketing/chatgpt-listing/liratek-plugin.zip`;
+  - OpenAI changed the flow: listing, test cases and MCP sign-in now go in a ZIP, not a web form (docs:
+    `https://developers.openai.com/plugins/deploy/submission`);
+  - support URL in the ZIP is `https://liratek.shop/wa`, because the email address does not work (see below).
+- Verified that every tool marks `readOnlyHint` / `destructiveHint` / `openWorldHint` explicitly
+  (`backend/src/mcp/server.ts`); OpenAI's scan requires that.
+
+**Where it stopped:** OpenAI Platform › Settings › Organization › Verifications › Individual › Start showed "Payment
+method required". The owner decided not to add a card (2026-12-08). Nothing was uploaded or submitted, and no card
+was added.
+
+**To resume (only if the owner decides to pay or OpenAI drops the card rule):**
+1. Add a default payment method, then do the Individual verification (photo ID and selfie). The owner chose
+   Individual: ChatGPT will show his personal name as the developer.
+2. Set `developerName` in `plugin.json` to the verified name, if the upload flags it.
+3. Upload the ZIP on `platform.openai.com/plugins` and fix the findings it lists. The category "Business" may need to
+   become "Productivity".
+4. Connect the MCP server. OpenAI shows a domain token; serve it with
+   `yarn api secrets set OPENAI_APPS_CHALLENGE=<token>`. Today `/.well-known/openai-apps-challenge` returns 404 on
+   purpose.
+5. Create the reviewer admin user on the Test shop (OPERATIONS.md › Reviewer account). Type its sign-in only into
+   Review information › Review details, never into the ZIP.
+6. Record the demo video (connect, 4 questions, disconnect), put its URL in `review.demo_recording_url`, re-zip and
+   re-upload.
+7. Re-read the test-case figures from the Test shop on submission day. "Today" changes, and the low-stock list is 4
+   products, not 2. Then submit.
+8. After approval, remove "(once LiraTek is listed in ChatGPT)" from the release note, and deactivate the reviewer.
+
+**Open issue, separate from the pause:**
+- `mail@liratek.shop` (on `landing/privacy.html` and `landing/terms.html`) receives nothing. Cloudflare Email Routing
+  forwards only `social@liratek.shop`; the catch-all drops mail.
+- `privacy.html` still says emails go through Spacemail.
+- Fix: either add a Cloudflare rule mail@ → Gmail, or switch the pages to `social@`.
+
+**Meanwhile:** the custom plugin keeps working for the owner's own ChatGPT account. Shops cannot find LiraTek in the
+directory until it is published there. If ChatGPT is not to be used at all,
+`yarn api secrets set CHATGPT_APP_ENABLED=false` switches it off.
+
 ## T001 — SDK spike (2026-12-08)
 
 **Decision: use the SDK** (`@modelcontextprotocol/sdk` `~1.32.2`, resolved 1.32.2), through its

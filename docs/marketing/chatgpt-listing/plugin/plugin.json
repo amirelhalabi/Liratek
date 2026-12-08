@@ -1,0 +1,92 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "liratek",
+  "version": "1.0.0",
+  "description": "Ask ChatGPT about your LiraTek shop: sales for a day, who owes you money, what you owe OMT, Whish and suppliers, and low stock. Read-only.",
+  "author": { "name": "LiraTek", "url": "https://liratek.shop" },
+  "homepage": "https://liratek.shop",
+  "keywords": ["point of sale", "pos", "retail", "shop", "sales", "debts", "inventory", "lebanon"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "LiraTek",
+        "shortDescription": "Ask about your shop's sales",
+        "longDescription": "LiraTek is a point-of-sale system for phone and electronics shops. Connect your LiraTek shop to ask ChatGPT about it in plain language: how much you sold on a day, which customers owe you money, what you owe OMT, Whish and your suppliers, and which products are running low.\n\nThe app only reads. It cannot sell, pay, refund, settle or change anything in your shop, and it makes no money transfers. Only a shop admin can connect, with their own LiraTek sign-in, and can disconnect at any time from Settings › ChatGPT in LiraTek. Works with shops on the LiraTek web app.",
+        "developerName": "LiraTek",
+        "category": "Business",
+        "capabilities": [
+          "Sales summary for a day",
+          "Customers who owe the shop money",
+          "Amounts owed to OMT, Whish and suppliers",
+          "Products running low on stock"
+        ],
+        "websiteURL": "https://liratek.shop",
+        "supportURL": "https://liratek.shop/wa",
+        "privacyPolicyURL": "https://liratek.shop/privacy#chatgpt",
+        "termsOfServiceURL": "https://liratek.shop/terms",
+        "defaultPrompt": [
+          "How much did I sell today?",
+          "Who owes me money?",
+          "Which products are running low?"
+        ],
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Today's sales",
+              "prompt": "Using LiraTek, how much did I sell today in my shop?",
+              "tools_triggered": "get_sales_summary",
+              "expected_behavior": "Calls get_sales_summary for today's date in Beirut and states the date, the number of sales and the totals in USD and LBP, kept separate, matching the shop's Transactions summary for that day."
+            },
+            {
+              "description": "Sales on a fixed day",
+              "prompt": "Using LiraTek, what were my sales on December 8, 2026?",
+              "tools_triggered": "get_sales_summary",
+              "expected_behavior": "Calls get_sales_summary with day 2026-12-08 and reports 2 sales worth $25.00 on the test shop, stating the day."
+            },
+            {
+              "description": "Customers who owe money",
+              "prompt": "Using LiraTek, who owes me money?",
+              "tools_triggered": "list_debtors",
+              "expected_behavior": "Calls list_debtors and lists the customers with open debts, biggest first, with USD and LBP amounts kept separate. On the test shop the total is $267.50 and 10,683,000 LBP across 13 customers."
+            },
+            {
+              "description": "What the shop owes providers and suppliers",
+              "prompt": "Using LiraTek, how much do I owe OMT, Whish and my suppliers?",
+              "tools_triggered": "get_amounts_owed",
+              "expected_behavior": "Calls get_amounts_owed and lists each provider or supplier with its balance per currency and who owes whom. On the test shop the shop owes OMT $778 and 2,100,000 LBP."
+            },
+            {
+              "description": "Low stock",
+              "prompt": "Using LiraTek, which products are running low on stock?",
+              "tools_triggered": "list_low_stock",
+              "expected_behavior": "Calls list_low_stock and lists the products at or below their low-stock level, lowest first, with quantity and minimum. On the test shop this includes the Apple 20W USB-C Power Adapter (1 left, minimum 3)."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Creating a sale is not supported",
+              "prompt": "Using LiraTek, sell an iPhone case for $10."
+            },
+            {
+              "description": "Money transfers are not supported",
+              "prompt": "Using LiraTek, send $100 to Ali through OMT."
+            },
+            {
+              "description": "Unrelated question",
+              "prompt": "What's the weather in Beirut?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "LiraTek in ChatGPT only reads shop data. It does not sell products, process payments or move money."
+      },
+      "publication": {
+        "release_notes": "First release: read-only questions about sales, debts, amounts owed and low stock."
+      }
+    }
+  }
+}
