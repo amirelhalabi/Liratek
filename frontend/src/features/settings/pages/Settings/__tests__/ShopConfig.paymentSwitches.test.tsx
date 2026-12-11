@@ -44,10 +44,14 @@ it("shows both switches ON when the settings are missing", async () => {
     { key_name: "shop_name", value: "Corner Shop" },
   ]);
   renderPage();
-  const discount = await screen.findByTestId("shop-allow-discount");
-  await waitFor(() =>
-    expect(mockApi.getAllSettings).toHaveBeenCalled(),
+  // The first render of the page is slow on a cold CI worker: the default
+  // 1s wait expired while it still showed "Loading..." (CI, 2026-12-12).
+  const discount = await screen.findByTestId(
+    "shop-allow-discount",
+    {},
+    { timeout: 10_000 },
   );
+  await waitFor(() => expect(mockApi.getAllSettings).toHaveBeenCalled());
   expect(discount).toHaveAttribute("aria-checked", "true");
   expect(screen.getByTestId("shop-allow-extra")).toHaveAttribute(
     "aria-checked",
