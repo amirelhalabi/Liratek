@@ -111,12 +111,13 @@ export function requireR2Env(env: Readonly<Record<string, string | undefined>>):
 }
 
 /**
- * The newest local write of a SQLite file: the later mtime of the file and
- * its `-wal` (WAL mode writes go to the -wal first). null = no such file.
+ * When a SQLite file last really changed: the mtime of its `-wal`, since in
+ * WAL mode every write lands there first. The main file's mtime is NOT a
+ * write: a checkpoint (every shutdown runs one) copies pages into it and
+ * touches it without adding anything to back up, which made quiet shops read
+ * as days behind after each deploy (2026-12-11). The main file is used only
+ * when there is no -wal. null = no such file.
  */
 export function sqliteLocalWriteMs(statMtimeMs: (p: string) => number | null, dbPath: string): number | null {
-  const a = statMtimeMs(dbPath);
-  const b = statMtimeMs(`${dbPath}-wal`);
-  if (a === null && b === null) return null;
-  return Math.max(a ?? 0, b ?? 0);
+  return statMtimeMs(`${dbPath}-wal`) ?? statMtimeMs(dbPath);
 }

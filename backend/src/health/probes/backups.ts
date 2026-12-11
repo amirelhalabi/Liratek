@@ -5,8 +5,8 @@
  * Graded on LAG, not wall-clock age (deviation, PROGRESS.md): Litestream
  * uploads only when the database changes (plus a 24 h snapshot), so the
  * newest object's age measures write activity. Lag = newest local write
- * (mtime of the file / its -wal) − newest object under `platform/`, floored
- * at 0. The wall-clock age is kept for information.
+ * (mtime of the -wal, see `sqliteLocalWriteMs`) − newest object under
+ * `platform/`, floored at 0. The wall-clock age is kept for information.
  */
 import fs from "node:fs";
 import { createR2Lister, requireR2Env } from "../r2.js";
