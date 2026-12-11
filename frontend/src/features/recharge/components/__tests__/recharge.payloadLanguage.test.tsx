@@ -33,6 +33,7 @@
  * the module's conversion and passing on the unconverted forms, as a payload
  * equality guard does by nature.
  */
+import { appWalletOwnMethod } from "@liratek/core";
 import { useState } from "react";
 import {
   render,
@@ -954,5 +955,29 @@ describe("Mobile Recharge forms — the payload does not depend on the language 
     expect(alertSpy).not.toHaveBeenCalled();
     expect(en[s.call]).toHaveLength(s.count ?? 1);
     expect(ar).toEqual(en);
+  });
+});
+
+// Owner rule 2026-12-12 (Corner Tech): a partner app send is always paid
+// from the app's own wallet, by the amount sent — never Cash, never the fee.
+describe("OMT App send, For Partner — the money leaves the app wallet", () => {
+  it("sends one OUT line on the app's own wallet for the amount sent", async () => {
+    const s = SCENARIOS.find((x) => x.name === "OMT App send, For Partner")!;
+    const captured = await run(s);
+    const payload = captured[s.call][0] as {
+      amount: number;
+      commission: number;
+      payments: unknown[];
+    };
+    expect(payload.amount).toBe(100);
+    expect(payload.commission).toBe(2);
+    expect(payload.payments).toEqual([
+      {
+        method: appWalletOwnMethod("OMT_APP"),
+        currencyCode: "USD",
+        amount: 100,
+        direction: "OUT",
+      },
+    ]);
   });
 });

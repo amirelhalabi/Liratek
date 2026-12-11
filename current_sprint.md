@@ -9148,3 +9148,23 @@ Needs: a dry-run mode that lists what it would delete; a guard test that a live 
 - Open: deleting a shop leaves connections marked active (access still refused); a refused call after Disconnect is not listed (keys already deleted); dashboard low-stock count includes deleted/virtual products (pre-existing).
 
 **What users will notice (once built):** Shop admins can add LiraTek in ChatGPT, sign in once, and ask about their sales, debts, balances and low stock. Settings shows that ChatGPT is connected, with a Disconnect button and a list of what it asked.
+
+---
+
+## LIRA-416: Partner Whish App / OMT App send always leaves the app wallet — HIGH — BUILT 2026-12-12 (not committed)
+
+**Reported by:** Corner Tech (2026-12-09, #24261 / #24267, partner Amir, $20).
+
+**Problem:** the "For Partner" send on the Whish App / OMT App transfer screen had a "Paid from" picker that started on Cash. Left on Cash, the cash drawer went down and the app wallet did not, while the partner balance went up. Cashiers refunded and retried (also Samer 2026-11-30, Na2ib 2026-12-02).
+
+**Owner rule (2026-12-12):** a Whish App / OMT App transaction moves the Whish App / OMT App drawer, for a partner or not. This replaces the earlier PFT-3b choice "the shop fronts the transfer from any drawer".
+
+**Built:**
+- Core (`FinancialServiceRepository`, FOR app-wallet SEND): every OUT leg must resolve to the app's own drawer, in the transfer's currency, and together equal the amount sent; anything else is refused. The partner owes amount + fee (`partnerOwedDelta`), from the row, not from the legs.
+- `appWalletOwnMethod(provider)` in `utils/walletTransfer.ts`: one definition of the wallet's method, used by all three leg builders (`OmtWhishAppTransferForm`, `FinancialForm`, `basketCheckout`).
+- "Paid from" picker removed from the transfer screen and the Whish App catalog screen; partner notice reworded (en, ar).
+- Tests: core guard tests seen failing first (Cash leg accepted, fee not owed, wrong amount accepted), refund nets to 0; screen payload test (written after the fix, not proven failing-first); desktop e2e `lira-119` updated but NOT run (no Electron on this Mac).
+
+**What users will notice:** a "For Partner" send on Whish App or OMT App now always lowers the Whish App or OMT App balance. The "Paid from" choice is gone.
+
+**Open:** Amir's $20 + 800,000 LBP at Corner Tech sits on his client account, not on the Partners page. An old web tab or a queued offline partner send that still carries a Cash line is refused with a clear message.

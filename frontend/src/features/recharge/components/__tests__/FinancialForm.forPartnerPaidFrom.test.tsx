@@ -152,22 +152,17 @@ function renderForm() {
   );
 }
 
-describe("FinancialForm — For-Partner 'Paid from' picker (defect #5)", () => {
-  it("does NOT offer CUSTOMER_ACCOUNT, but still offers CASH", async () => {
+// The picker this file used to test (it must not offer CUSTOMER_ACCOUNT) is
+// gone: owner rule 2026-12-12 — an app transfer is always paid from the
+// app's own wallet. Guard that the old path is not offered (rule 24).
+describe("FinancialForm — For-Partner has no 'Paid from' picker", () => {
+  it("shows the partner notice and no drawer picker for a transfer unit", async () => {
     renderForm();
 
-    // Add the cost=0 transfer unit to the cart — triggers `hasTransferUnit`.
     fireEvent.click(screen.getByText("System Transfer"));
-
-    // Flip "For Partner" on.
     fireEvent.click(screen.getByTestId("financial-for-partner-toggle"));
 
-    const select = await screen.findByTestId("paid-from-select");
-    const optionLabels = Array.from(select.querySelectorAll("option")).map(
-      (o) => o.getAttribute("value"),
-    );
-
-    expect(optionLabels).toContain("CASH");
-    expect(optionLabels).not.toContain("CUSTOMER_ACCOUNT");
+    await screen.findByTestId("financial-partner-no-payment-notice");
+    expect(screen.queryByTestId("paid-from-select")).toBeNull();
   });
 });

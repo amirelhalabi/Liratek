@@ -15,6 +15,7 @@ import {
   type RechargeBasketCheckoutPayload,
   type RechargeBasketModule,
   type RechargePartnerOrderPayload,
+  appWalletOwnMethod,
 } from "@liratek/core";
 import type { PaymentLine } from "@liratek/ui";
 import { formatNumber } from "@liratek/ui/i18n/format";
@@ -526,9 +527,6 @@ export interface BuildPartnerOrderInput {
   lines: PricedLine[];
   partnerId: number;
   transactionTime?: string | undefined;
-  /** The drawer that pays out a zero-cost Whish App transfer unit (today's
-   *  "Paid from" select); CASH when none was chosen. */
-  paidFromMethod?: string | undefined;
   /** The operator — required by the schema; the server stamps its own. */
   userId: number;
 }
@@ -540,7 +538,7 @@ export interface BuildPartnerOrderInput {
  *    price and cost, the joined item names as the note);
  *  - each bill: its own BILL (cost = price = amount, no profit);
  *  - Whish App: one SEND per unit (a zero-cost unit pays its OUT leg from
- *    `paidFromMethod`).
+ *    the Whish App wallet, always).
  * No counter payment, no walk-in customer; partnerId / partnerMode are
  * stamped by the server on every sale. Providers in basket order (iPick,
  * Katsh, Whish App).
@@ -615,7 +613,7 @@ export function buildPartnerOrderPayload(
           payments: isTransferOutLeg
             ? [
                 {
-                  method: input.paidFromMethod || "CASH",
+                  method: appWalletOwnMethod("WHISH_APP"),
                   currencyCode: sub.currency,
                   amount: sub.amount,
                   direction: "OUT" as const,

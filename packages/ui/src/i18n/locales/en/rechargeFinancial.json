@@ -198,7 +198,7 @@
     "customerReceivesColon": "Customer receives:",
     "shopProfitColon": "Shop Profit:",
     "paidFrom": "Paid From",
-    "partnerNoticeSend": "No counter payment is collected for a partner transfer. The shop disburses <bold>{{amount}}</bold> via the method above; the partner is billed for the full amount, settled later on the Partners page.",
+    "partnerNoticeSend": "No counter payment is collected for a partner transfer. The money leaves the shop's app wallet; the partner owes <bold>{{amount}}</bold>, settled later on the Partners page.",
     "partnerNoticeReceive": "No payout is made to a walk-in customer. The wallet is credited <bold>{{amount}}</bold>, and the partner's account is credited accordingly, settled later on the Partners page.",
     "senderName": "Sender Name",
     "senderNamePlaceholder": "Sender name",

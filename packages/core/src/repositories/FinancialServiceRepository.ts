@@ -1405,9 +1405,9 @@ interface PartnerOwedLine {
  *     recomputed, so the two sides cannot drift (G24). Skipped when ≤ 0.
  *   - BINANCE SEND: DEBIT `amount + fee`, always in USD (owner decision — a
  *     partner never carries a USDT balance).
- *   - OMT_APP/WHISH_APP SEND (transfer): DEBIT Σ of the shop's OUT
- *     disbursement legs, one line per leg currency, native and never
- *     converted (the T2 lesson). Legs must be drawer-affecting and USD/LBP.
+ *   - OMT_APP/WHISH_APP SEND (transfer): DEBIT `amount + fee` in the
+ *     transfer's currency. The money itself always leaves the app's own
+ *     drawer (assertPartnerAppSendLegs) — owner rule 2026-12-12.
  *   - RECEIVE: CREDIT `x` on OMT/WHISH (no fee: OMT takes none from the
  *     customer, a Whish fee is the shop's profit), `x − fee` on the app
  *     wallets and BINANCE (BINANCE in USD). Skipped when ≤ 0.
@@ -1434,12 +1434,6 @@ function partnerOwedDelta(params: {
   price: number;
   /** FOR OMT/WHISH SEND only: the signed supplier gross from grossOwedDelta. */
   supplierOwed?: number;
-  /** FOR app-wallet SEND only: the shop's OUT disbursement legs. */
-  disbursementLegs?: ReadonlyArray<{
-    method: string;
-    currencyCode: string;
-    amount: number;
-  }>;
 }): { direction: "DEBIT" | "CREDIT"; lines: PartnerOwedLine[] } {
   const amountAbs = Math.abs(params.amount);
   const fee = Math.abs(params.fee);
@@ -1477,32 +1471,14 @@ function partnerOwedDelta(params: {
         lines: owed > 0 ? [{ amount: owed, currency: params.currency }] : [],
       };
     }
-    // OMT_APP / WHISH_APP transfer: the partner owes what the shop disbursed.
-    const byCurrency = new Map<string, number>();
-    for (const r of params.disbursementLegs ?? []) {
-      const amt = Math.abs(r.amount);
-      if (amt <= 0) continue;
-      if (!isDrawerAffectingMethod(r.method)) {
-        throw new Error(
-          "A partner SEND disbursement leg must use a drawer-affecting method",
-        );
-      }
-      if (r.currencyCode !== "USD" && r.currencyCode !== "LBP") {
-        throw new Error(
-          "Partner debt must be USD or LBP — pick a USD/LBP disbursement method",
-        );
-      }
-      byCurrency.set(
-        r.currencyCode,
-        (byCurrency.get(r.currencyCode) ?? 0) + amt,
-      );
-    }
+    // OMT_APP / WHISH_APP transfer: the partner owes the amount sent plus
+    // the shop's fee, in the transfer's own currency — the row's own facts,
+    // never the payment legs (owner rule 2026-12-12: the wallet leaves by
+    // the amount; the fee is the shop's and is owed on top).
+    const owed = amountAbs + fee;
     return {
       direction: "DEBIT",
-      lines: [...byCurrency].map(([currency, amount]) => ({
-        amount,
-        currency,
-      })),
+      lines: owed > 0 ? [{ amount: owed, currency: params.currency }] : [],
     };
   }
 
@@ -3985,7 +3961,7 @@ export class FinancialServiceRepository extends BaseRepository<FinancialServiceE
           transactionType: ForPartnerLedgerType,
           extra: Pick<
             Parameters<typeof partnerOwedDelta>[0],
-            "supplierOwed" | "disbursementLegs"
+            "supplierOwed"
           > = {},
         ) => {
           const { direction, lines } = partnerOwedDelta({
@@ -4149,22 +4125,44 @@ export class FinancialServiceRepository extends BaseRepository<FinancialServiceE
             data.provider === "OMT_APP" ||
             data.provider === "WHISH_APP"
           ) {
-            // The shop fronts the transfer via the OUT-payment form — each
-            // leg's drawer follows its method (cash→General, OMT_APP→OMT_App,
-            // …) and the fee is already inside what the form disburses. The
-            // partner owes EXACTLY what the shop paid, mirrored per currency
-            // (native, never converted — the T2 lesson). No system-drawer
-            // reserve/credit: the disbursement legs ARE the money movement.
-            if (returnLegs.length === 0) {
+            // Owner rule 2026-12-12: a Whish App / OMT App send moves the
+            // app's OWN drawer, for a partner or not — exactly the wallet
+            // leg a walk-in send books (−amount). The screen used to offer
+            // "Paid from" starting on Cash, so the cash drawer went down and
+            // the wallet did not (Corner Tech #24261/#24267). The OUT legs
+            // are still the money movement, but every one must resolve to
+            // the app's drawer, in the transfer's currency, and together be
+            // the amount sent. The partner owes amount + fee (the fee is the
+            // shop's, owed on top — it never leaves the wallet).
+            const walletOut = returnLegs.reduce((sum, r) => {
+              const amt = Math.abs(r.amount);
+              if (amt <= 0) return sum;
+              if (
+                resolveServiceCashDrawer(r.method, cashDrawerCtx) !==
+                  serviceDrawer ||
+                r.currencyCode !== currency
+              ) {
+                throw new Error(
+                  `A partner ${data.provider === "OMT_APP" ? "OMT App" : "Whish App"} send is paid from the app wallet — no other drawer or currency`,
+                );
+              }
+              return sum + amt;
+            }, 0);
+            if (walletOut <= 0) {
               throw new Error(
                 "A partner SEND must include the shop's disbursement as OUT payment legs",
+              );
+            }
+            if (Math.abs(walletOut - amountAbs) > 0.005) {
+              throw new Error(
+                "A partner app send takes the amount sent out of the app wallet — the fee is owed by the partner on top",
               );
             }
             const forType =
               data.provider === "OMT_APP"
                 ? "FOR_OMT_APP_SEND"
                 : "FOR_WHISH_APP_SEND";
-            bookPartnerOwed(forType, { disbursementLegs: returnLegs });
+            bookPartnerOwed(forType);
             // The legs themselves are debited ONCE by processReturnLegs below.
           } else {
             throw new Error(

@@ -392,3 +392,15 @@ export function buildWalletTransferPayload(
     ...(input.typedNote?.trim() ? { typedNote: input.typedNote } : {}),
   };
 }
+
+/**
+ * The payment method that IS an app wallet's own drawer: OMT on OMT App
+ * (drawer OMT_App), WHISH on Whish App (drawer Whish_App). ONE definition
+ * (rule 14) for every screen that pays out of the app wallet — a partner
+ * send is always paid from it (owner rule 2026-12-12).
+ */
+export function appWalletOwnMethod(
+  provider: "OMT_APP" | "WHISH_APP",
+): "OMT" | "WHISH" {
+  return provider === "WHISH_APP" ? "WHISH" : "OMT";
+}

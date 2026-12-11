@@ -12,9 +12,9 @@
  *       (FOR_OMT_SEND / FOR_WHISH_SEND DEBIT), the system supplier gets a
  *       TOP_UP +(amount+fee), NO drawer moves, and any OUT payment leg is
  *       rejected ("A partner OMT/Whish SEND has no payment legs").
- *     - OMT_APP/WHISH_APP: the shop fronts the transfer via OUT payment legs
- *       (drawer follows the method, fee already inside the disbursement);
- *       partner owes EXACTLY what the shop paid, per currency.
+ *     - OMT_APP/WHISH_APP: the transfer leaves the app's OWN drawer by the
+ *       amount (owner rule 2026-12-12; any other drawer is refused);
+ *       partner owes amount + fee.
  *     - BINANCE: Binance drawer −USDT; partner owes the USD sell price
  *       (amount + fee) — partner debt is USD, never USDT.
  *     - iPick/Katsh (cost/price): provider drawer −cost; partner owes the
@@ -244,7 +244,9 @@ const CASES: Case[] = [
     ],
   },
   {
-    label: "OMT App SEND: disbursed 22.33 CASH OUT → FOR_OMT_APP_SEND 22.33",
+    // Owner rule 2026-12-12: an app send always leaves the app's own drawer
+    // by the amount; the partner owes amount + fee. (Before: Cash legs.)
+    label: "OMT App SEND: 20.33 out of OMT_App → FOR_OMT_APP_SEND 22.33",
     payload: {
       provider: "OMT_APP",
       serviceType: "SEND",
@@ -253,9 +255,9 @@ const CASES: Case[] = [
       commission: 2,
       payments: [
         {
-          method: "CASH",
+          method: "OMT",
           currencyCode: "USD",
-          amount: 22.33,
+          amount: 20.33,
           direction: "OUT",
         },
       ],
@@ -266,9 +268,8 @@ const CASES: Case[] = [
     direction: "DEBIT",
     balDelta: { usd: 22.33, lbp: 0 },
     drawerChecks: [
-      { name: "General", field: "usd", delta: -22.33 },
-      // Failing-first: legacy wallet block debited OMT_App −amount.
-      { name: "OMT_App", field: "usd", delta: 0 },
+      { name: "OMT_App", field: "usd", delta: -20.33 },
+      { name: "General", field: "usd", delta: 0 },
     ],
   },
   {
@@ -297,7 +298,7 @@ const CASES: Case[] = [
     ],
   },
   {
-    label: "Whish App SEND: disbursed 26.44 CASH OUT → FOR_WHISH_APP_SEND",
+    label: "Whish App SEND: 25.44 out of Whish_App → FOR_WHISH_APP_SEND 26.44",
     payload: {
       provider: "WHISH_APP",
       serviceType: "SEND",
@@ -306,9 +307,9 @@ const CASES: Case[] = [
       commission: 1,
       payments: [
         {
-          method: "CASH",
+          method: "WHISH",
           currencyCode: "USD",
-          amount: 26.44,
+          amount: 25.44,
           direction: "OUT",
         },
       ],
@@ -318,8 +319,8 @@ const CASES: Case[] = [
     direction: "DEBIT",
     balDelta: { usd: 26.44, lbp: 0 },
     drawerChecks: [
-      { name: "General", field: "usd", delta: -26.44 },
-      { name: "Whish_App", field: "usd", delta: 0 },
+      { name: "Whish_App", field: "usd", delta: -25.44 },
+      { name: "General", field: "usd", delta: 0 },
     ],
   },
   {

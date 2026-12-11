@@ -8,7 +8,6 @@ import {
   ServiceTypeTabs,
   hasNewClientInfo,
   type PaymentLine,
-  Select,
   ConfirmModal,
   PaymentNoteField,
   type Money,
@@ -41,6 +40,7 @@ import {
   isLbpSellable,
   isUsdSellable,
   type CatalogCurrency,
+  appWalletOwnMethod,
 } from "@liratek/core";
 import type {
   FinancialTransaction,
@@ -104,10 +104,10 @@ interface FinancialFormProps {
   getCategoriesForProvider: (provider: ProviderKey) => string[];
   getServiceItems: (provider: ProviderKey, category: string) => ServiceItem[];
   methods: { code: string; label: string }[];
-  /** Drawer-affecting subset of `methods` (`affects_drawer === 1`) — used
-   *  ONLY for the For-Partner "Paid from" picker below (FinancialForm.tsx
-   *  ~:868). See FOR_PARTNER_AND_COST_UNIFICATION_PLAN.md §4 defect #5. */
-  drawerAffectingMethods: { code: string; label: string }[];
+  /** No longer read: it fed the For-Partner "Paid from" picker, removed
+   *  2026-12-12 (an app transfer is always paid from the app's own wallet).
+   *  Still accepted so existing callers compile. */
+  drawerAffectingMethods?: { code: string; label: string }[];
   clientName: string;
   setClientName: (val: string) => void;
   loadFinancialData: () => void;
@@ -147,7 +147,6 @@ export function FinancialForm({
   getCategoriesForProvider,
   getServiceItems,
   methods,
-  drawerAffectingMethods,
   clientName,
   setClientName,
   loadFinancialData,
@@ -374,7 +373,6 @@ export function FinancialForm({
     !!activeSession,
   );
   const [isSubmittingPartner, setIsSubmittingPartner] = useState(false);
-  const [partnerPaidFromMethod, setPartnerPaidFromMethod] = useState("CASH");
   const [clientId, setClientId] = useState<number | null>(null);
   const [clientPhone, setClientPhone] = useState("");
   const [paymentInputKey, setPaymentInputKey] = useState(0);
@@ -560,17 +558,6 @@ export function FinancialForm({
 
   // Max discount = total commission (sell - cost), discount cannot exceed profit
   const maxDiscount = Math.max(0, totalPrice - totalCost);
-
-  // A cost=0 unit (no catalog item currently seeds one — OMT_APP has no
-  // items yet) is a straight system transfer, not a priced bill/card: on
-  // SEND, the shop fronts the disbursement and partner mode needs a "Paid
-  // from" drawer-method Select. On RECEIVE the backend credits the service
-  // drawer itself (no OUT leg), so the Select never applies there.
-  const hasTransferUnit =
-    (serviceType || "SEND") === "SEND" &&
-    Array.from(cart.values()).some(
-      (line) => (line.item.catalogCost ?? 0) === 0,
-    );
 
   const totalItems = Array.from(cart.values()).reduce(
     (sum, line) => sum + line.quantity,
@@ -1038,7 +1025,11 @@ export function FinancialForm({
               payments: isTransferOutLeg
                 ? [
                     {
-                      method: partnerPaidFromMethod,
+                      // Owner rule 2026-12-12: an app transfer is always
+                      // paid from the app's own wallet.
+                      method: appWalletOwnMethod(
+                        activeProvider === "OMT_APP" ? "OMT_APP" : "WHISH_APP",
+                      ),
                       currencyCode: currency,
                       amount: sellPrice,
                       direction: "OUT" as const,
@@ -1103,7 +1094,6 @@ export function FinancialForm({
       lines: basketLines,
       partnerId,
       transactionTime,
-      paidFromMethod: partnerPaidFromMethod,
     });
     if (result.success) {
       appEvents.emit(
@@ -1363,9 +1353,8 @@ export function FinancialForm({
         </div>
 
         {/* Partner-mode notice — replaces the payment UI entirely; no
-            counter cash is collected. When the cart contains a cost=0
-            transfer unit, also surface the "Paid from" drawer method used
-            for the OUT-leg disbursement (see handleForPartnerSubmit). */}
+            counter cash is collected. A cost=0 transfer unit is always paid
+            from the app's own wallet (see handleForPartnerSubmit). */}
         {forPartner && (
           <ForPartnerNotice
             testId="financial-partner-no-payment-notice"
@@ -1382,28 +1371,6 @@ export function FinancialForm({
                   components={{ bold: <span className="font-bold" /> }}
                 />
               </span>
-            )}
-            {hasTransferUnit && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-orange-700 dark:text-orange-300/80 uppercase tracking-wider">
-                  {t("financial.paidFrom")}
-                </span>
-                <Select
-                  value={partnerPaidFromMethod}
-                  onChange={setPartnerPaidFromMethod}
-                  // Drawer-affecting methods ONLY (not the unfiltered
-                  // `methods`) — FOR_PARTNER_AND_COST_UNIFICATION_PLAN.md §4
-                  // defect #5. The chosen value becomes an OUT payment leg
-                  // below (handleForPartnerSubmit), and the backend's
-                  // assertNoCustomerAccountLeg hard-rejects a CUSTOMER_ACCOUNT
-                  // OUT leg, so offering it here always failed the submit.
-                  options={drawerAffectingMethods.map((m) => ({
-                    value: m.code,
-                    label: m.label,
-                  }))}
-                  buttonClassName="bg-slate-900 border border-slate-600 rounded-lg ps-3 pe-7 py-2 text-white text-xs font-medium focus:outline-none focus:border-orange-500 transition-all cursor-pointer"
-                />
-              </div>
             )}
           </ForPartnerNotice>
         )}

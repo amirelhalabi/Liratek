@@ -25,6 +25,7 @@
 
 import Database from "better-sqlite3";
 import { FinancialServiceRepository } from "../FinancialServiceRepository";
+import { appWalletOwnMethod } from "../../utils/walletTransfer";
 import {
   getTransactionRepository,
   resetTransactionRepository,
@@ -822,9 +823,10 @@ describe("FinancialServiceRepository — partner mode", () => {
           partnerMode: "FOR",
           payments: [
             {
-              method: "CASH",
+              // Owner rule 2026-12-12: the app's own wallet, the amount sent.
+              method: appWalletOwnMethod("OMT_APP"),
               currencyCode: "USD",
-              amount: 105,
+              amount: 100,
               direction: "OUT",
             },
           ],
@@ -1589,9 +1591,10 @@ describe("FinancialServiceRepository — partner mode", () => {
           partnerMode: "FOR",
           payments: [
             {
-              method: "CASH",
+              // Owner rule 2026-12-12: the app's own wallet, the amount sent.
+              method: appWalletOwnMethod("OMT_APP"),
               currencyCode: "USD",
-              amount: 105,
+              amount: 100,
               direction: "OUT",
             },
           ],
@@ -2502,41 +2505,185 @@ describe("FinancialServiceRepository — partner mode", () => {
       ]);
     });
 
-    it("FOR OMT_APP SEND (transfer): partner owes Σ disbursement legs, one row per currency", () => {
+    // Was "partner owes Σ disbursement legs, one row per currency" with Cash
+    // legs in two currencies. That path is closed (owner rule 2026-12-12):
+    // guard that the old shape is refused and books nothing.
+    it("FOR OMT_APP SEND (transfer): cash legs in mixed currencies are refused", () => {
       const partnerId = seedPartner(db);
-      repo.createTransaction({
-        provider: "OMT_APP",
-        serviceType: "SEND",
-        amount: 100,
-        commission: 0,
-        currency: "USD",
-        partnerId,
-        partnerMode: "FOR",
-        payments: [
-          { method: "CASH", currencyCode: "USD", amount: 40, direction: "OUT" },
-          { method: "CASH", currencyCode: "USD", amount: 20, direction: "OUT" },
-          {
-            method: "CASH",
-            currencyCode: "LBP",
-            amount: 3_600_000,
-            direction: "OUT",
-          },
-        ],
-      });
-      expect(rows(partnerId)).toEqual([
-        {
-          type: "FOR_OMT_APP_SEND",
-          amount: 60,
+      expect(() =>
+        repo.createTransaction({
+          provider: "OMT_APP",
+          serviceType: "SEND",
+          amount: 100,
+          commission: 0,
           currency: "USD",
-          direction: "DEBIT",
-        },
-        {
-          type: "FOR_OMT_APP_SEND",
-          amount: 3_600_000,
-          currency: "LBP",
-          direction: "DEBIT",
-        },
-      ]);
+          partnerId,
+          partnerMode: "FOR",
+          payments: [
+            { method: "CASH", currencyCode: "USD", amount: 60, direction: "OUT" },
+            {
+              method: "CASH",
+              currencyCode: "LBP",
+              amount: 3_600_000,
+              direction: "OUT",
+            },
+          ],
+        }),
+      ).toThrow(/app wallet/i);
+      expect(rows(partnerId)).toEqual([]);
+    });
+
+    // Owner rule 2026-12-12 (Corner Tech, #24261/#24267): a Whish App / OMT
+    // App send moves the app's own drawer, for a partner or not. The partner
+    // screen used to offer "Paid from" starting on Cash, so the cash drawer
+    // went down and the app wallet did not.
+    describe("FOR app-wallet SEND always leaves the app's own drawer", () => {
+      it("refuses a Cash disbursement leg and writes nothing", () => {
+        const partnerId = seedPartner(db);
+        const whishBefore = drawerBalance(db, "Whish_App");
+        const cashBefore = drawerBalance(db, "General");
+        expect(() =>
+          repo.createTransaction({
+            provider: "WHISH_APP",
+            serviceType: "SEND",
+            amount: 20,
+            commission: 0,
+            currency: "USD",
+            partnerId,
+            partnerMode: "FOR",
+            payments: [
+              {
+                method: "CASH",
+                currencyCode: "USD",
+                amount: 20,
+                direction: "OUT",
+              },
+            ],
+          }),
+        ).toThrow(/app wallet/i);
+        expect(drawerBalance(db, "Whish_App")).toBe(whishBefore);
+        expect(drawerBalance(db, "General")).toBe(cashBefore);
+        expect(rows(partnerId)).toEqual([]);
+      });
+
+      it("Whish App: the wallet goes down, cash does not, the partner owes the amount", () => {
+        const partnerId = seedPartner(db);
+        const whishBefore = drawerBalance(db, "Whish_App");
+        const cashBefore = drawerBalance(db, "General");
+        repo.createTransaction({
+          provider: "WHISH_APP",
+          serviceType: "SEND",
+          amount: 20,
+          commission: 0,
+          currency: "USD",
+          partnerId,
+          partnerMode: "FOR",
+          payments: [
+            {
+              method: appWalletOwnMethod("WHISH_APP"),
+              currencyCode: "USD",
+              amount: 20,
+              direction: "OUT",
+            },
+          ],
+        });
+        expect(drawerBalance(db, "Whish_App") - whishBefore).toBe(-20);
+        expect(drawerBalance(db, "General")).toBe(cashBefore);
+        expect(rows(partnerId)).toEqual([
+          {
+            type: "FOR_WHISH_APP_SEND",
+            amount: 20,
+            currency: "USD",
+            direction: "DEBIT",
+          },
+        ]);
+      });
+
+      it("OMT App with a fee: the wallet loses the amount only, the partner owes amount + fee", () => {
+        const partnerId = seedPartner(db);
+        const omtBefore = drawerBalance(db, "OMT_App");
+        repo.createTransaction({
+          provider: "OMT_APP",
+          serviceType: "SEND",
+          amount: 100,
+          commission: 2,
+          omtFee: 2,
+          currency: "USD",
+          partnerId,
+          partnerMode: "FOR",
+          payments: [
+            {
+              method: appWalletOwnMethod("OMT_APP"),
+              currencyCode: "USD",
+              amount: 100,
+              direction: "OUT",
+            },
+          ],
+        });
+        expect(drawerBalance(db, "OMT_App") - omtBefore).toBe(-100);
+        expect(rows(partnerId)).toEqual([
+          {
+            type: "FOR_OMT_APP_SEND",
+            amount: 102,
+            currency: "USD",
+            direction: "DEBIT",
+          },
+        ]);
+      });
+
+      it("refund puts everything back: wallet, partner balance, all ledgers net 0", () => {
+        const partnerId = seedPartner(db);
+        const before = snapshotLedgers(db);
+        const { id: fsId } = repo.createTransaction({
+          provider: "OMT_APP",
+          serviceType: "SEND",
+          amount: 100,
+          commission: 2,
+          omtFee: 2,
+          currency: "USD",
+          partnerId,
+          partnerMode: "FOR",
+          payments: [
+            {
+              method: appWalletOwnMethod("OMT_APP"),
+              currencyCode: "USD",
+              amount: 100,
+              direction: "OUT",
+            },
+          ],
+        });
+        const parent = getTransactionRepository().getBySourceId(
+          "financial_services",
+          fsId,
+        );
+        getTransactionRepository().voidTransaction(parent!.id, 1);
+        expectPostings(before, snapshotLedgers(db), {});
+      });
+
+      it("refuses a wallet leg that is not the amount sent", () => {
+        const partnerId = seedPartner(db);
+        expect(() =>
+          repo.createTransaction({
+            provider: "OMT_APP",
+            serviceType: "SEND",
+            amount: 100,
+            commission: 2,
+            omtFee: 2,
+            currency: "USD",
+            partnerId,
+            partnerMode: "FOR",
+            payments: [
+              {
+                method: appWalletOwnMethod("OMT_APP"),
+                currencyCode: "USD",
+                amount: 102,
+                direction: "OUT",
+              },
+            ],
+          }),
+        ).toThrow(/amount sent/i);
+        expect(rows(partnerId)).toEqual([]);
+      });
     });
 
     it("FOR OMT RECEIVE (system): shop owes the partner x (no fee deducted)", () => {

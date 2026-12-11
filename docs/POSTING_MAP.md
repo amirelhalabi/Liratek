@@ -172,7 +172,7 @@ top-up**, sales only draw the provider drawer down.
 | Wallet RECEIVE, walk-in | wallet +amount; payout legs − | — | — | CA → `CREDIT_DEPOSIT` | always reconciled |
 | FOR partner, catalog | provider −cost | — | `FOR_IPICK` / `FOR_KATSH` / `FOR_*_APP_SEND` DEBIT = **price** | — | credit return runs |
 | FOR partner, Binance SEND | USDT −amount | — | `FOR_BINANCE_SEND` DEBIT = amount + fee, **USD** | — | |
-| FOR partner, app SEND | OUT legs debited | — | `FOR_*_APP_SEND` DEBIT = Σ legs | — | |
+| FOR partner, app SEND (LIRA-416, owner rule 2026-12-12) | app's OWN wallet −amount, always. The OUT legs must resolve to the app's drawer, in the transfer currency, and total the amount sent; any other drawer, currency or total is **rejected** | — | `FOR_*_APP_SEND` DEBIT = amount + fee (from the row, not the legs) | — | before LIRA-416 the screen offered "Paid from" starting on Cash, so the cash drawer moved and the wallet did not |
 | FOR partner, app/Binance RECEIVE | wallet +amount | — | `FOR_*_RECEIVE` CREDIT = amount − fee | — | |
 | THROUGH partner (any) | walk-in drawers | walk-in | `THROUGH_<KEY>_<TYPE>`, amount \|amount\| | walk-in | OMT_APP/WHISH_APP collapse to `OMT`/`WHISH` key |
 | Credit return (Only-Days) | carrier drawer +credits (USD) | — | — | — | carrier line +credits (`ONLY_DAYS_RETURN`) |
@@ -204,7 +204,7 @@ on that expense row existing.
 | Ticket sale | IN legs +, OUT legs − | `TOP_UP +(sale − commission)` LBP, linked by `transaction_id` (posts in every mode, incl. basket and FOR) | FOR: `FOR_LOTO` DEBIT = sale | CA legs → `Loto Debt` |
 | Cash prize | General −prize LBP (skipped in basket) | `CASH_PRIZE −prize` | — | — |
 | Ticket prize (`markWinner` / `payPrize`) | — | — | — | — (only the ticket row changes) |
-| Checkpoint settlement | caller's IN legs as given | `SETTLEMENT +net` (**`transaction_id` NULL**, supplier falls back to id 1) | — | — |
+| Checkpoint settlement | caller's IN legs as given | `SETTLEMENT +net`, linked to its own `LOTO_SETTLEMENT` transaction; LOTO supplier looked up or created (G23, fixed LIRA-258) | — | — |
 
 ### 4.5 POS sales, debts, sessions, stock — `SalesRepository`, `DebtRepository`, session services
 
@@ -214,7 +214,7 @@ on that expense row existing.
 | Completed sale | IN legs +; cash change − on General; wallet OUT − | — (event-based model) | — | partial / CA → `Sale Debt`; CA change → `CREDIT_DEPOSIT`; gift card → voucher owner `CREDIT_DEPOSIT` | qty −, FIFO consume, unit SOLD | Σ(price − FIFO cost) − discount + kept change |
 | FOR-partner sale | — (IN legs rejected) | — | `FOR_POS` DEBIT = final amount | — | as sale | as sale |
 | Whole-sale refund | every leg mirrored | — | opposite row per entry | `Refund Reversal` of `Sale Debt` **and** `CREDIT_DEPOSIT` | restored | REFUND row −profit |
-| Item refund | legs × line share | — | **— (no reversal)** | `Refund Reversal` of `Sale Debt` share, USD only | restored for q | −line margin |
+| Item refund | legs × line share | — | refunded item's share of `FOR_POS` reversed (G5, fixed LIRA-258) | `Refund Reversal` of `Sale Debt` share, USD only | restored for q | −line margin |
 | Undo item refund | refund legs re-posted | — | — | `Sale Debt` re-charged | re-consumed | +line margin |
 | Session basket checkout | pooled legs (`session_id`, `transaction_id NULL`) | — | **— (FOR skipped under defer)** | one `Session Debt` | per sale | per sale + `KEPT_CHANGE` row |
 | Session item refund | remainder as OUT legs | — | — | `Session Item Refund` credit | restored | −Σ line profit |

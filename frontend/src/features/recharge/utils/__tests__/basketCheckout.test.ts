@@ -11,6 +11,7 @@
  * depends on state left by the block above it.
  */
 
+import { appWalletOwnMethod } from "@liratek/core";
 import {
   createFinancialServiceSchema,
   rechargeBasketCheckoutSchema,
@@ -642,11 +643,10 @@ describe("basketCheckout (LIRA-326)", () => {
       expect("telecomCreditReturns" in order.sales[0]!).toBe(false);
     });
 
-    it("a zero-cost Whish App unit pays its OUT leg from the chosen drawer, with no profit", () => {
+    it("a zero-cost Whish App unit pays its OUT leg from the Whish App wallet, always, with no profit", () => {
       const order = buildPartnerOrderPayload({
         lines: [line("WHISH_APP", "w", [sub("WHISH_APP", 50, 0, "USD")])],
         partnerId: 7,
-        paidFromMethod: "WHISH",
         transactionTime: "2026-10-16T08:00:00.000Z",
         userId: 3,
       });
@@ -655,7 +655,7 @@ describe("basketCheckout (LIRA-326)", () => {
         commission: 0,
         payments: [
           {
-            method: "WHISH",
+            method: appWalletOwnMethod("WHISH_APP"),
             currencyCode: "USD",
             amount: 50,
             direction: "OUT",

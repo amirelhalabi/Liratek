@@ -8,7 +8,6 @@ import {
   ServiceTypeTabs,
   DecimalInput,
   hasNewClientInfo,
-  Select,
   type PaymentLine,
   type LinesSectionState,
   type Money,
@@ -42,6 +41,7 @@ import {
   buildWalletTransferPayload,
   SHORTFALL_MAX,
   transferFeePaidBy,
+  appWalletOwnMethod,
 } from "@liratek/core";
 import { toCamelLegs, lumpMethodOf } from "@/utils/paymentUtils";
 import { WalletExchangePanel } from "./WalletExchangePanel";
@@ -94,8 +94,7 @@ function OmtWhishAppTransferFormInner({
     linkTransaction,
     addToCart: addToSessionCart,
   } = useSession();
-  const { methods: allPaymentMethods, drawerAffectingMethods } =
-    usePaymentMethods();
+  const { methods: allPaymentMethods } = usePaymentMethods();
   const [serviceType, setServiceType] = useState<ServiceType>("SEND");
   // Exchange is a separate MODE, not a third ServiceType — the entire
   // SEND/RECEIVE render tree below assumes a customer-facing transfer and
@@ -213,7 +212,6 @@ function OmtWhishAppTransferFormInner({
     setSelectedPartnerId(null);
   });
   const [isSubmittingPartner, setIsSubmittingPartner] = useState(false);
-  const [partnerPayFromMethod, setPartnerPayFromMethod] = useState("CASH");
 
   // Phase D gating: mode C ("Customer pays separately") has no walk-in fee
   // to collect for a partner transfer (no counter cash at all — PFT-3b) and
@@ -333,7 +331,7 @@ function OmtWhishAppTransferFormInner({
     feeCollectedSeparately &&
     providerFee > 0;
   // The provider's own wallet: method WHISH on Whish App, OMT on OMT App.
-  const ownWalletMethod = activeProvider === "WHISH_APP" ? "WHISH" : "OMT";
+  const ownWalletMethod = appWalletOwnMethod(activeProvider);
   const customerSeedLines = [
     { method: ownWalletMethod, currencyCode: currency, amount: walletAmount },
     ...(feeLineSeparate && feeToCollect > 0
@@ -699,9 +697,12 @@ function OmtWhishAppTransferFormInner({
             serviceType === "SEND"
               ? [
                   {
-                    method: partnerPayFromMethod,
+                    // Owner rule 2026-12-12: always the app's own wallet,
+                    // by the amount sent (the server refuses anything else).
+                    // The fee is owed by the partner on top.
+                    method: appWalletOwnMethod(activeProvider),
                     currencyCode: currency,
-                    amount: totalAmount,
+                    amount: walletAmount,
                     direction: "OUT" as const,
                   },
                 ]
@@ -1086,25 +1087,9 @@ function OmtWhishAppTransferFormInner({
 
       {/* PFT-3b: a partner transfer has no walk-in customer — the sender/
           receiver capture + save-as-client UI is replaced by a short notice
-          (+ a "Paid from" method picker for SEND, which needs an OUT leg). */}
+          (a SEND is always paid from the app's own wallet — no picker). */}
       {forPartner ? (
         <div className="space-y-3">
-          {serviceType === "SEND" && (
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">
-                {t("transfer.paidFrom")}
-              </label>
-              <Select
-                value={partnerPayFromMethod}
-                onChange={setPartnerPayFromMethod}
-                options={drawerAffectingMethods.map((m) => ({
-                  value: m.code,
-                  label: m.label,
-                }))}
-                buttonClassName="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none ${brand.focusBorder}"
-              />
-            </div>
-          )}
           <ForPartnerNotice testId="omt-whish-transfer-partner-no-payment-notice">
             {serviceType === "SEND" ? (
               <Trans

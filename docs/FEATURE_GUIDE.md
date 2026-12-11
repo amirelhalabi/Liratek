@@ -919,6 +919,16 @@ stamps a commission and an unfixable mistake would leave phantom earnings.
 Wallet SEND/RECEIVE still book **no** supplier ledger row ("Fix B") — correct, because the debt is
 booked once, at load time. Do not "fix" that.
 
+**An app transaction always moves the app's own drawer — for a partner or not** (owner rule
+2026-12-12, LIRA-416). A FOR-partner Whish App / OMT App SEND debits the app wallet by the amount
+sent, exactly like a walk-in send; the partner owes amount + fee. The server refuses a partner app
+send whose OUT leg resolves to any other drawer, is in another currency, or does not total the
+amount sent, and no screen offers a "Paid from" choice. Every screen builds that leg with
+`appWalletOwnMethod(provider)` (`utils/walletTransfer.ts`). Never add a drawer choice here: left on
+Cash it lowered the cash drawer and left the wallet untouched (Corner Tech, 2026-12-09). Guard:
+`FinancialServiceRepository.partner.test.ts` → "FOR app-wallet SEND always leaves the app's own
+drawer".
+
 ### 8.3.1 Repair jobs for / via a partner (LIRA-403, v234)
 
 The Maintenance page has the same `[ Customer | For Partner | Via Partner ]` switch as Custom Services, saved on the job

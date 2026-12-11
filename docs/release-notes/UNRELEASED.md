@@ -85,6 +85,7 @@ The bottom of the sidebar now has **★ Rate LiraTek** next to the version numbe
 
 - On the Partners page, settling a partner now has its Discount inside the payment box, one field per currency, for both "Settle" by day and "Settle by amount". A Waive button in the Remaining row moves a small amount still owed (up to $5 or 450,000 LBP) into the Discount. A settle with "Cash moved" unticked keeps its own Discount field under the amount.
 - When settling a partner by day you can now add an Extra instead of a Discount (up to $5 or 450,000 LBP per currency). The picked days close at what was owed: when the partner pays, the extra counts as shop profit; when you pay the partner, it is recorded as a shop expense. "Settle by amount" offers the Discount only.
+- A Whish App or OMT App send made "For Partner" now always takes the money out of the Whish App or OMT App balance, the same as a normal send. The "Paid from" choice is gone: left on Cash, it lowered the cash drawer and left the app balance unchanged. The partner still owes the amount plus the fee. This applies from now on; earlier partner sends keep the drawer they were saved with.
 
 ## 🏭 Suppliers
 
